@@ -1,9 +1,11 @@
 // app.js · ממשק האתר: מסך היחידה, מסך שלב (סרטון ותרגול), ומבחן הסיכום.
 import { UNIT } from './unit.js';
 import { GEN, TEST_PLAN, LEVELS, checkAnswer, balanceSVG, pick } from './exercises.js';
+import * as sync from './sync.js';
 
 const app = document.getElementById('app');
 const foot = document.getElementById('foot');
+const who = document.getElementById('who');
 
 /* ---------- טקסט ומתמטיקה ---------- */
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -33,29 +35,155 @@ function renderMath(s) {
 const M = s => `<span class="m" dir="ltr">${renderMath(s)}</span>`;
 const rich = t => String(t).split('$').map((part, i) => (i % 2 ? M(part) : esc(part).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>'))).join('');
 
-/* ---------- התקדמות (נשמרת בדפדפן) ---------- */
+/* ---------- התקדמות: בדפדפן, ואחרי כניסה גם בגיליון של המורה ---------- */
 const KEY = `bekesev:${UNIT.id}:v1`;
-function load() {
+const UNIT_META = { id: UNIT.id, title: UNIT.title, steps: UNIT.steps.map(s => s.title), n: UNIT.practice.n, testN: UNIT.test.n };
+function loadGuest() {
   try { const p = JSON.parse(localStorage.getItem(KEY)); if (p && p.steps) return { test: {}, ...p }; } catch (e) { /* אין גישה לאחסון */ }
   return { steps: {}, test: {} };
 }
-let prog = load();
-function save() { try { localStorage.setItem(KEY, JSON.stringify(prog)); } catch (e) { /* ממשיכים בלי לשמור */ } }
+let user = sync.enabled ? sync.currentUser() : null;
+let prog = user ? sync.mergeProgress(sync.readCache(UNIT.id, user), null) : loadGuest();
+let welcome = false;
+const onMerged = server => { if (!user) return; prog = sync.mergeProgress(prog, server); sync.writeCache(UNIT.id, user, prog); };
+function save() {
+  if (user) { sync.writeCache(UNIT.id, user, prog); sync.queueSave(user, UNIT_META, prog, onMerged); return; }
+  try { localStorage.setItem(KEY, JSON.stringify(prog)); } catch (e) { /* ממשיכים בלי לשמור */ }
+}
 const st = i => (prog.steps[i] ||= { seen: false, best: 0, done: false, rounds: 0 });
 const doneCount = () => UNIT.steps.filter((_, i) => prog.steps[i]?.done).length;
 const nextIdx = () => UNIT.steps.findIndex((_, i) => !prog.steps[i]?.done);
+const firstName = name => String(name).trim().split(/\s+/)[0];
 
 /* ---------- ניווט ---------- */
+let view = 'unit', backTo = '';
 function route() {
   const h = decodeURIComponent(location.hash.slice(1));
   const m = h.match(/^step-(\d+)$/);
-  if (m && UNIT.steps[+m[1] - 1]) showStep(+m[1] - 1);
-  else if (h === 'test') showTest();
-  else showUnit();
+  if (h === 'login') showLogin();
+  else {
+    backTo = h ? `#${h}` : '';
+    if (m && UNIT.steps[+m[1] - 1]) { view = 'step'; showStep(+m[1] - 1); }
+    else if (h === 'test') { view = 'test'; showTest(); }
+    else { view = 'unit'; showUnit(); }
+  }
   window.scrollTo(0, 0);
   app.focus({ preventScroll: true });
 }
 addEventListener('hashchange', route);
+
+/* ---------- כניסה לפי שם ---------- */
+function renderWho() {
+  if (!who) return;
+  if (!sync.enabled) { who.innerHTML = ''; return; }
+  if (user) {
+    who.innerHTML = `<span class="me" title="${esc(user.name)}">שלום, ${esc(firstName(user.name))}</span><span class="sync" id="sync"></span><button class="btn small on-brand" id="logout">יציאה</button>`;
+    who.querySelector('#logout').onclick = logout;
+    paintSync(sync.getStatus());
+  } else {
+    who.innerHTML = '<a class="btn small on-brand" href="#login">כניסה</a>';
+  }
+}
+const SYNC_TEXT = { idle: '', pending: 'שומר…', saving: 'שומר…', saved: 'נשמר ✓', error: 'לא נשמר, מנסה שוב…', fatal: 'לא נשמר' };
+function paintSync(s) {
+  const el = document.getElementById('sync');
+  if (!el) return;
+  el.textContent = SYNC_TEXT[s] ?? '';
+  el.className = `sync ${s}`;
+}
+sync.onStatus(paintSync);
+
+function loginCard(inline) {
+  return `<section class="login-card" aria-labelledby="login-h">
+    <h2 id="login-h">כניסה</h2>
+    <p>כתבו את השם המלא שלכם, וההתקדמות תישמר ותחכה לכם בכל מכשיר.</p>
+    <form id="login-form" novalidate>
+      <label class="sr" for="login-name">השם המלא</label>
+      <input id="login-name" class="login-name" type="text" autocomplete="off" spellcheck="false" placeholder="השם המלא שלי" dir="auto" maxlength="60">
+      <button class="btn primary" type="submit" id="login-go">כניסה</button>
+      <label class="remember"><input type="checkbox" id="login-remember"> לזכור אותי במכשיר הזה (רק במכשיר שלי, לא במכשיר משותף)</label>
+      <p class="login-msg" id="login-msg" role="status" aria-live="polite"></p>
+    </form>
+    ${inline ? '<button class="btn link" id="as-guest">להמשיך בלי כניסה</button>' : ''}
+  </section>`;
+}
+function bindLogin(after) {
+  const form = app.querySelector('#login-form');
+  if (!form) return;
+  form.addEventListener('submit', e => { e.preventDefault(); doLogin(form, after); });
+  app.querySelector('#as-guest')?.addEventListener('click', () => { sync.chooseGuest(); showUnit(); });
+}
+const LOGIN_ERR = {
+  not_found: 'לא מצאנו את השם הזה ברשימה. כתבו את השם המלא, כמו שהוא מופיע אצל המורה.',
+  duplicate: 'ברשימה יש שני ילדים עם השם הזה. בקשו מהמורה להוסיף משהו שיבדיל ביניהם.',
+  network: 'אין חיבור כרגע. בדקו את האינטרנט ונסו שוב.',
+};
+async function doLogin(form, after) {
+  const input = form.querySelector('#login-name'), go = form.querySelector('#login-go'), msg = form.querySelector('#login-msg');
+  const name = input.value.replace(/\s+/g, ' ').trim();
+  const say = (t, kind = 'bad') => { msg.textContent = t; msg.className = `login-msg ${kind}`; };
+  if (!sync.nameKey(name)) { say('כתבו את השם המלא שלכם.'); input.focus(); return; }
+  go.disabled = true; go.textContent = 'נכנסים…'; say('', '');
+  const res = await sync.login(name, UNIT.id);
+  go.disabled = false; go.textContent = 'כניסה';
+  if (!res || !res.ok) { say(LOGIN_ERR[res && res.error] || 'משהו השתבש. נסו שוב עוד רגע.'); input.focus(); input.select(); return; }
+  user = { name: res.name || name, remember: form.querySelector('#login-remember').checked };
+  sync.setUser(user);
+  prog = sync.mergeProgress(sync.readCache(UNIT.id, user), res.progress);
+  sync.writeCache(UNIT.id, user, prog);
+  lastRefresh = Date.now();
+  welcome = true;
+  renderWho();
+  renderFoot();
+  after();
+}
+function showLogin() {
+  if (!sync.enabled || user) { location.hash = backTo; return; }
+  view = 'login';
+  document.title = 'כניסה · בקצב שלי';
+  app.innerHTML = `<nav class="crumbs"><a href="${backTo || '#'}">→ חזרה</a></nav>${loginCard(false)}`;
+  bindLogin(() => { location.hash = backTo || ''; });
+  setTimeout(() => app.querySelector('#login-name')?.focus(), 0);
+}
+function logout() {
+  sync.flushNow();
+  sync.dropPending();
+  sync.clearUser(UNIT.id, user);
+  user = null;
+  prog = loadGuest();
+  renderWho();
+  renderFoot();
+  if (location.hash) location.hash = ''; else route();
+}
+
+// בטעינה (ואחרי חזרה לדף): מביאים מהגיליון את ההתקדמות העדכנית, למקרה שהילד תרגל במכשיר אחר.
+let lastRefresh = 0;
+async function refresh() {
+  if (!user) return;
+  const u = user;
+  lastRefresh = Date.now();
+  const res = await sync.login(u.name, UNIT.id);
+  if (user !== u) return;
+  if (res.ok) {
+    const merged = sync.mergeProgress(prog, res.progress);
+    const changedHere = !sync.sameProgress(merged, prog);
+    const behindThere = !sync.sameProgress(merged, res.progress);
+    prog = merged;
+    sync.writeCache(UNIT.id, user, prog);
+    if (behindThere) save();
+    if (changedHere && view === 'unit') showUnit();
+  } else if (res.error === 'not_found' || res.error === 'duplicate') {
+    sync.clearUser(UNIT.id, user);
+    user = null;
+    prog = loadGuest();
+    renderWho();
+    renderFoot();
+    route();
+  }
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && user && Date.now() - lastRefresh > 60000) refresh();
+});
 
 /* ---------- מסך היחידה ---------- */
 function showUnit() {
@@ -64,7 +192,11 @@ function showUnit() {
   const cta = nx === -1
     ? `<a class="btn accent big" href="#test">${prog.test.done ? 'לעשות שוב את מבחן הסיכום' : 'כל השלבים הושלמו! למבחן הסיכום'} ←</a>`
     : `<a class="btn primary big" href="#step-${nx + 1}">${started ? 'להמשיך' : 'להתחיל'}: שלב ${nx + 1} ←</a>`;
+  const askLogin = sync.enabled && !user && !sync.guestChosen();
+  const hello = user && welcome ? `<p class="welcome" role="status">שלום, ${esc(firstName(user.name))}! מעכשיו ההתקדמות שלך נשמרת אצל המורה, ואפשר להמשיך מכל מכשיר.</p>` : '';
+  welcome = false;
   app.innerHTML = `
+  ${askLogin ? loginCard(true) : hello}
   <section class="hero">
     <div class="hero-text">
       <p class="kicker">${UNIT.grade} · ${n} שלבים</p>
@@ -86,6 +218,7 @@ function showUnit() {
   <h2 class="sec">השלבים</h2>
   <ol class="steps">${UNIT.steps.map((s, i) => stepItem(s, i, nx)).join('')}</ol>
   ${testCard()}`;
+  if (askLogin) bindLogin(() => { showUnit(); window.scrollTo(0, 0); });
 }
 function stepItem(s, i, nx) {
   const p = prog.steps[i] || {};
@@ -180,6 +313,8 @@ function showTest() {
 }
 function startTest() {
   const host = document.getElementById('practice');
+  prog.test.tries = (prog.test.tries || 0) + 1;
+  save();
   runPractice(host, {
     title: UNIT.test.title, n: UNIT.test.n, pass: UNIT.test.pass,
     make: (q, bag) => GEN[TEST_PLAN[q][0]](TEST_PLAN[q][1], { bag }),
@@ -371,9 +506,13 @@ function runPractice(host, { n, pass, make, onFinish, endHTML, again, passTitle,
 function renderFoot() {
   foot.innerHTML = `
     <p>הסרטונים הם של <a href="https://www.khanacademy.org" target="_blank" rel="noopener">אקדמיית קהאן (Khan Academy)</a>, בדיבוב לעברית מהערוץ KhanAcademyHebrew ביוטיוב. כל החומרים של אקדמיית קהאן זמינים בחינם באתר khanacademy.org. הסרטונים מוצגים כאן לשימוש לא מסחרי, לפי <a href="https://support.khanacademy.org/hc/en-us/articles/202262954-Can-I-use-Khan-Academy-s-videos-name-materials-links-" target="_blank" rel="noopener">רישיון CC BY-NC-SA</a>. האתר הזה אינו קשור לאקדמיית קהאן ואינו מטעמה.</p>
-    <p>התרגילים, הרמזים והפתרונות נכתבו במיוחד לאתר הזה. ההתקדמות נשמרת רק בדפדפן שבמכשיר הזה.</p>
-    <p class="reset"><button class="btn link" id="reset">איפוס ההתקדמות במכשיר הזה</button></p>`;
-  foot.querySelector('#reset').onclick = () => {
+    <p>התרגילים, הרמזים והפתרונות נכתבו במיוחד לאתר הזה. ${user
+      ? `ההתקדמות של ${esc(user.name)} נשמרת אצל המורה, ואפשר להמשיך מכל מכשיר.`
+      : `${sync.enabled ? 'בלי כניסה, ' : ''}ההתקדמות נשמרת רק בדפדפן שבמכשיר הזה.`}</p>
+    ${user ? '' : '<p class="reset"><button class="btn link" id="reset">איפוס ההתקדמות במכשיר הזה</button></p>'}`;
+  const reset = foot.querySelector('#reset');
+  if (!reset) return;
+  reset.onclick = () => {
     const p = foot.querySelector('.reset');
     p.innerHTML = 'למחוק את כל ההתקדמות במכשיר הזה? <button class="btn small danger" id="yes">כן, למחוק</button> <button class="btn small ghost" id="no">ביטול</button>';
     p.querySelector('#yes').onclick = () => { prog = { steps: {}, test: {} }; save(); renderFoot(); route(); };
@@ -381,5 +520,7 @@ function renderFoot() {
   };
 }
 
+renderWho();
 renderFoot();
 route();
+refresh();
