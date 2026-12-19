@@ -1,7 +1,7 @@
 // sync.js · כניסה לפי שם, ושמירת ההתקדמות בגיליון של המורה (דרך Google Apps Script).
 // כשאין כתובת לשמירה, האתר עובד בלי כניסה, וההתקדמות נשמרת רק בדפדפן.
 
-const DEFAULT_API = '';
+const DEFAULT_API = 'https://script.google.com/macros/s/AKfycbw28DZF08d3eAES2Hb5vrvjW6cmYv6--fcKomTZrl_crhVVpP_ul9oM_gONLwSaW4D1dA/exec';
 export const API = (typeof window !== 'undefined' && window.__BEKESEV_API__) || DEFAULT_API;
 export const enabled = /^https:\/\//.test(API);
 
