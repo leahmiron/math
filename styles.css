@@ -60,6 +60,8 @@ main.wrap { padding-top: 26px; padding-bottom: 40px; outline: none; }
 .remember input { width: 18px; height: 18px; accent-color: var(--brand); }
 .login-msg { flex-basis: 100%; margin: 0; min-height: 1.5em; font-size: 16px; }
 .login-msg.bad { color: var(--bad); font-weight: 500; }
+.login-msg.join { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; background: var(--hint); border: 1px solid var(--hint-line); border-radius: 12px; padding: 10px 14px; }
+.join-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .login-card .btn.link { margin-top: 2px; }
 .welcome { background: var(--good-soft); color: var(--good); border-radius: 14px; padding: 12px 16px; margin: 0 0 18px; font-weight: 500; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

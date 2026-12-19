@@ -100,10 +100,14 @@ async function call(payload, { timeout = 25000, keepalive = false } = {}) {
   }
 }
 
-export async function login(name, unitId) {
-  try { return await call({ action: 'login', name, unit: unitId }); }
+// register: ילד שלא ברשימה מוסיף את עצמו אליה (אם ההרשמה העצמית פתוחה בגיליון).
+export async function login(name, unitId, register = false) {
+  try { return await call({ action: 'login', name, unit: unitId, register }); }
   catch (e) { return { ok: false, error: 'network' }; }
 }
+
+// כמה מילים של ממש יש בשם (להרשמה עצמית צריך שם פרטי ושם משפחה).
+export const nameWords = name => String(name).trim().split(/\s+/).filter(w => /[A-Za-z\u05D0-\u05EA]{2,}/.test(w)).length;
 
 /* ---------- תור שמירה: שומרים אחרי כל שינוי, אחד בכל פעם, ומנסים שוב כשאין חיבור ---------- */
 

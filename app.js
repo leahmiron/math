@@ -96,7 +96,7 @@ sync.onStatus(paintSync);
 function loginCard(inline) {
   return `<section class="login-card" aria-labelledby="login-h">
     <h2 id="login-h">כניסה</h2>
-    <p>כתבו את השם המלא שלכם, וההתקדמות תישמר ותחכה לכם בכל מכשיר.</p>
+    <p>כתבו את השם המלא שלכם (שם פרטי ושם משפחה), וההתקדמות תישמר ותחכה לכם בכל מכשיר.</p>
     <form id="login-form" novalidate>
       <label class="sr" for="login-name">השם המלא</label>
       <input id="login-name" class="login-name" type="text" autocomplete="off" spellcheck="false" placeholder="השם המלא שלי" dir="auto" maxlength="60">
@@ -117,25 +117,50 @@ const LOGIN_ERR = {
   not_found: 'לא מצאנו את השם הזה ברשימה. כתבו את השם המלא, כמו שהוא מופיע אצל המורה.',
   duplicate: 'ברשימה יש שני ילדים עם השם הזה. בקשו מהמורה להוסיף משהו שיבדיל ביניהם.',
   network: 'אין חיבור כרגע. בדקו את האינטרנט ונסו שוב.',
+  bad_name: 'כדי להירשם כותבים שם פרטי ושם משפחה, באותיות בלבד.',
+  closed: 'לא מצאנו את השם הזה ברשימה. כדי להצטרף, בקשו מהמורה להוסיף אתכם.',
+  too_many: 'היום נרשמו כבר הרבה ילדים חדשים. בקשו מהמורה להוסיף אתכם לרשימה.',
 };
-async function doLogin(form, after) {
+async function doLogin(form, after, register = false) {
   const input = form.querySelector('#login-name'), go = form.querySelector('#login-go'), msg = form.querySelector('#login-msg');
   const name = input.value.replace(/\s+/g, ' ').trim();
   const say = (t, kind = 'bad') => { msg.textContent = t; msg.className = `login-msg ${kind}`; };
   if (!sync.nameKey(name)) { say('כתבו את השם המלא שלכם.'); input.focus(); return; }
   go.disabled = true; go.textContent = 'נכנסים…'; say('', '');
-  const res = await sync.login(name, UNIT.id);
+  const res = await sync.login(name, UNIT.id, register);
   go.disabled = false; go.textContent = 'כניסה';
+  if (res && !res.ok && res.error === 'not_found' && !register) {
+    if (res.signup && sync.nameWords(name) >= 2) { askToJoin(form, name, after); return; }
+    say(res.signup ? 'לא מצאנו את השם הזה ברשימה. כתבו שם פרטי ושם משפחה.' : LOGIN_ERR.closed);
+    input.focus(); input.select();
+    return;
+  }
   if (!res || !res.ok) { say(LOGIN_ERR[res && res.error] || 'משהו השתבש. נסו שוב עוד רגע.'); input.focus(); input.select(); return; }
   user = { name: res.name || name, remember: form.querySelector('#login-remember').checked };
   sync.setUser(user);
   prog = sync.mergeProgress(sync.readCache(UNIT.id, user), res.progress);
   sync.writeCache(UNIT.id, user, prog);
   lastRefresh = Date.now();
-  welcome = true;
+  welcome = res.registered ? 'joined' : 'back';
   renderWho();
   renderFoot();
   after();
+}
+// שם שלא ברשימה: שואלים לפני שמוסיפים, כדי שטעות הקלדה לא תיצור ילד חדש.
+function askToJoin(form, name, after) {
+  const msg = form.querySelector('#login-msg');
+  msg.className = 'login-msg join';
+  msg.innerHTML = `<span>לא מצאנו את <b>${esc(name)}</b> ברשימה. זו הפעם הראשונה שלך כאן?</span>
+    <span class="join-actions"><button type="button" class="btn small primary" id="join-yes">כן, להצטרף בשם הזה</button><button type="button" class="btn small ghost" id="join-no">לא, אכתוב שוב</button></span>`;
+  msg.querySelector('#join-yes').onclick = () => doLogin(form, after, true);
+  msg.querySelector('#join-no').onclick = () => {
+    msg.textContent = '';
+    msg.className = 'login-msg';
+    const input = form.querySelector('#login-name');
+    input.focus();
+    input.select();
+  };
+  msg.querySelector('#join-yes').focus();
 }
 function showLogin() {
   if (!sync.enabled || user) { location.hash = backTo; return; }
@@ -193,7 +218,7 @@ function showUnit() {
     ? `<a class="btn accent big" href="#test">${prog.test.done ? 'לעשות שוב את מבחן הסיכום' : 'כל השלבים הושלמו! למבחן הסיכום'} ←</a>`
     : `<a class="btn primary big" href="#step-${nx + 1}">${started ? 'להמשיך' : 'להתחיל'}: שלב ${nx + 1} ←</a>`;
   const askLogin = sync.enabled && !user && !sync.guestChosen();
-  const hello = user && welcome ? `<p class="welcome" role="status">שלום, ${esc(firstName(user.name))}! מעכשיו ההתקדמות שלך נשמרת אצל המורה, ואפשר להמשיך מכל מכשיר.</p>` : '';
+  const hello = user && welcome ? `<p class="welcome" role="status">שלום, ${esc(firstName(user.name))}! ${welcome === 'joined' ? 'נרשמת, ו' : ''}מעכשיו ההתקדמות שלך נשמרת אצל המורה, ואפשר להמשיך מכל מכשיר.</p>` : '';
   welcome = false;
   app.innerHTML = `
   ${askLogin ? loginCard(true) : hello}
