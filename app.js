@@ -218,7 +218,7 @@ function showUnit() {
     ? `<a class="btn accent big" href="#test">${prog.test.done ? 'לעשות שוב את מבחן הסיכום' : 'כל השלבים הושלמו! למבחן הסיכום'} ←</a>`
     : `<a class="btn primary big" href="#step-${nx + 1}">${started ? 'להמשיך' : 'להתחיל'}: שלב ${nx + 1} ←</a>`;
   const askLogin = sync.enabled && !user && !sync.guestChosen();
-  const hello = user && welcome ? `<p class="welcome" role="status">שלום, ${esc(firstName(user.name))}! ${welcome === 'joined' ? 'נרשמת, ו' : ''}מעכשיו ההתקדמות שלך נשמרת אצל המורה, ואפשר להמשיך מכל מכשיר.</p>` : '';
+  const hello = user && welcome ? `<p class="welcome" role="status">שלום, ${esc(firstName(user.name))}! ${welcome === 'joined' ? 'נרשמת, ו' : ''}מעכשיו ההתקדמות שלך נשמרת, ואפשר להמשיך מכל מכשיר.</p>` : '';
   welcome = false;
   app.innerHTML = `
   ${askLogin ? loginCard(true) : hello}
@@ -532,7 +532,7 @@ function renderFoot() {
   foot.innerHTML = `
     <p>הסרטונים הם של <a href="https://www.khanacademy.org" target="_blank" rel="noopener">אקדמיית קהאן (Khan Academy)</a>, בדיבוב לעברית מהערוץ KhanAcademyHebrew ביוטיוב. כל החומרים של אקדמיית קהאן זמינים בחינם באתר khanacademy.org. הסרטונים מוצגים כאן לשימוש לא מסחרי, לפי <a href="https://support.khanacademy.org/hc/en-us/articles/202262954-Can-I-use-Khan-Academy-s-videos-name-materials-links-" target="_blank" rel="noopener">רישיון CC BY-NC-SA</a>. האתר הזה אינו קשור לאקדמיית קהאן ואינו מטעמה.</p>
     <p>התרגילים, הרמזים והפתרונות נכתבו במיוחד לאתר הזה. ${user
-      ? `ההתקדמות של ${esc(user.name)} נשמרת אצל המורה, ואפשר להמשיך מכל מכשיר.`
+      ? `ההתקדמות של ${esc(user.name)} נשמרת, ואפשר להמשיך מכל מכשיר.`
       : `${sync.enabled ? 'בלי כניסה, ' : ''}ההתקדמות נשמרת רק בדפדפן שבמכשיר הזה.`}</p>
     ${user ? '' : '<p class="reset"><button class="btn link" id="reset">איפוס ההתקדמות במכשיר הזה</button></p>'}`;
   const reset = foot.querySelector('#reset');
