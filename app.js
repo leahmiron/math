@@ -165,7 +165,7 @@ function askToJoin(form, name, after) {
 function showLogin() {
   if (!sync.enabled || user) { location.hash = backTo; return; }
   view = 'login';
-  document.title = 'כניסה · בקצב שלי';
+  document.title = 'כניסה · כאן חשבון';
   app.innerHTML = `<nav class="crumbs"><a href="${backTo || '#'}">→ חזרה</a></nav>${loginCard(false)}`;
   bindLogin(() => { location.hash = backTo || ''; });
   setTimeout(() => app.querySelector('#login-name')?.focus(), 0);
@@ -212,7 +212,7 @@ document.addEventListener('visibilitychange', () => {
 
 /* ---------- מסך היחידה ---------- */
 function showUnit() {
-  document.title = `${UNIT.title} · בקצב שלי`;
+  document.title = `${UNIT.title} · כאן חשבון`;
   const n = UNIT.steps.length, done = doneCount(), nx = nextIdx(), started = Object.keys(prog.steps).length > 0;
   const cta = nx === -1
     ? `<a class="btn accent big" href="#test">${prog.test.done ? 'לעשות שוב את מבחן הסיכום' : 'כל השלבים הושלמו! למבחן הסיכום'} ←</a>`
@@ -280,7 +280,7 @@ function showStep(i) {
   const s = UNIT.steps[i], p = st(i), n = UNIT.steps.length;
   p.seen = true;
   save();
-  document.title = `${s.title} · בקצב שלי`;
+  document.title = `${s.title} · כאן חשבון`;
   app.innerHTML = `
   <nav class="crumbs"><a href="#">→ כל השלבים</a></nav>
   <header class="step-head">
@@ -323,7 +323,7 @@ function startPractice(i) {
 
 /* ---------- מבחן הסיכום ---------- */
 function showTest() {
-  document.title = `${UNIT.test.title} · בקצב שלי`;
+  document.title = `${UNIT.test.title} · כאן חשבון`;
   app.innerHTML = `
   <nav class="crumbs"><a href="#">→ כל השלבים</a></nav>
   <header class="step-head">
