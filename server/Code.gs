@@ -9,14 +9,18 @@
  *
  * הקוד הזה רץ כ"אפליקציית אינטרנט" של Google Apps Script, והאתר שולח אליו בקשות:
  *   login: בודק שהשם ברשימה ומחזיר את ההתקדמות השמורה.
+ *          עם register, ילד חדש מוסיף את עצמו לרשימה (אם ההרשמה העצמית פתוחה).
  *   save:  ממזג את ההתקדמות שנשלחה עם השמורה (אף פעם לא מוחק התקדמות) ומעדכן את הטבלה.
  */
 
 var KIDS = 'ילדים';
 var DATA = 'נתונים';
 var UNIT_KEY = '__unit__';
+var MERGED_KEY = '__merged__';
 var MAX_BODY = 30000;
+var MAX_SIGNUPS_PER_DAY = 40;
 var STEP_KEY = /^\d{1,2}$/;
+var SIGNUP_CELL = 'D9';
 
 /* ---------- כניסה לבקשות ---------- */
 
@@ -50,14 +54,69 @@ function json_(o) {
 
 function login_(req) {
   var found = findKid_(req.name);
+  if (found.error === 'not_found' && req.register === true) return register_(req);
+  if (found.error === 'not_found') return { ok: false, error: 'not_found', signup: signupOpen_() };
   if (found.error) return { ok: false, error: found.error };
+  return loginResult_(found.kid, req);
+}
+
+function loginResult_(kid, req) {
   var unitId = unitId_(typeof req.unit === 'string' ? req.unit : req.unit && req.unit.id);
-  var rec = null;
-  if (unitId) {
-    var table = readData_();
-    rec = table.get(found.kid.key, unitId);
+  var rec = unitId ? readData_().get(kid.key, unitId) : null;
+  return { ok: true, name: kid.name, progress: rec ? rec.progress : null };
+}
+
+// ילד חדש מוסיף את עצמו לרשימה: רק שם פרטי ושם משפחה, רק אותיות, ועד כמה עשרות ילדים חדשים ביום.
+function register_(req) {
+  var name = cleanNewName_(req.name);
+  if (!name) return { ok: false, error: 'bad_name' };
+  if (!signupOpen_()) return { ok: false, error: 'closed' };
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(25000)) return { ok: false, error: 'busy' };
+  try {
+    var again = findKid_(name);
+    if (!again.error) return loginResult_(again.kid, req);
+    if (again.error === 'duplicate') return { ok: false, error: 'duplicate' };
+    var sh = ensureKids_();
+    var last = sh.getLastRow();
+    var col = last > 1 ? sh.getRange(2, 1, last - 1, 3).getValues() : [];
+    var today = new Date().toDateString(), joinedToday = 0, lastName = 1;
+    col.forEach(function (r, i) {
+      if (String(r[0] == null ? '' : r[0]).trim()) lastName = i + 2;
+      if (Object.prototype.toString.call(r[2]) === '[object Date]' && r[2].toDateString() === today) joinedToday++;
+    });
+    if (joinedToday >= MAX_SIGNUPS_PER_DAY) return { ok: false, error: 'too_many' };
+    var row = lastName + 1;
+    if (row > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), row - sh.getMaxRows());
+    sh.getRange(row, 1, 1, 3).setValues([[name, '', new Date()]]);
+    refreshWith_(readData_());
+    return { ok: true, name: name, progress: null, registered: true };
+  } finally {
+    lock.releaseLock();
   }
-  return { ok: true, name: found.kid.name, progress: rec ? rec.progress : null };
+}
+
+// שם להרשמה עצמית: מתחיל ונגמר באות, רק אותיות, רווחים, מקף וגרש, לפחות שתי מילים, עד 40 תווים.
+function cleanNewName_(s) {
+  var t = String(s == null ? '' : s).normalize('NFC')
+    .replace(/\u05BE/g, '-')
+    .replace(/[\u0591-\u05C7]/g, '')
+    .replace(/[\u2010-\u2015]/g, '-')
+    .replace(/[׳`´‘’]/g, "'")
+    .replace(/[״“”]/g, '"')
+    .replace(/\s+/g, ' ')
+    .replace(/^[^A-Za-z\u05D0-\u05EA]+|[^A-Za-z\u05D0-\u05EA]+$/g, '')
+    .trim();
+  if (t.length < 3 || t.length > 40) return '';
+  if (!/^[A-Za-z\u05D0-\u05EA'" \-]+$/.test(t)) return '';
+  var words = t.split(' ').filter(function (w) { return /[A-Za-z\u05D0-\u05EA]{2,}/.test(w); });
+  return words.length >= 2 ? t : '';
+}
+
+// המתג בגיליון: אם בתא D9 בלשונית "ילדים" כתוב "לא", ההרשמה העצמית סגורה.
+function signupOpen_() {
+  var v = ensureKids_().getRange(SIGNUP_CELL).getValue();
+  return !/^(לא|no|off)$/i.test(String(v == null ? '' : v).trim());
 }
 
 function save_(req) {
@@ -250,17 +309,25 @@ function readData_() {
     },
     forUnit: function (unit) {
       var map = {};
-      rows.forEach(function (r) { if (r[1] === unit && r[0] !== UNIT_KEY) map[r[0]] = { progress: parse(r[3]), last: r[4] }; });
+      rows.forEach(function (r) { if (r[1] === unit && r[0] !== UNIT_KEY && r[0] !== MERGED_KEY) map[r[0]] = { progress: parse(r[3]), last: r[4] }; });
       return map;
     },
+    // שם שתוקן: ההתקדמות עוברת לשם החדש. אם לשם החדש כבר יש התקדמות, שתיהן מתאחדות (לוקחים את הטוב מכל אחת).
     rename: function (oldKey, newKey, newName) {
       var changed = false;
       rows.forEach(function (r, i) {
         if (r[0] !== oldKey) return;
-        if (index[newKey + '\u0001' + r[1]] != null) return; // כבר יש נתונים לשם החדש: לא דורסים
-        delete index[oldKey + '\u0001' + r[1]];
-        r[0] = newKey; r[2] = newName;
-        index[newKey + '\u0001' + r[1]] = i;
+        var unit = r[1], j = index[newKey + '\u0001' + unit];
+        delete index[oldKey + '\u0001' + unit];
+        if (j != null && j !== i) {
+          rows[j][3] = JSON.stringify(mergeProgress(parse(rows[j][3]), parse(r[3])));
+          rows[j][4] = later_(rows[j][4], r[4]);
+          dirty[j] = true;
+          r[0] = MERGED_KEY;
+        } else {
+          r[0] = newKey; r[2] = newName;
+          index[newKey + '\u0001' + unit] = i;
+        }
         dirty[i] = true; changed = true;
       });
       return changed;
@@ -278,6 +345,13 @@ function readData_() {
 }
 
 /* ---------- הלשונית של כל יחידה: הטבלה שהמורה רואה ---------- */
+
+function isDate_(v) { return Object.prototype.toString.call(v) === '[object Date]'; }
+function later_(a, b) {
+  if (!isDate_(a)) return isDate_(b) ? b : (a || b || '');
+  if (!isDate_(b)) return a;
+  return a.getTime() >= b.getTime() ? a : b;
+}
 
 function sheetName_(title) {
   return String(title).replace(/[\[\]\*\?\/\\:]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 90) || 'יחידה';
@@ -351,7 +425,10 @@ function formatUnitSheet_(sh, ncols) {
 function ensureKids_() {
   var ss = SpreadsheetApp.getActive();
   var sh = ss.getSheetByName(KIDS);
-  if (sh) return sh;
+  if (sh) {
+    if (!String(sh.getRange(1, 3).getValue()).trim()) layoutKids_(sh); // לשונית מהגרסה הראשונה
+    return sh;
+  }
   var sheets = ss.getSheets();
   if (sheets.length === 1 && sheets[0].getLastRow() === 0) {
     sh = sheets[0];
@@ -360,22 +437,32 @@ function ensureKids_() {
     sh = ss.insertSheet(KIDS, 0);
   }
   sh.setRightToLeft(true);
-  sh.getRange(1, 1, 1, 2).setValues([['שם מלא', 'קבוצה (לא חובה)']]).setFontWeight('bold').setBackground('#e2f3ee');
   sh.setFrozenRows(1);
+  layoutKids_(sh);
+  return sh;
+}
+
+function layoutKids_(sh) {
+  sh.getRange(1, 1, 1, 3).setValues([['שם מלא', 'קבוצה (לא חובה)', 'נרשם לבד']]).setFontWeight('bold').setBackground('#e2f3ee');
   sh.setColumnWidth(1, 200);
   sh.setColumnWidth(2, 140);
-  sh.setColumnWidth(3, 30);
-  sh.setColumnWidth(4, 470);
-  sh.getRange(1, 4, 6, 1).setValues([
+  sh.setColumnWidth(3, 110);
+  sh.setColumnWidth(4, 520);
+  sh.getRange(2, 3, sh.getMaxRows() - 1, 1).setNumberFormat('dd/MM/yyyy').setHorizontalAlignment('center');
+  sh.getRange(1, 4, 9, 1).setValues([
     ['איך זה עובד'],
     ['1. בעמודה A כותבים את השם המלא של כל ילד, שם אחד בכל שורה.'],
     ['2. הילד נכנס לאתר עם השם הזה. רווחים, גרשיים וסדר המילים לא משנים.'],
-    ['3. ההתקדמות מופיעה בלשונית של היחידה, ומתעדכנת לבד.'],
-    ['4. אם מתקנים כאן שם, ההתקדמות עוברת לשם החדש.'],
-    ['5. כדי להבדיל בין שני ילדים עם אותו שם, מוסיפים משהו לאחד מהם (למשל אות של שם המשפחה).'],
+    ['3. ילד שעוד לא ברשימה יכול להירשם לבד, עם שם פרטי ושם משפחה. הוא יתווסף כאן, ותאריך ההרשמה יופיע בעמודה C.'],
+    ['4. ההתקדמות מופיעה בלשונית של היחידה, ומתעדכנת לבד.'],
+    ['5. אם מתקנים כאן שם, ההתקדמות עוברת לשם החדש. כדי לאחד ילד שנרשם פעמיים: מתקנים את השם הכפול לשם הנכון, ואז מוחקים את השורה המיותרת.'],
+    ['6. כדי להבדיל בין שני ילדים עם אותו שם, מוסיפים משהו לאחד מהם (למשל אות של שם המשפחה).'],
+    ['ילדים חדשים יכולים להירשם לבד? (כן או לא)'],
+    ['כן'],
   ]).setWrap(true).setFontColor('#556074');
   sh.getRange(1, 4).setFontWeight('bold');
-  return sh;
+  sh.getRange(8, 4).setFontWeight('bold');
+  sh.getRange(9, 4).setFontWeight('bold').setFontColor('#0d7a64');
 }
 
 /* ---------- תפריט ועדכון אוטומטי בזמן עריכה בגיליון ---------- */
