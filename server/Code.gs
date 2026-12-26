@@ -8,7 +8,7 @@
  * - הלשונית "נתונים" מוסתרת. האתר משתמש בה, ואין צורך לגעת בה.
  *
  * הקוד הזה רץ כ"אפליקציית אינטרנט" של Google Apps Script, והאתר שולח אליו בקשות:
- *   login: בודק שהשם ברשימה ומחזיר את ההתקדמות השמורה.
+ *   login: בודק שהשם ברשימה ומחזיר את ההתקדמות השמורה (ביחידה שביקשו, ובכל היחידות).
  *          עם register, ילד חדש מוסיף את עצמו לרשימה (אם ההרשמה העצמית פתוחה).
  *   save:  ממזג את ההתקדמות שנשלחה עם השמורה (אף פעם לא מוחק התקדמות) ומעדכן את הטבלה.
  */
@@ -27,7 +27,7 @@ var SIGNUP_CELL = 'D9';
 function doGet() {
   ensureKids_();
   ensureData_();
-  return json_({ ok: true, app: 'bekesev', v: 1 });
+  return json_({ ok: true, app: 'bekesev', v: 3 });
 }
 
 function doPost(e) {
@@ -62,8 +62,9 @@ function login_(req) {
 
 function loginResult_(kid, req) {
   var unitId = unitId_(typeof req.unit === 'string' ? req.unit : req.unit && req.unit.id);
-  var rec = unitId ? readData_().get(kid.key, unitId) : null;
-  return { ok: true, name: kid.name, progress: rec ? rec.progress : null };
+  var table = readData_();
+  var rec = unitId ? table.get(kid.key, unitId) : null;
+  return { ok: true, name: kid.name, progress: rec ? rec.progress : null, all: table.forKid(kid.key) };
 }
 
 // ילד חדש מוסיף את עצמו לרשימה: רק שם פרטי ושם משפחה, רק אותיות, ועד כמה עשרות ילדים חדשים ביום.
@@ -90,7 +91,7 @@ function register_(req) {
     if (row > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), row - sh.getMaxRows());
     sh.getRange(row, 1, 1, 3).setValues([[name, '', new Date()]]);
     refreshWith_(readData_());
-    return { ok: true, name: name, progress: null, registered: true };
+    return { ok: true, name: name, progress: null, all: {}, registered: true };
   } finally {
     lock.releaseLock();
   }
@@ -194,14 +195,32 @@ function num_(v) {
   return isFinite(n) && n > 0 ? Math.min(Math.floor(n), 100000) : 0;
 }
 
+// best: התוצאה הכי טובה בשלב, of: מתוך כמה שאלות היה הסבב הזה.
+// בגרסה הקודמת כל סבב היה 7 שאלות, ולכן תוצאה ישנה בלי of נחשבת "מתוך 7".
+var LEGACY_OF = 7;
+function stepOf_(s) {
+  var best = num_(s.best);
+  var of = num_(s.of) || (best ? LEGACY_OF : 0);
+  if (of < best) of = best;
+  return { seen: !!s.seen, best: best, of: of, done: !!s.done, rounds: num_(s.rounds) };
+}
+
+// התוצאה הטובה מבין שתיים: אחוז גבוה יותר של תשובות נכונות, ובשוויון, הסבב הארוך יותר
+function betterRound_(s, t) {
+  if (!t.best) return s;
+  if (!s.best) return t;
+  var a = s.best * t.of, b = t.best * s.of;
+  if (a !== b) return a > b ? s : t;
+  return s.of >= t.of ? s : t;
+}
+
 function cleanProgress(p) {
   var out = emptyProgress();
   if (!p || typeof p !== 'object') return out;
   var steps = p.steps && typeof p.steps === 'object' ? p.steps : {};
   Object.keys(steps).forEach(function (k) {
     if (!STEP_KEY.test(k)) return;
-    var s = steps[k] || {};
-    out.steps[k] = { seen: !!s.seen, best: num_(s.best), done: !!s.done, rounds: num_(s.rounds) };
+    out.steps[k] = stepOf_(steps[k] || {});
   });
   var t = p.test && typeof p.test === 'object' ? p.test : {};
   out.test = { best: num_(t.best), done: !!t.done, tries: num_(t.tries) };
@@ -214,12 +233,13 @@ function mergeProgress(a, b) {
   var keys = {};
   Object.keys(x.steps).concat(Object.keys(y.steps)).forEach(function (k) { keys[k] = true; });
   Object.keys(keys).sort(function (m, n) { return m - n; }).forEach(function (k) {
-    var s = x.steps[k] || {}, t = y.steps[k] || {};
+    var s = x.steps[k] || stepOf_({}), t = y.steps[k] || stepOf_({}), b = betterRound_(s, t);
     out.steps[k] = {
       seen: !!(s.seen || t.seen),
-      best: Math.max(s.best || 0, t.best || 0),
+      best: b.best,
+      of: b.of,
       done: !!(s.done || t.done),
-      rounds: Math.max(s.rounds || 0, t.rounds || 0),
+      rounds: Math.max(s.rounds, t.rounds),
     };
   });
   out.test = { best: Math.max(x.test.best, y.test.best), done: x.test.done || y.test.done, tries: Math.max(x.test.tries, y.test.tries) };
@@ -229,7 +249,7 @@ function mergeProgress(a, b) {
 // מה שנחשב "תרגול" לעמודת התרגול האחרון (כניסה לשלב בלי לתרגל לא נחשבת).
 function practiceSig_(p) {
   var s = Object.keys(p.steps).filter(function (k) { var t = p.steps[k]; return t.rounds || t.best || t.done; })
-    .map(function (k) { var t = p.steps[k]; return [k, t.best, t.done ? 1 : 0, t.rounds].join(':'); });
+    .map(function (k) { var t = p.steps[k]; return [k, t.best, t.of, t.done ? 1 : 0, t.rounds].join(':'); });
   return s.join('|') + '#' + [p.test.best, p.test.done ? 1 : 0, p.test.tries].join(':');
 }
 
@@ -307,6 +327,12 @@ function readData_() {
         try { return unitMeta_(JSON.parse(r[3])); } catch (e) { return null; }
       }).filter(Boolean);
     },
+    // כל ההתקדמות של ילד אחד, לפי יחידה
+    forKid: function (key) {
+      var map = {};
+      rows.forEach(function (r) { if (r[0] === key) map[r[1]] = parse(r[3]); });
+      return map;
+    },
     forUnit: function (unit) {
       var map = {};
       rows.forEach(function (r) { if (r[1] === unit && r[0] !== UNIT_KEY && r[0] !== MERGED_KEY) map[r[0]] = { progress: parse(r[3]), last: r[4] }; });
@@ -357,10 +383,12 @@ function sheetName_(title) {
   return String(title).replace(/[\[\]\*\?\/\\:]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 90) || 'יחידה';
 }
 
+// התא של שלב בטבלה: "✓ 7/9" (הושלם, התוצאה הכי טובה מתוך מספר השאלות בסבב ההוא), "4/10", או "בתהליך"
 function stepCell_(s, n) {
   if (!s) return '';
-  if (s.done) return '✓ ' + s.best + '/' + n;
-  if (s.rounds > 0) return s.best + '/' + n;
+  var of = s.of || n;
+  if (s.done) return '✓ ' + s.best + '/' + of;
+  if (s.rounds > 0) return s.best + '/' + of;
   if (s.seen) return 'בתהליך';
   return '';
 }
