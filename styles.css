@@ -177,6 +177,7 @@ main.wrap { padding-top: 26px; padding-bottom: 40px; outline: none; }
 .ans:focus { border-color: var(--brand); outline: none; box-shadow: 0 0 0 3px var(--brand-soft); }
 .ans[readonly] { opacity: .85; }
 .suffix { font-size: 18px; color: var(--muted); }
+.suffix.pct { font-size: 26px; font-weight: 600; color: var(--ink); }
 .keys { display: inline-flex; gap: 6px; }
 .key { min-width: 44px; min-height: 44px; border-radius: 10px; border: 2px solid var(--line); background: var(--card); color: var(--ink); font: inherit; font-size: 22px; cursor: pointer; }
 .note { color: var(--muted); font-size: 15px; margin: 4px 0 0; }
@@ -284,6 +285,8 @@ main.wrap { padding-top: 26px; padding-bottom: 40px; outline: none; }
 .fp-thin { stroke: var(--ink); stroke-width: .6; opacity: .45; }
 .visual .fp.nat { max-height: none; }
 .fd-one { max-width: 210px; margin: 0 auto; }
+.fd-bar { max-width: 340px; margin: 0 auto; }
+.fp-rtl { direction: rtl; unicode-bidi: plaintext; }
 .pv-head { fill: var(--brand-soft); stroke: var(--line); stroke-width: 1; }
 .pv-head.hl { fill: var(--accent); }
 .pv-col { fill: var(--card); stroke: var(--line); stroke-width: 1; }

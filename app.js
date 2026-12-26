@@ -261,7 +261,7 @@ function showHome() {
   ${g.html}
   <section class="intro-band">
     <h1>כאן חשבון</h1>
-    <p class="lead">בכל שלב צופים בסרטון קצר של אקדמיית קהאן בעברית, ואחריו מתרגלים עם רמזים ופתרון מלא, עד שזה יושב טוב. לומדים לבד, בקצב שלכם.</p>
+    <p class="lead">בכל שלב צופים בסרטון קצר של אקדמיית קהאן בעברית, או קוראים הסבר קצר, ואחריו מתרגלים עם רמזים ופתרון מלא, עד שזה יושב טוב. לומדים לבד, בקצב שלכם.</p>
   </section>
   <h2 class="sec">היחידות</h2>
   <p class="sec-note">מומלץ ללמוד לפי הסדר: כל יחידה נשענת על היחידות שלפניה.</p>
@@ -300,7 +300,7 @@ function showUnit(u) {
     <div class="hero-text">
       <p class="kicker">${esc(u.grade)} · ${n} שלבים</p>
       <h1>${esc(u.title)}</h1>
-      <p class="lead">${u.steps.every(s => s.video) ? 'בכל שלב צופים בסרטון קצר של אקדמיית קהאן בעברית' : `ברוב השלבים צופים בסרטון קצר של אקדמיית קהאן בעברית, ו${u.steps.filter(s => !s.video).length > 1 ? 'בשלבים שאין להם' : 'בשלב שאין לו'} סרטון קוראים הסבר קצר עם ציורים`}, ואחריו מתרגלים עד שזה יושב טוב. לומדים לבד, בקצב שלכם.</p>
+      <p class="lead">${videoLead(u)}, ואחריו מתרגלים עד שזה יושב טוב. לומדים לבד, בקצב שלכם.</p>
       <div class="overall">
         <div class="bar" role="progressbar" aria-label="שלבים שהושלמו" aria-valuenow="${done}" aria-valuemin="0" aria-valuemax="${n}"><span style="width:${Math.round((done / n) * 100)}%"></span></div>
         <span>${done} מתוך ${n} שלבים הושלמו</span>
@@ -327,7 +327,7 @@ function stepItem(u, s, i, nx) {
   return `<li class="step ${cls}"><a href="${stepHref(u, i)}">
     <span class="num" aria-hidden="true">${p.done ? '✓' : i + 1}</span>
     <span class="st-main"><span class="st-title">${esc(s.title)}</span>
-    <span class="st-meta">${s.video ? `סרטון ${s.video.dur} דק׳` : 'הסבר קצר עם ציורים'} · עד ${u.practice.n} שאלות${p.best ? ` · התוצאה הכי טובה: ${p.best} מתוך ${p.of || u.practice.n}` : ''}</span></span>
+    <span class="st-meta">${s.video ? `סרטון ${s.video.dur} דק׳` : (s.lesson || []).some(b => b.svg) ? 'הסבר קצר עם ציורים' : 'הסבר קצר'} · עד ${u.practice.n} שאלות${p.best ? ` · התוצאה הכי טובה: ${p.best} מתוך ${p.of || u.practice.n}` : ''}</span></span>
     ${chip ? `<span class="chip">${chip}</span>` : ''}
   </a></li>`;
 }
@@ -353,6 +353,14 @@ function videoHTML(v) {
   return `${player}<p class="vmeta">הסרטון: ${esc(name)} · ${v.dur} דק׳ · <a href="${url}" target="_blank" rel="noopener">פתיחה ביוטיוב</a></p>`;
 }
 
+// משפט הפתיחה במסך היחידה: כמה מהשלבים יש להם סרטון
+function videoLead(u) {
+  const n = u.steps.length, v = u.steps.filter(s => s.video).length, KHAN = 'צופים בסרטון קצר של אקדמיית קהאן בעברית';
+  if (v === n) return `בכל שלב ${KHAN}`;
+  if (v === 0) return 'בכל שלב קוראים הסבר קצר עם ציורים';
+  if (v * 2 > n) return `ברוב השלבים ${KHAN}, ו${n - v > 1 ? 'בשלבים שאין להם' : 'בשלב שאין לו'} סרטון קוראים הסבר קצר עם ציורים`;
+  return `${v === 1 ? 'בשלב אחד' : 'בחלק מהשלבים'} ${KHAN}, ובשאר השלבים קוראים הסבר קצר עם ציורים`;
+}
 // הסבר כתוב: בשלב שאין לו סרטון מדובב, או כסיכום קצר אחרי הסרטון
 function lessonHTML(blocks, afterVideo) {
   return `<h2>${afterVideo ? 'בקיצור' : 'הסבר קצר'}</h2>` + blocks.map(b => {
@@ -360,6 +368,7 @@ function lessonHTML(blocks, afterVideo) {
     if (b.m) return `<div class="sm">${M(b.m)}</div>`;
     if (b.svg) return `<div class="visual">${b.svg}</div>`;
     if (b.ok) return `<p class="sok">${rich(b.ok)}</p>`;
+    if (b.table) return tableHTML(b.table);
     return `<p>${rich(b.t)}</p>`;
   }).join('');
 }
@@ -454,22 +463,25 @@ function inputHTML(ex) {
   const label = ex.label ? `<label class="lab" for="ans">${rtl ? esc(ex.label) : M(ex.label)}</label>` : '';
   const minus = !ex.noKeys && !ex.noMinus, dot = !ex.noKeys && !!ex.dot, slash = !ex.noKeys && !!ex.note && !ex.dot;
   const keys = minus || slash || dot ? `<span class="keys" dir="ltr">${minus ? '<button type="button" class="key" data-k="-" aria-label="מינוס">−</button>' : ''}${slash ? '<button type="button" class="key" data-k="/" aria-label="קו שבר">/</button>' : ''}${dot ? '<button type="button" class="key" data-k="." aria-label="נקודה עשרונית">.</button>' : ''}</span>` : '';
-  return `<div class="ans-row" dir="${rtl ? 'rtl' : 'ltr'}">${label}<input id="ans" class="ans" type="text" inputmode="${ex.dot ? 'decimal' : 'text'}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" dir="ltr" aria-label="התשובה">${ex.suffix ? `<span class="suffix">${esc(ex.suffix)}</span>` : ''}${keys}</div>`;
+  // סימן האחוז תמיד מימין לתיבה, כמו ב"30%". בשורה מימין לשמאל זה אומר לפני התיבה
+  const pct = ex.pct ? '<span class="suffix pct" aria-hidden="true">%</span>' : '';
+  return `<div class="ans-row" dir="${rtl ? 'rtl' : 'ltr'}">${label}${rtl ? pct : ''}<input id="ans" class="ans" type="text" inputmode="${ex.dot ? 'decimal' : 'text'}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" dir="ltr" aria-label="${ex.pct ? 'התשובה, באחוזים' : 'התשובה'}">${rtl ? '' : pct}${ex.suffix ? `<span class="suffix">${esc(ex.suffix)}</span>` : ''}${keys}</div>`;
 }
 function choicesHTML(ex) {
   return `<div class="choices" role="radiogroup" aria-label="תשובות">${ex.choices.map((c, k) =>
     `<button type="button" class="choice" role="radio" aria-checked="false" data-k="${k}"><span class="radio" aria-hidden="true"></span><span class="ctext">${ex.choiceMath ? M(c) : rich(c)}</span></button>`).join('')}</div>`;
+}
+function tableHTML(tb) {
+  const head = tb.head.map(h => `<th scope="col">${rich(h)}</th>`).join('');
+  const rows = tb.rows.map(r => `<tr>${r.map((c, j) => (j ? `<td>${rich(c)}</td>` : `<th scope="row">${rich(c)}</th>`)).join('')}</tr>`).join('');
+  return `<div class="scroll"><table class="tbl"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 function solHTML(steps) {
   return '<h3>הפתרון, צעד אחר צעד</h3>' + steps.map(s => {
     if (s.m) return `<div class="sm">${M(s.m)}</div>`;
     if (s.svg) return `<div class="visual">${s.svg}</div>`;
     if (s.ok) return `<p class="sok">${rich(s.ok)}</p>`;
-    if (s.table) {
-      const head = s.table.head.map(h => `<th scope="col">${rich(h)}</th>`).join('');
-      const rows = s.table.rows.map(r => `<tr>${r.map((c, j) => (j ? `<td>${rich(c)}</td>` : `<th scope="row">${rich(c)}</th>`)).join('')}</tr>`).join('');
-      return `<div class="scroll"><table class="tbl"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>`;
-    }
+    if (s.table) return tableHTML(s.table);
     return `<p>${rich(s.t)}</p>`;
   }).join('');
 }

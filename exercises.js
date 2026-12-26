@@ -947,6 +947,10 @@ function formIssue(w, p, a) {
 }
 
 export function checkAnswer(ex, raw) {
+  if (/%/.test(String(raw ?? ''))) { // סימן אחוז: בתשובה באחוזים מתעלמים ממנו, ובשאר התשובות מבקשים לכתוב בלעדיו
+    if (!ex.pct) return { status: 'format', msg: 'בשאלה הזו כותבים רק מספר, בלי הסימן %.' };
+    raw = String(raw).replace(/%/g, '');
+  }
   let p = parseAnswer(raw);
   if (/,/.test(String(raw ?? ''))) { // "2,500": מפריד אלפים או נקודה עשרונית? מקבלים את הקריאה שמתאימה לתשובה
     for (const c of ['thousands', 'dot']) { const q = parseAnswer(raw, c); if (q.ok && q.value.eq(ex.answer)) { p = q; break; } }
