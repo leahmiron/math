@@ -300,7 +300,7 @@ function showUnit(u) {
     <div class="hero-text">
       <p class="kicker">${esc(u.grade)} · ${n} שלבים</p>
       <h1>${esc(u.title)}</h1>
-      <p class="lead">${u.steps.every(s => s.video) ? 'בכל שלב צופים בסרטון קצר של אקדמיית קהאן בעברית' : 'ברוב השלבים צופים בסרטון קצר של אקדמיית קהאן בעברית, ובשלב שאין לו סרטון קוראים הסבר קצר עם ציורים'}, ואחריו מתרגלים עד שזה יושב טוב. לומדים לבד, בקצב שלכם.</p>
+      <p class="lead">${u.steps.every(s => s.video) ? 'בכל שלב צופים בסרטון קצר של אקדמיית קהאן בעברית' : `ברוב השלבים צופים בסרטון קצר של אקדמיית קהאן בעברית, ו${u.steps.filter(s => !s.video).length > 1 ? 'בשלבים שאין להם' : 'בשלב שאין לו'} סרטון קוראים הסבר קצר עם ציורים`}, ואחריו מתרגלים עד שזה יושב טוב. לומדים לבד, בקצב שלכם.</p>
       <div class="overall">
         <div class="bar" role="progressbar" aria-label="שלבים שהושלמו" aria-valuenow="${done}" aria-valuemin="0" aria-valuemax="${n}"><span style="width:${Math.round((done / n) * 100)}%"></span></div>
         <span>${done} מתוך ${n} שלבים הושלמו</span>
