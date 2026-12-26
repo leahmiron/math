@@ -23,6 +23,23 @@ export function nameKey(s) {
 const STEP_KEY = /^\d{1,2}$/;
 const num = v => { const n = Number(v); return Number.isFinite(n) && n > 0 ? Math.min(Math.floor(n), 100000) : 0; };
 export const emptyProgress = () => ({ steps: {}, test: { best: 0, done: false, tries: 0 } });
+// best: התוצאה הכי טובה בשלב, of: מתוך כמה שאלות היה הסבב הזה.
+// בגרסה הקודמת כל סבב היה 7 שאלות, ולכן תוצאה ישנה בלי of נחשבת "מתוך 7".
+const LEGACY_OF = 7;
+function stepOf(s) {
+  const best = num(s.best);
+  let of = num(s.of) || (best ? LEGACY_OF : 0);
+  if (of < best) of = best;
+  return { seen: !!s.seen, best, of, done: !!s.done, rounds: num(s.rounds) };
+}
+// התוצאה הטובה מבין שתיים: אחוז גבוה יותר של תשובות נכונות, ובשוויון, הסבב הארוך יותר
+function betterRound(s, t) {
+  if (!t.best) return s;
+  if (!s.best) return t;
+  const a = s.best * t.of, b = t.best * s.of;
+  if (a !== b) return a > b ? s : t;
+  return s.of >= t.of ? s : t;
+}
 
 export function cleanProgress(p) {
   const out = emptyProgress();
@@ -30,8 +47,7 @@ export function cleanProgress(p) {
   const steps = p.steps && typeof p.steps === 'object' ? p.steps : {};
   for (const k of Object.keys(steps)) {
     if (!STEP_KEY.test(k)) continue;
-    const s = steps[k] || {};
-    out.steps[k] = { seen: !!s.seen, best: num(s.best), done: !!s.done, rounds: num(s.rounds) };
+    out.steps[k] = stepOf(steps[k] || {});
   }
   const t = p.test && typeof p.test === 'object' ? p.test : {};
   out.test = { best: num(t.best), done: !!t.done, tries: num(t.tries) };
@@ -43,12 +59,13 @@ export function mergeProgress(a, b) {
   const x = cleanProgress(a), y = cleanProgress(b), out = emptyProgress();
   const keys = [...new Set([...Object.keys(x.steps), ...Object.keys(y.steps)])].sort((m, n) => m - n);
   for (const k of keys) {
-    const s = x.steps[k] || {}, t = y.steps[k] || {};
+    const s = x.steps[k] || stepOf({}), t = y.steps[k] || stepOf({}), b = betterRound(s, t);
     out.steps[k] = {
       seen: !!(s.seen || t.seen),
-      best: Math.max(s.best || 0, t.best || 0),
+      best: b.best,
+      of: b.of,
       done: !!(s.done || t.done),
-      rounds: Math.max(s.rounds || 0, t.rounds || 0),
+      rounds: Math.max(s.rounds, t.rounds),
     };
   }
   out.test = { best: Math.max(x.test.best, y.test.best), done: x.test.done || y.test.done, tries: Math.max(x.test.tries, y.test.tries) };
@@ -76,9 +93,9 @@ export function setUser(u) {
   safe(() => { sessionStorage.removeItem(USER_KEY); localStorage.removeItem(USER_KEY); });
   safe(() => store(u.remember).setItem(USER_KEY, JSON.stringify({ name: u.name })));
 }
-export function clearUser(unitId, u) {
+export function clearUser(unitIds, u) {
   safe(() => { sessionStorage.removeItem(USER_KEY); localStorage.removeItem(USER_KEY); sessionStorage.removeItem(GUEST_KEY); });
-  if (u) safe(() => { sessionStorage.removeItem(cacheKey(unitId, u)); localStorage.removeItem(cacheKey(unitId, u)); });
+  if (u) for (const id of [].concat(unitIds)) safe(() => { sessionStorage.removeItem(cacheKey(id, u)); localStorage.removeItem(cacheKey(id, u)); });
 }
 export const readCache = (unitId, u) => safe(() => JSON.parse(store(u.remember).getItem(cacheKey(unitId, u))), null);
 export const writeCache = (unitId, u, prog) => safe(() => store(u.remember).setItem(cacheKey(unitId, u), JSON.stringify(prog)));
@@ -101,18 +118,21 @@ async function call(payload, { timeout = 25000, keepalive = false } = {}) {
 }
 
 // register: ילד שלא ברשימה מוסיף את עצמו אליה (אם ההרשמה העצמית פתוחה בגיליון).
+// התשובה כוללת את ההתקדמות ביחידה הזו (progress) ובכל היחידות (all).
 export async function login(name, unitId, register = false) {
-  try { return await call({ action: 'login', name, unit: unitId, register }); }
+  try { return await call({ action: 'login', name, unit: unitId, register, all: true }); }
   catch (e) { return { ok: false, error: 'network' }; }
 }
 
 // כמה מילים של ממש יש בשם (להרשמה עצמית צריך שם פרטי ושם משפחה).
 export const nameWords = name => String(name).trim().split(/\s+/).filter(w => /[A-Za-z\u05D0-\u05EA]{2,}/.test(w)).length;
 
-/* ---------- תור שמירה: שומרים אחרי כל שינוי, אחד בכל פעם, ומנסים שוב כשאין חיבור ---------- */
+/* ---------- תור שמירה: שומרים אחרי כל שינוי, בקשה אחת בכל פעם, ומנסים שוב כשאין חיבור ----------
+   לכל יחידה יש מקום משלה בתור, כך ששמירה של יחידה אחת לא דורסת שמירה של יחידה אחרת. */
 
 const FATAL = new Set(['not_found', 'duplicate', 'bad_unit', 'too_big', 'bad_request', 'bad_action']);
-let job = null, timer = null, inflight = false, tries = 0, status = 'idle';
+const jobs = new Map();
+let timer = null, inflight = false, tries = 0, status = 'idle';
 const listeners = new Set();
 export const onStatus = fn => listeners.add(fn);
 export const getStatus = () => status;
@@ -120,7 +140,7 @@ function setStatus(s) { status = s; listeners.forEach(fn => { try { fn(s); } cat
 
 export function queueSave(user, unit, prog, onMerged, delay = 1200) {
   if (!enabled || !user) return;
-  job = { user, unit, prog: JSON.parse(JSON.stringify(prog)), onMerged };
+  jobs.set(unit.id, { user, unit, prog: JSON.parse(JSON.stringify(prog)), onMerged });
   tries = 0;
   setStatus('pending');
   clearTimeout(timer);
@@ -128,9 +148,9 @@ export function queueSave(user, unit, prog, onMerged, delay = 1200) {
 }
 
 async function flush() {
-  if (inflight || !job) return;
-  const cur = job;
-  job = null;
+  if (inflight || !jobs.size) return;
+  const [id, cur] = jobs.entries().next().value;
+  jobs.delete(id);
   inflight = true;
   setStatus('saving');
   let retry = false;
@@ -143,26 +163,27 @@ async function flush() {
     }
     tries = 0;
     if (cur.onMerged && res.progress) cur.onMerged(res.progress);
-    setStatus(job ? 'pending' : 'saved');
+    setStatus(jobs.size ? 'pending' : 'saved');
   } catch (e) {
-    if (!job) job = cur;
-    if (e.fatal) { job = null; setStatus('fatal'); }
+    if (!jobs.has(id)) jobs.set(id, cur); // אם בינתיים נכנסה שמירה חדשה של אותה יחידה, היא נשארת
+    if (e.fatal) { jobs.delete(id); setStatus('fatal'); }
     else { tries++; retry = true; setStatus('error'); }
   } finally {
     inflight = false;
   }
   clearTimeout(timer);
   if (retry) timer = setTimeout(flush, Math.min(60000, 2000 * 2 ** Math.min(tries, 5)));
-  else if (job) timer = setTimeout(flush, 300);
+  else if (jobs.size) timer = setTimeout(flush, 300);
 }
 
 // כשהדף נסגר או עובר לרקע, שולחים מיד את מה שעוד לא נשמר.
 export function flushNow() {
-  if (!job || !enabled) return;
-  const cur = job;
-  try { call({ action: 'save', name: cur.user.name, unit: cur.unit, progress: cur.prog }, { keepalive: true }).catch(() => {}); } catch (e) { /* לא נתמך */ }
+  if (!jobs.size || !enabled) return;
+  for (const cur of jobs.values()) {
+    try { call({ action: 'save', name: cur.user.name, unit: cur.unit, progress: cur.prog }, { keepalive: true }).catch(() => {}); } catch (e) { /* לא נתמך */ }
+  }
 }
-export function dropPending() { job = null; clearTimeout(timer); setStatus('idle'); }
+export function dropPending() { jobs.clear(); clearTimeout(timer); setStatus('idle'); }
 
 if (typeof document !== 'undefined') {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushNow(); });

@@ -2,7 +2,7 @@
 //
 // כל מחולל מקבל (level, ctx) ומחזיר תרגיל חדש עם מספרים אקראיים.
 //   level: 1 קל, 2 בינוני, 3 מאתגר
-//   ctx:   { i: מספר השאלה בסבב (0..6), bag: אובייקט שנשמר לאורך הסבב }
+//   ctx:   { i: מספר השאלה בסבב (0..9), bag: אובייקט שנשמר לאורך הסבב }
 // סימון מתמטי בתוך טקסט: $...$.  שבר: {מונה/מכנה}.  מספר מעורב: 1{2/3}.  כפל: *.
 // התרגילים נכתבו במיוחד לאתר הזה, לפי מה שמוסבר בכל סרטון ובאותם מונחים.
 
@@ -90,7 +90,7 @@ const moveConst = b => (b > 0 ? `נחסר $${b}$ משני האגפים` : `נו�
 export const SIGN_NOTE = 'שימו לב לסימנים: מינוס חלקי מינוס נותן פלוס, ופלוס חלקי מינוס נותן מינוס.';
 const BOTH = 'וכל מה שעושים באגף אחד, עושים גם באגף השני.';
 
-function make(o) {
+export function make(o) {
   return { kind: 'input', label: 'x =', labelDir: 'ltr', hints: [], solution: [], ...o };
 }
 function checkLine(left, right, xv, v = 'x') {
@@ -341,7 +341,7 @@ function twoStep(level) {
 /* ======================================================================
    שלב 4 · כינוס איברים דומים   (סרטון: 3 תפוחים ועוד 7 תפוחים; 4a + 2a = 6a; 5x − 2x = 3x)
    ====================================================================== */
-function choicesFrom(correct, wrong, fallback = []) {
+export function choicesFrom(correct, wrong, fallback = []) {
   const out = [correct];
   for (const w of [...wrong, ...fallback]) {
     if (out.length === 4) break;
@@ -764,7 +764,7 @@ function specialEq(level, type) {
 
 function special(level, ctx = {}) {
   const bag = ctx.bag || {};
-  if (!bag.types) bag.types = shuffle(['one', 'none', 'inf', 'one', 'none', 'inf', 'none']);
+  if (!bag.types) bag.types = shuffle(['one', 'none', 'inf', 'one', 'none', 'inf', 'none', 'one', 'inf', 'none']);
   const type = ctx.i != null && ctx.i < bag.types.length ? bag.types[ctx.i] : pick(['one', 'none', 'inf']);
   const { eq, A, B, C, D, simp } = specialEq(level, type);
   const sol = [...simp];
@@ -793,7 +793,7 @@ function special(level, ctx = {}) {
 /* ======================================================================
    שלב 10 · בעיות גיל   (סרטון: עלי, x + 4 = 3x; וטבלה "היום / לפני שנתיים")
    ====================================================================== */
-const AGE = { label: 'גיל:', labelDir: 'rtl' };
+const AGE = { label: 'גיל:', labelDir: 'rtl', noKeys: true };
 
 function ageT1() { // בעוד t שנים הגיל יהיה פי k מהגיל היום
   const A = person(), k = rnd(2, 5);
@@ -893,6 +893,8 @@ export function parseAnswer(raw) {
   if (!s) return { ok: false, reason: 'empty' };
   s = s.replace(/[\u2212\u2013\u2014\u2010\u2011\u05BE]/g, '-').replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/\s+/g, ' ');
   s = s.replace(/^[a-zA-Z]\s*=\s*/, '').replace(/\s*=\s*[a-zA-Z]$/, '').replace(/,/g, '.').trim();
+  s = s.replace(/^\+\s*/, '');
+  if (/^\d+(\.\d+)?\s*-$/.test(s)) s = '-' + s.replace(/\s*-$/, ''); // מינוס שנכתב אחרי המספר, למשל 5-
   let m;
   if ((m = s.match(/^(-?)\s*(\d+)\s+(\d+)\s*\/\s*(\d+)$/))) { // מספר מעורב
     const w = +m[2], n = +m[3], d = +m[4];
@@ -926,5 +928,5 @@ export function checkAnswer(ex, raw) {
 export const GEN = { addSub, mulDiv, twoStep, likeTerms, balance, bothSides, negatives, parens, special, ages };
 // מבחן הסיכום: שאלה אחת מכל שלב
 export const TEST_PLAN = [['addSub', 3], ['mulDiv', 3], ['twoStep', 3], ['likeTerms', 3], ['balance', 2], ['bothSides', 2], ['negatives', 2], ['parens', 2], ['special', 2], ['ages', 2]];
-// רמת הקושי בכל אחת משבע השאלות בסבב תרגול
-export const LEVELS = [1, 1, 2, 2, 2, 3, 3];
+// רמת הקושי בכל שאלה בסבב תרגול (עד 10 שאלות). כבר בחמש הראשונות יש שאלה מאתגרת.
+export const LEVELS = [1, 1, 2, 2, 3, 2, 3, 2, 3, 3];

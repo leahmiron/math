@@ -1,6 +1,6 @@
-// app.js · ממשק האתר: מסך היחידה, מסך שלב (סרטון ותרגול), ומבחן הסיכום.
-import { UNIT } from './unit.js';
-import { GEN, TEST_PLAN, LEVELS, checkAnswer, balanceSVG, pick } from './exercises.js';
+// app.js · ממשק האתר: מסך הבית (כל היחידות), מסך יחידה, מסך שלב (סרטון ותרגול), ומבחן סיכום.
+import { UNITS, unitById } from './units.js';
+import { checkAnswer, pick } from './exercises.js';
 import * as sync from './sync.js';
 
 const app = document.getElementById('app');
@@ -36,41 +36,66 @@ const M = s => `<span class="m" dir="ltr">${renderMath(s)}</span>`;
 const rich = t => String(t).split('$').map((part, i) => (i % 2 ? M(part) : esc(part).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>'))).join('');
 
 /* ---------- התקדמות: בדפדפן, ואחרי כניסה גם בגיליון של המורה ---------- */
-const KEY = `bekesev:${UNIT.id}:v1`;
-const UNIT_META = { id: UNIT.id, title: UNIT.title, steps: UNIT.steps.map(s => s.title), n: UNIT.practice.n, testN: UNIT.test.n };
-function loadGuest() {
-  try { const p = JSON.parse(localStorage.getItem(KEY)); if (p && p.steps) return { test: {}, ...p }; } catch (e) { /* אין גישה לאחסון */ }
-  return { steps: {}, test: {} };
+const DEFAULT_LEVELS = [1, 1, 2, 2, 3, 2, 3, 2, 3, 3];
+const guestKey = u => `bekesev:${u.id}:v1`;
+const metaOf = u => ({ id: u.id, title: u.title, steps: u.steps.map(s => s.title), n: u.practice.n, testN: u.test.n });
+function loadGuest(u) {
+  try { const p = JSON.parse(localStorage.getItem(guestKey(u))); if (p && p.steps) return sync.cleanProgress(p); } catch (e) { /* אין גישה לאחסון */ }
+  return sync.emptyProgress();
 }
 let user = sync.enabled ? sync.currentUser() : null;
-let prog = user ? sync.mergeProgress(sync.readCache(UNIT.id, user), null) : loadGuest();
 let welcome = false;
-const onMerged = server => { if (!user) return; prog = sync.mergeProgress(prog, server); sync.writeCache(UNIT.id, user, prog); };
-function save() {
-  if (user) { sync.writeCache(UNIT.id, user, prog); sync.queueSave(user, UNIT_META, prog, onMerged); return; }
-  try { localStorage.setItem(KEY, JSON.stringify(prog)); } catch (e) { /* ממשיכים בלי לשמור */ }
+const progs = {}; // ההתקדמות בכל יחידה, לפי המזהה שלה
+function progOf(u) {
+  if (!progs[u.id]) progs[u.id] = user ? sync.mergeProgress(sync.readCache(u.id, user), null) : loadGuest(u);
+  return progs[u.id];
 }
-const st = i => (prog.steps[i] ||= { seen: false, best: 0, done: false, rounds: 0 });
-const doneCount = () => UNIT.steps.filter((_, i) => prog.steps[i]?.done).length;
-const nextIdx = () => UNIT.steps.findIndex((_, i) => !prog.steps[i]?.done);
+const forgetAll = () => Object.keys(progs).forEach(k => delete progs[k]);
+function onMerged(u, server) {
+  if (!user) return;
+  progs[u.id] = sync.mergeProgress(progOf(u), server);
+  sync.writeCache(u.id, user, progs[u.id]);
+}
+function save(u) {
+  const p = progOf(u);
+  if (user) { sync.writeCache(u.id, user, p); sync.queueSave(user, metaOf(u), p, server => onMerged(u, server)); return; }
+  try { localStorage.setItem(guestKey(u), JSON.stringify(p)); } catch (e) { /* ממשיכים בלי לשמור */ }
+}
+const st = (u, i) => (progOf(u).steps[i] ||= { seen: false, best: 0, of: 0, done: false, rounds: 0 });
+const doneCount = u => u.steps.filter((_, i) => progOf(u).steps[i]?.done).length;
+const nextIdx = u => u.steps.findIndex((_, i) => !progOf(u).steps[i]?.done);
 const firstName = name => String(name).trim().split(/\s+/)[0];
+// תוצאה טובה יותר: אחוז גבוה יותר של תשובות נכונות, ובשוויון, סבב ארוך יותר
+const better = (s, o, bs, bo) => !bs || s * bo > bs * o || (s * bo === bs * o && o > bo);
 
-/* ---------- ניווט ---------- */
-let view = 'unit', backTo = '';
+/* ---------- ניווט ----------
+   #                        מסך הבית
+   #<יחידה>                  מסך היחידה, למשל #negatives-1
+   #<יחידה>/step-3           שלב 3
+   #<יחידה>/test             מבחן הסיכום
+   #step-3, #test            כתובות ישנות של יחידת המשוואות */
+let view = 'home', unit = null, backTo = '';
+const unitHref = u => `#${u.id}`;
+const stepHref = (u, i) => `#${u.id}/step-${i + 1}`;
+const testHref = u => `#${u.id}/test`;
 function route() {
   const h = decodeURIComponent(location.hash.slice(1));
-  const m = h.match(/^step-(\d+)$/);
-  if (h === 'login') showLogin();
-  else {
-    backTo = h ? `#${h}` : '';
-    if (m && UNIT.steps[+m[1] - 1]) { view = 'step'; showStep(+m[1] - 1); }
-    else if (h === 'test') { view = 'test'; showTest(); }
-    else { view = 'unit'; showUnit(); }
-  }
+  const legacy = h.match(/^(step-\d+|test)$/);
+  if (legacy) { history.replaceState(null, '', `#equations-1/${legacy[1]}`); return route(); }
+  if (h === 'login') { showLogin(); return; }
+  backTo = h ? `#${h}` : '';
+  const m = h.match(/^([a-z0-9-]+)(?:\/(?:step-(\d+)|(test)))?$/);
+  const u = m && unitById(m[1]);
+  unit = u;
+  if (u && m[2] && u.steps[+m[2] - 1]) { view = 'step'; showStep(u, +m[2] - 1); }
+  else if (u && m[3]) { view = 'test'; showTest(u); }
+  else if (u && !m[2]) { view = 'unit'; showUnit(u); }
+  else { view = 'home'; unit = null; showHome(); }
   window.scrollTo(0, 0);
   app.focus({ preventScroll: true });
 }
 addEventListener('hashchange', route);
+const rerender = () => { if (view === 'home') showHome(); else if (view === 'unit' && unit) showUnit(unit); };
 
 /* ---------- כניסה לפי שם ---------- */
 function renderWho() {
@@ -111,7 +136,7 @@ function bindLogin(after) {
   const form = app.querySelector('#login-form');
   if (!form) return;
   form.addEventListener('submit', e => { e.preventDefault(); doLogin(form, after); });
-  app.querySelector('#as-guest')?.addEventListener('click', () => { sync.chooseGuest(); showUnit(); });
+  app.querySelector('#as-guest')?.addEventListener('click', () => { sync.chooseGuest(); rerender(); });
 }
 const LOGIN_ERR = {
   not_found: 'לא מצאנו את השם הזה ברשימה. כתבו את השם המלא, כמו שהוא מופיע אצל המורה.',
@@ -121,13 +146,28 @@ const LOGIN_ERR = {
   closed: 'לא מצאנו את השם הזה ברשימה. כדי להצטרף, בקשו מהמורה להוסיף אתכם.',
   too_many: 'היום נרשמו כבר הרבה ילדים חדשים. בקשו מהמורה להוסיף אתכם לרשימה.',
 };
+// ההתקדמות מהגיליון: ממזגים כל יחידה עם מה ששמור במכשיר. מחזיר אילו יחידות השתנו כאן, ואילו מפגרות בגיליון.
+function absorb(res, askedUnit) {
+  const out = { changedHere: false, behind: [] };
+  for (const u of UNITS) {
+    const server = res.all ? res.all[u.id] || null : u.id === askedUnit ? res.progress : undefined;
+    if (server === undefined) continue;
+    const local = progOf(u), merged = sync.mergeProgress(local, server);
+    if (!sync.sameProgress(merged, local)) out.changedHere = true;
+    if (!sync.sameProgress(merged, server)) out.behind.push(u);
+    progs[u.id] = merged;
+    sync.writeCache(u.id, user, merged);
+  }
+  return out;
+}
 async function doLogin(form, after, register = false) {
   const input = form.querySelector('#login-name'), go = form.querySelector('#login-go'), msg = form.querySelector('#login-msg');
   const name = input.value.replace(/\s+/g, ' ').trim();
   const say = (t, kind = 'bad') => { msg.textContent = t; msg.className = `login-msg ${kind}`; };
   if (!sync.nameKey(name)) { say('כתבו את השם המלא שלכם.'); input.focus(); return; }
   go.disabled = true; go.textContent = 'נכנסים…'; say('', '');
-  const res = await sync.login(name, UNIT.id, register);
+  const asked = (unit || UNITS[0]).id;
+  const res = await sync.login(name, asked, register);
   go.disabled = false; go.textContent = 'כניסה';
   if (res && !res.ok && res.error === 'not_found' && !register) {
     if (res.signup && sync.nameWords(name) >= 2) { askToJoin(form, name, after); return; }
@@ -138,8 +178,9 @@ async function doLogin(form, after, register = false) {
   if (!res || !res.ok) { say(LOGIN_ERR[res && res.error] || 'משהו השתבש. נסו שוב עוד רגע.'); input.focus(); input.select(); return; }
   user = { name: res.name || name, remember: form.querySelector('#login-remember').checked };
   sync.setUser(user);
-  prog = sync.mergeProgress(sync.readCache(UNIT.id, user), res.progress);
-  sync.writeCache(UNIT.id, user, prog);
+  forgetAll();
+  const { behind } = absorb(res, asked);
+  behind.forEach(save);
   lastRefresh = Date.now();
   welcome = res.registered ? 'joined' : 'back';
   renderWho();
@@ -173,9 +214,9 @@ function showLogin() {
 function logout() {
   sync.flushNow();
   sync.dropPending();
-  sync.clearUser(UNIT.id, user);
+  sync.clearUser(UNITS.map(u => u.id), user);
   user = null;
-  prog = loadGuest();
+  forgetAll();
   renderWho();
   renderFoot();
   if (location.hash) location.hash = ''; else route();
@@ -185,22 +226,18 @@ function logout() {
 let lastRefresh = 0;
 async function refresh() {
   if (!user) return;
-  const u = user;
+  const u = user, asked = (unit || UNITS[0]).id;
   lastRefresh = Date.now();
-  const res = await sync.login(u.name, UNIT.id);
+  const res = await sync.login(u.name, asked);
   if (user !== u) return;
   if (res.ok) {
-    const merged = sync.mergeProgress(prog, res.progress);
-    const changedHere = !sync.sameProgress(merged, prog);
-    const behindThere = !sync.sameProgress(merged, res.progress);
-    prog = merged;
-    sync.writeCache(UNIT.id, user, prog);
-    if (behindThere) save();
-    if (changedHere && view === 'unit') showUnit();
+    const { changedHere, behind } = absorb(res, asked);
+    behind.forEach(save);
+    if (changedHere) rerender();
   } else if (res.error === 'not_found' || res.error === 'duplicate') {
-    sync.clearUser(UNIT.id, user);
+    sync.clearUser(UNITS.map(x => x.id), user);
     user = null;
-    prog = loadGuest();
+    forgetAll();
     renderWho();
     renderFoot();
     route();
@@ -210,22 +247,59 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && user && Date.now() - lastRefresh > 60000) refresh();
 });
 
-/* ---------- מסך היחידה ---------- */
-function showUnit() {
-  document.title = `${UNIT.title} · כאן חשבון`;
-  const n = UNIT.steps.length, done = doneCount(), nx = nextIdx(), started = Object.keys(prog.steps).length > 0;
-  const cta = nx === -1
-    ? `<a class="btn accent big" href="#test">${prog.test.done ? 'לעשות שוב את מבחן הסיכום' : 'כל השלבים הושלמו! למבחן הסיכום'} ←</a>`
-    : `<a class="btn primary big" href="#step-${nx + 1}">${started ? 'להמשיך' : 'להתחיל'}: שלב ${nx + 1} ←</a>`;
+/* ---------- מסך הבית: כל היחידות ---------- */
+function greeting() {
   const askLogin = sync.enabled && !user && !sync.guestChosen();
   const hello = user && welcome ? `<p class="welcome" role="status">שלום, ${esc(firstName(user.name))}! ${welcome === 'joined' ? 'נרשמת, ו' : ''}מעכשיו ההתקדמות שלך נשמרת, ואפשר להמשיך מכל מכשיר.</p>` : '';
   welcome = false;
+  return { askLogin, html: askLogin ? loginCard(true) : hello };
+}
+function showHome() {
+  document.title = 'כאן חשבון · מתמטיקה בעברית, בקצב שלי';
+  const g = greeting();
   app.innerHTML = `
-  ${askLogin ? loginCard(true) : hello}
+  ${g.html}
+  <section class="intro-band">
+    <h1>כאן חשבון</h1>
+    <p class="lead">בכל שלב צופים בסרטון קצר של אקדמיית קהאן בעברית, ואחריו מתרגלים עם רמזים ופתרון מלא, עד שזה יושב טוב. לומדים לבד, בקצב שלכם.</p>
+  </section>
+  <h2 class="sec">היחידות</h2>
+  <p class="sec-note">מומלץ ללמוד לפי הסדר: ביחידת המשוואות משתמשים הרבה במספרים שליליים.</p>
+  <ol class="units">${UNITS.map(unitCard).join('')}</ol>`;
+  if (g.askLogin) bindLogin(() => { showHome(); window.scrollTo(0, 0); });
+}
+function unitCard(u, k) {
+  const n = u.steps.length, done = doneCount(u), started = Object.keys(progOf(u).steps).length > 0, all = done === n;
+  const chip = all ? (progOf(u).test.done ? 'הושלמה ✓' : 'נשאר מבחן הסיכום') : started ? 'בתהליך' : '';
+  return `<li class="unit-card ${all ? 'done' : started ? 'started' : ''}"><a href="${unitHref(u)}">
+    <span class="uc-num" aria-hidden="true">${k + 1}</span>
+    <span class="uc-main">
+      <span class="kicker">${esc(u.grade)} · ${n} שלבים</span>
+      <span class="uc-title">${esc(u.title)}</span>
+      <span class="uc-blurb">${esc(u.blurb || '')}</span>
+      <span class="overall"><span class="bar" role="progressbar" aria-label="שלבים שהושלמו ביחידה ${esc(u.title)}" aria-valuenow="${done}" aria-valuemin="0" aria-valuemax="${n}"><span style="width:${Math.round((done / n) * 100)}%"></span></span><span>${done} מתוך ${n} שלבים הושלמו</span></span>
+    </span>
+    ${chip ? `<span class="chip">${chip}</span>` : ''}
+  </a></li>`;
+}
+
+/* ---------- מסך היחידה ---------- */
+const rule = u => `${u.practice.pass} נכונות${u.practice.quick ? `, או ${u.practice.quick} הראשונות ברצף` : ''}, והשלב הושלם`;
+function showUnit(u) {
+  document.title = `${u.title} · כאן חשבון`;
+  const p = progOf(u), n = u.steps.length, done = doneCount(u), nx = nextIdx(u), started = Object.keys(p.steps).length > 0;
+  const cta = nx === -1
+    ? `<a class="btn accent big" href="${testHref(u)}">${p.test.done ? 'לעשות שוב את מבחן הסיכום' : 'כל השלבים הושלמו! למבחן הסיכום'} ←</a>`
+    : `<a class="btn primary big" href="${stepHref(u, nx)}">${started ? 'להמשיך' : 'להתחיל'}: שלב ${nx + 1} ←</a>`;
+  const pre = u.prereq && unitById(u.prereq.id);
+  const g = greeting();
+  app.innerHTML = `
+  ${g.html}
+  <nav class="crumbs"><a href="#">→ כל היחידות</a></nav>
   <section class="hero">
     <div class="hero-text">
-      <p class="kicker">${UNIT.grade} · ${n} שלבים</p>
-      <h1>${esc(UNIT.title)}</h1>
+      <p class="kicker">${esc(u.grade)} · ${n} שלבים</p>
+      <h1>${esc(u.title)}</h1>
       <p class="lead">בכל שלב צופים בסרטון קצר של אקדמיית קהאן בעברית, ואחריו מתרגלים עד שזה יושב טוב. לומדים לבד, בקצב שלכם.</p>
       <div class="overall">
         <div class="bar" role="progressbar" aria-label="שלבים שהושלמו" aria-valuenow="${done}" aria-valuemin="0" aria-valuemax="${n}"><span style="width:${Math.round((done / n) * 100)}%"></span></div>
@@ -233,35 +307,36 @@ function showUnit() {
       </div>
       ${cta}
     </div>
-    <div class="hero-art" aria-hidden="true">${balanceSVG(2, 3, 1, 7, 'x')}<p class="m-cap">${M('2x + 3 = x + 7')}</p></div>
+    <div class="hero-art" aria-hidden="true">${u.art()}<p class="m-cap">${M(u.cap)}</p></div>
   </section>
+  ${pre ? `<p class="tip">${esc(u.prereq.text)} <a href="${unitHref(pre)}">${esc(pre.title)}</a>.</p>` : ''}
   <section class="how" aria-label="איך זה עובד">
     <div><b>1</b><span>צופים בסרטון</span></div>
-    <div><b>2</b><span>מתרגלים ${UNIT.practice.n} שאלות, עם רמזים ופתרון מלא</span></div>
-    <div><b>3</b><span>${UNIT.practice.pass} נכונות מתוך ${UNIT.practice.n}, והשלב הושלם</span></div>
+    <div><b>2</b><span>מתרגלים עד ${u.practice.n} שאלות, עם רמזים ופתרון מלא</span></div>
+    <div><b>3</b><span>${rule(u)}</span></div>
   </section>
   <h2 class="sec">השלבים</h2>
-  <ol class="steps">${UNIT.steps.map((s, i) => stepItem(s, i, nx)).join('')}</ol>
-  ${testCard()}`;
-  if (askLogin) bindLogin(() => { showUnit(); window.scrollTo(0, 0); });
+  <ol class="steps">${u.steps.map((s, i) => stepItem(u, s, i, nx)).join('')}</ol>
+  ${testCard(u)}`;
+  if (g.askLogin) bindLogin(() => { showUnit(u); window.scrollTo(0, 0); });
 }
-function stepItem(s, i, nx) {
-  const p = prog.steps[i] || {};
+function stepItem(u, s, i, nx) {
+  const p = progOf(u).steps[i] || {};
   const cls = p.done ? 'done' : i === nx ? 'next' : p.seen ? 'started' : '';
   const chip = p.done ? 'הושלם ✓' : i === nx ? 'הצעד הבא' : p.seen ? 'בתהליך' : '';
-  return `<li class="step ${cls}"><a href="#step-${i + 1}">
+  return `<li class="step ${cls}"><a href="${stepHref(u, i)}">
     <span class="num" aria-hidden="true">${p.done ? '✓' : i + 1}</span>
     <span class="st-main"><span class="st-title">${esc(s.title)}</span>
-    <span class="st-meta">סרטון ${s.video.dur} דק׳ · ${UNIT.practice.n} שאלות${p.best ? ` · התוצאה הכי טובה: ${p.best} מתוך ${UNIT.practice.n}` : ''}</span></span>
+    <span class="st-meta">סרטון ${s.video.dur} דק׳ · עד ${u.practice.n} שאלות${p.best ? ` · התוצאה הכי טובה: ${p.best} מתוך ${p.of || u.practice.n}` : ''}</span></span>
     ${chip ? `<span class="chip">${chip}</span>` : ''}
   </a></li>`;
 }
-function testCard() {
-  const t = prog.test || {};
-  return `<a class="test-card ${t.done ? 'done' : ''}" href="#test">
+function testCard(u) {
+  const t = progOf(u).test || {};
+  return `<a class="test-card ${t.done ? 'done' : ''}" href="${testHref(u)}">
     <span class="num" aria-hidden="true">${t.done ? '✓' : '★'}</span>
-    <span class="st-main"><span class="st-title">${UNIT.test.title}</span>
-    <span class="st-meta">${UNIT.test.n} שאלות, אחת מכל שלב. כדי לעבור צריך ${UNIT.test.pass} נכונות${t.best ? ` · התוצאה הכי טובה: ${t.best} מתוך ${UNIT.test.n}` : ''}</span></span>
+    <span class="st-main"><span class="st-title">${u.test.title}</span>
+    <span class="st-meta">${u.test.n} שאלות מכל השלבים. כדי לעבור צריך ${u.test.pass} נכונות${t.best ? ` · התוצאה הכי טובה: ${t.best} מתוך ${u.test.n}` : ''}</span></span>
     ${t.done ? '<span class="chip">עבר ✓</span>' : ''}
   </a>`;
 }
@@ -269,20 +344,22 @@ function testCard() {
 /* ---------- מסך שלב ---------- */
 const EMBED = !/claude/i.test(location.hostname);
 function videoHTML(v) {
-  const url = `https://www.youtube.com/watch?v=${v.id}`;
+  const url = `https://www.youtube.com/watch?v=${v.id}${v.start ? `&t=${v.start}s` : ''}`;
+  const range = `${v.start ? `&start=${v.start}` : ''}${v.end ? `&end=${v.end}` : ''}`;
+  const name = `${v.title}${v.part ? ` (${v.part})` : ''}`;
   const player = EMBED
-    ? `<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/${v.id}?rel=0&modestbranding=1&hl=iw" title="${esc(v.title)}" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>`
+    ? `<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/${v.id}?rel=0&modestbranding=1&hl=iw${range}" title="${esc(name)}" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>`
     : `<a class="video ph" href="${url}" target="_blank" rel="noopener"><span class="play" aria-hidden="true">▶</span><span>בטיוטה הזו הסרטון נפתח ביוטיוב. באתר עצמו הוא יתנגן כאן, בתוך הדף.</span></a>`;
-  return `${player}<p class="vmeta">הסרטון: ${esc(v.title)} · ${v.dur} דק׳ · <a href="${url}" target="_blank" rel="noopener">פתיחה ביוטיוב</a></p>`;
+  return `${player}<p class="vmeta">הסרטון: ${esc(name)} · ${v.dur} דק׳ · <a href="${url}" target="_blank" rel="noopener">פתיחה ביוטיוב</a></p>`;
 }
 
-function showStep(i) {
-  const s = UNIT.steps[i], p = st(i), n = UNIT.steps.length;
+function showStep(u, i) {
+  const s = u.steps[i], p = st(u, i), n = u.steps.length, pr = u.practice;
   p.seen = true;
-  save();
+  save(u);
   document.title = `${s.title} · כאן חשבון`;
   app.innerHTML = `
-  <nav class="crumbs"><a href="#">→ כל השלבים</a></nav>
+  <nav class="crumbs"><a href="${unitHref(u)}">→ ${esc(u.title)}: כל השלבים</a></nav>
   <header class="step-head">
     <p class="kicker">שלב ${i + 1} מתוך ${n}${p.done ? ' · <span class="ok">הושלם ✓</span>' : ''}</p>
     <h1>${esc(s.title)}</h1>
@@ -291,64 +368,67 @@ function showStep(i) {
   <section class="video-card" id="video">${videoHTML(s.video)}</section>
   <section class="practice-intro" id="practice">
     <h2>תרגול</h2>
-    <p>${UNIT.practice.n} שאלות. כדי להשלים את השלב צריך ${UNIT.practice.pass} תשובות נכונות בניסיון הראשון ובלי רמז. ברמזים ובפתרון המלא אפשר להיעזר כמה שרוצים, ככה לומדים.</p>
+    <p>עד ${pr.n} שאלות. כדי להשלים את השלב צריך ${pr.pass} תשובות נכונות בניסיון הראשון ובלי רמז${pr.quick ? `, ומי שעונה נכון על ${pr.quick} השאלות הראשונות ברצף מסיים מיד` : ''}. ברמזים ובפתרון המלא אפשר להיעזר כמה שרוצים, ככה לומדים.</p>
     <button class="btn primary big" id="start">צפיתי בסרטון, אפשר לתרגל ←</button>
   </section>
   <nav class="step-nav">
-    ${i > 0 ? `<a href="#step-${i}">→ לשלב הקודם</a>` : '<span></span>'}
-    ${i < n - 1 ? `<a href="#step-${i + 2}">לשלב הבא ←</a>` : '<a href="#test">למבחן הסיכום ←</a>'}
+    ${i > 0 ? `<a href="${stepHref(u, i - 1)}">→ לשלב הקודם</a>` : '<span></span>'}
+    ${i < n - 1 ? `<a href="${stepHref(u, i + 1)}">לשלב הבא ←</a>` : `<a href="${testHref(u)}">למבחן הסיכום ←</a>`}
   </nav>`;
-  document.getElementById('start').onclick = () => startPractice(i);
+  document.getElementById('start').onclick = () => startPractice(u, i);
 }
 
-function startPractice(i) {
-  const s = UNIT.steps[i], host = document.getElementById('practice');
-  const { n, pass } = UNIT.practice;
-  st(i).rounds++;
-  save();
-  const last = i === UNIT.steps.length - 1;
-  const nextLink = cls => (last ? `<a class="btn ${cls}" href="#test">למבחן הסיכום ←</a>` : `<a class="btn ${cls}" href="#step-${i + 2}">לשלב הבא ←</a>`);
+function startPractice(u, i) {
+  const s = u.steps[i], host = document.getElementById('practice');
+  const { n, pass, quick = 0 } = u.practice, levels = u.levels || DEFAULT_LEVELS;
+  st(u, i).rounds++;
+  save(u);
+  const last = i === u.steps.length - 1;
+  const nextLink = cls => (last ? `<a class="btn ${cls}" href="${testHref(u)}">למבחן הסיכום ←</a>` : `<a class="btn ${cls}" href="${stepHref(u, i + 1)}">לשלב הבא ←</a>`);
   runPractice(host, {
-    n, pass,
-    make: (q, bag) => GEN[s.gen](LEVELS[q] || 3, { i: q, bag }),
-    onFinish: score => { const p = st(i); p.best = Math.max(p.best, score); if (score >= pass) p.done = true; save(); },
+    n, pass, quick, stopEarly: true,
+    // אחרי שאלה שלא הצליחה, השאלה הבאה קלה ברמה אחת
+    make: (k, bag, prev) => { let lv = levels[k] || 3; if (prev && prev !== 'ok') lv = Math.max(1, lv - 1); return u.gen[s.gen](lv, { i: k, bag }); },
+    onFinish: (score, of, ok) => { const p = st(u, i); if (better(score, of, p.best, p.of)) { p.best = score; p.of = of; } if (ok) p.done = true; save(u); },
     passTitle: 'כל הכבוד! השלב הושלם ✓',
+    retryText: 'אפשר לצפות שוב בסרטון, או לנסות סבב חדש עם שאלות חדשות.',
     endHTML: ok => (ok
       ? `${nextLink('primary')}<button class="btn ghost" data-act="again">עוד סבב תרגול</button>`
       : `<button class="btn primary" data-act="again">סבב חדש</button><button class="btn ghost" data-act="video">לצפות שוב בסרטון</button>${nextLink('ghost')}`),
-    again: () => startPractice(i),
+    again: () => startPractice(u, i),
   });
   host.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 /* ---------- מבחן הסיכום ---------- */
-function showTest() {
-  document.title = `${UNIT.test.title} · כאן חשבון`;
+function showTest(u) {
+  document.title = `${u.test.title}: ${u.title} · כאן חשבון`;
   app.innerHTML = `
-  <nav class="crumbs"><a href="#">→ כל השלבים</a></nav>
+  <nav class="crumbs"><a href="${unitHref(u)}">→ ${esc(u.title)}: כל השלבים</a></nav>
   <header class="step-head">
     <p class="kicker">סוף היחידה</p>
-    <h1>${UNIT.test.title}</h1>
-    <p class="lead">${UNIT.test.n} שאלות, אחת מכל שלב. כדי לעבור צריך ${UNIT.test.pass} תשובות נכונות בניסיון הראשון ובלי רמז.</p>
+    <h1>${u.test.title}</h1>
+    <p class="lead">${u.test.n} שאלות מכל השלבים של היחידה. כדי לעבור צריך ${u.test.pass} תשובות נכונות בניסיון הראשון ובלי רמז.</p>
   </header>
   <section class="practice-intro" id="practice">
     <button class="btn primary big" id="start">להתחיל את המבחן ←</button>
   </section>`;
-  document.getElementById('start').onclick = startTest;
+  document.getElementById('start').onclick = () => startTest(u);
 }
-function startTest() {
-  const host = document.getElementById('practice');
-  prog.test.tries = (prog.test.tries || 0) + 1;
-  save();
+function startTest(u) {
+  const host = document.getElementById('practice'), p = progOf(u);
+  p.test.tries = (p.test.tries || 0) + 1;
+  save(u);
   runPractice(host, {
-    title: UNIT.test.title, n: UNIT.test.n, pass: UNIT.test.pass,
-    make: (q, bag) => GEN[TEST_PLAN[q][0]](TEST_PLAN[q][1], { bag }),
-    onFinish: score => { const t = prog.test; t.best = Math.max(t.best || 0, score); if (score >= UNIT.test.pass) t.done = true; save(); },
+    title: u.test.title, n: u.test.n, pass: u.test.pass,
+    make: (k, bag) => u.gen[u.plan[k][0]](u.plan[k][1], { bag }),
+    onFinish: (score, of, ok) => { const t = progOf(u).test; t.best = Math.max(t.best || 0, score); if (ok) t.done = true; save(u); },
     passTitle: 'עברת את מבחן הסיכום! ✓',
+    retryText: 'אפשר לחזור לשלבים ולתרגל עוד, או לנסות שוב.',
     endHTML: ok => (ok
-      ? '<a class="btn primary" href="#">חזרה לכל השלבים</a><button class="btn ghost" data-act="again">מבחן נוסף</button>'
-      : '<button class="btn primary" data-act="again">לנסות שוב</button><a class="btn ghost" href="#">חזרה לשלבים</a>'),
-    again: startTest,
+      ? `<a class="btn primary" href="#">לכל היחידות</a><button class="btn ghost" data-act="again">מבחן נוסף</button>`
+      : `<button class="btn primary" data-act="again">לנסות שוב</button><a class="btn ghost" href="${unitHref(u)}">חזרה לשלבים</a>`),
+    again: () => startTest(u),
   });
   host.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
@@ -360,7 +440,7 @@ let hintNoteShown = false;
 function inputHTML(ex) {
   const rtl = ex.labelDir === 'rtl';
   const label = ex.label ? `<label class="lab" for="ans">${rtl ? esc(ex.label) : M(ex.label)}</label>` : '';
-  const keys = rtl ? '' : `<span class="keys" dir="ltr"><button type="button" class="key" data-k="-" aria-label="מינוס">−</button>${ex.note ? '<button type="button" class="key" data-k="/" aria-label="קו שבר">/</button>' : ''}</span>`;
+  const keys = ex.noKeys ? '' : `<span class="keys" dir="ltr"><button type="button" class="key" data-k="-" aria-label="מינוס">−</button>${ex.note ? '<button type="button" class="key" data-k="/" aria-label="קו שבר">/</button>' : ''}</span>`;
   return `<div class="ans-row" dir="${rtl ? 'rtl' : 'ltr'}">${label}<input id="ans" class="ans" type="text" inputmode="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" dir="ltr" aria-label="התשובה">${ex.suffix ? `<span class="suffix">${esc(ex.suffix)}</span>` : ''}${keys}</div>`;
 }
 function choicesHTML(ex) {
@@ -370,6 +450,7 @@ function choicesHTML(ex) {
 function solHTML(steps) {
   return '<h3>הפתרון, צעד אחר צעד</h3>' + steps.map(s => {
     if (s.m) return `<div class="sm">${M(s.m)}</div>`;
+    if (s.svg) return `<div class="visual">${s.svg}</div>`;
     if (s.ok) return `<p class="sok">${rich(s.ok)}</p>`;
     if (s.table) {
       const head = s.table.head.map(h => `<th scope="col">${rich(h)}</th>`).join('');
@@ -386,27 +467,48 @@ function insertAt(input, ch) {
   try { input.setSelectionRange(a + 1, a + 1); } catch (e) { /* לא נתמך */ }
 }
 
-function runPractice(host, { n, pass, make, onFinish, endHTML, again, passTitle, title = 'תרגול' }) {
-  const S = { q: 0, res: Array(n).fill(null), bag: {} };
+// סבב תרגול או מבחן. בתרגול (stopEarly) הסבב נגמר ברגע שהתוצאה ידועה:
+// אחרי quick תשובות נכונות ברצף בהתחלה, אחרי pass תשובות נכונות, או כשכבר אי אפשר להגיע ל־pass.
+function runPractice(host, { n, pass, quick = 0, stopEarly = false, make, onFinish, endHTML, again, passTitle, retryText, title = 'תרגול' }) {
+  const S = { q: 0, res: Array(n).fill(null), bag: {}, seen: new Set(), over: '' };
   host.className = 'practice';
-  host.innerHTML = `<div class="p-top"><h2>${esc(title)}</h2><div class="dots" role="list" aria-label="התקדמות בסבב"></div></div><div class="qwrap"></div>`;
-  const dotsEl = host.querySelector('.dots'), qwrap = host.querySelector('.qwrap');
-  const drawDots = () => {
+  host.innerHTML = `<div class="p-top"><h2>${esc(title)}</h2><div class="dots" role="list" aria-label="התקדמות בסבב"></div></div>${stopEarly ? '<p class="goal" aria-live="polite"></p>' : ''}<div class="qwrap"></div>`;
+  const dotsEl = host.querySelector('.dots'), qwrap = host.querySelector('.qwrap'), goal = host.querySelector('.goal');
+  const clean = () => S.res.filter(r => r === 'ok').length;
+  const asked = () => S.res.filter(Boolean).length;
+  const drawDots = (final = false) => {
     dotsEl.innerHTML = S.res.map((r, k) => {
-      const cls = r || (k === S.q ? 'cur' : '');
+      const cls = r || (final ? 'skip' : k === S.q ? 'cur' : '');
       const sym = r === 'ok' ? '✓' : r === 'help' ? '•' : r === 'bad' ? '✗' : '';
-      const lab = r === 'ok' ? 'נכון' : r === 'help' ? 'נכון בעזרת רמז או ניסיון נוסף' : r === 'bad' ? 'הוצג פתרון' : k === S.q ? 'עכשיו' : 'עוד לא';
+      const lab = r === 'ok' ? 'נכון' : r === 'help' ? 'נכון בעזרת רמז או ניסיון נוסף' : r === 'bad' ? 'הוצג פתרון' : final ? 'לא היה צורך' : k === S.q ? 'עכשיו' : 'עוד לא';
       return `<span class="dot ${cls}" role="listitem" title="שאלה ${k + 1}: ${lab}" aria-label="שאלה ${k + 1}: ${lab}">${sym}</span>`;
     }).join('');
+    if (goal) goal.innerHTML = `נכונות בניסיון הראשון: <b>${clean()}</b> מתוך <b>${pass}</b> הדרושות${quick && asked() < quick && clean() === asked() ? ` · ${quick} הראשונות נכונות ברצף? מסיימים מיד` : ''}`;
   };
-  const nextQ = () => { if (S.q >= n) return finish(); drawDots(); showQ(make(S.q, S.bag)); };
+  // אחרי שענו על שאלה: האם הסבב נגמר?
+  const decide = () => {
+    const a = asked(), c = clean();
+    if (quick && a === quick && c === quick) return 'quick';
+    if (stopEarly && c >= pass) return 'pass';
+    if (stopEarly && a - c > n - pass) return 'fail';
+    return a >= n ? 'end' : '';
+  };
+  const sig = ex => `${ex.prompt}|${ex.label || ''}|${(ex.choices || []).join(';')}`;
+  const nextQ = () => {
+    if (S.over || S.q >= n) return finish();
+    drawDots();
+    let ex, tries = 0;
+    do ex = make(S.q, S.bag, S.q ? S.res[S.q - 1] : null); while (S.seen.has(sig(ex)) && ++tries < 12);
+    S.seen.add(sig(ex));
+    showQ(ex);
+  };
 
   function showQ(ex) {
     const q = { tries: 0, hints: 0, done: false, sel: null };
     if (window.__debug) window.__ex = ex;
     qwrap.innerHTML = `
       <div class="qcard">
-        <p class="qnum">שאלה ${S.q + 1} מתוך ${n}</p>
+        <p class="qnum">שאלה ${S.q + 1}${stopEarly ? '' : ` מתוך ${n}`}</p>
         <div class="prompt">${rich(ex.prompt)}</div>
         ${ex.visual ? `<div class="visual">${ex.visual}</div>` : ''}
         ${ex.kind === 'choice' ? choicesHTML(ex) : inputHTML(ex)}
@@ -418,7 +520,7 @@ function runPractice(host, { n, pass, make, onFinish, endHTML, again, passTitle,
           <button class="btn primary" data-a="check">בדיקה</button>
           <button class="btn ghost" data-a="hint">רמז</button>
           <button class="btn ghost" data-a="show" hidden>הצגת הפתרון</button>
-          <button class="btn primary" data-a="next" hidden>${S.q + 1 < n ? 'לשאלה הבאה ←' : 'לסיכום ←'}</button>
+          <button class="btn primary" data-a="next" hidden>לשאלה הבאה ←</button>
           <button class="btn link" data-a="how" hidden>איך פותרים?</button>
         </div>
       </div>`;
@@ -432,8 +534,10 @@ function runPractice(host, { n, pass, make, onFinish, endHTML, again, passTitle,
     const markChoices = () => card.querySelectorAll('.choice').forEach(c => { if (+c.dataset.k === ex.correct) c.classList.add('right'); });
     const finishQ = () => {
       q.done = true;
+      S.over = decide();
       ['check', 'hint', 'show'].forEach(a => { btn(a).hidden = true; });
       btn('next').hidden = false;
+      btn('next').textContent = S.over ? 'לסיכום ←' : 'לשאלה הבאה ←';
       if (input) input.readOnly = true;
       card.querySelectorAll('.choice').forEach(b => { b.disabled = true; });
       btn('next').focus({ preventScroll: true });
@@ -462,9 +566,9 @@ function runPractice(host, { n, pass, make, onFinish, endHTML, again, passTitle,
         res = r.status;
       }
       if (res === 'correct') {
-        const clean = q.tries === 0 && q.hints === 0;
-        setRes(clean ? 'ok' : 'help');
-        say(clean ? pick(PRAISE) : 'נכון! השאלה הזו לא נספרת, כי נעזרת ברמז או שהיה ניסיון קודם. ככה בדיוק לומדים.', 'good');
+        const clean1 = q.tries === 0 && q.hints === 0;
+        setRes(clean1 ? 'ok' : 'help');
+        say(clean1 ? pick(PRAISE) : 'נכון! השאלה הזו לא נספרת, כי נעזרת ברמז או שהיה ניסיון קודם. ככה בדיוק לומדים.', 'good');
         if (ex.kind === 'choice') markChoices();
         finishQ();
         btn('how').hidden = false;
@@ -513,14 +617,18 @@ function runPractice(host, { n, pass, make, onFinish, endHTML, again, passTitle,
   }
 
   function finish() {
-    drawDots();
-    const score = S.res.filter(r => r === 'ok').length, ok = score >= pass;
-    onFinish(score);
+    drawDots(true);
+    const score = clean(), of = asked(), ok = S.over === 'quick' || score >= pass;
+    onFinish(score, of, ok);
+    const why = ok
+      ? (S.over === 'quick' ? `${quick} תשובות נכונות ברצף, כבר מההתחלה!` : `ענית נכון על ${score} שאלות בניסיון הראשון.`)
+      : `${S.over === 'fail' ? `בסבב הזה כבר אי אפשר להגיע ל־${pass} תשובות נכונות, ולכן הוא נגמר. ` : ''}כדי לעבור צריך ${pass} תשובות נכונות בניסיון הראשון ובלי רמז${quick ? `, או ${quick} הראשונות נכונות ברצף` : ''}. ${retryText}`;
     qwrap.innerHTML = `<div class="result ${ok ? 'pass' : 'retry'}">
-      <div class="score"><b>${score}</b><span>מתוך ${n}</span></div>
-      <h3>${ok ? passTitle : 'כמעט!'}</h3>
-      <p>${ok ? `ענית נכון על ${score} שאלות בניסיון הראשון.` : `כדי לעבור צריך ${pass} תשובות נכונות בניסיון הראשון ובלי רמז. אפשר לצפות שוב בסרטון, או לנסות סבב חדש עם שאלות חדשות.`}</p>
+      <div class="score"><b>${score}</b><span>מתוך ${of}</span></div>
+      <h3>${ok ? passTitle : score >= pass - 2 ? 'כמעט!' : 'עוד לא הפעם'}</h3>
+      <p>${why}</p>
       <div class="actions">${endHTML(ok)}</div></div>`;
+    if (goal) goal.remove();
     qwrap.querySelector('[data-act="again"]')?.addEventListener('click', again);
     qwrap.querySelector('[data-act="video"]')?.addEventListener('click', () => document.getElementById('video')?.scrollIntoView({ behavior: 'smooth' }));
   }
@@ -539,8 +647,8 @@ function renderFoot() {
   if (!reset) return;
   reset.onclick = () => {
     const p = foot.querySelector('.reset');
-    p.innerHTML = 'למחוק את כל ההתקדמות במכשיר הזה? <button class="btn small danger" id="yes">כן, למחוק</button> <button class="btn small ghost" id="no">ביטול</button>';
-    p.querySelector('#yes').onclick = () => { prog = { steps: {}, test: {} }; save(); renderFoot(); route(); };
+    p.innerHTML = 'למחוק את כל ההתקדמות במכשיר הזה, בכל היחידות? <button class="btn small danger" id="yes">כן, למחוק</button> <button class="btn small ghost" id="no">ביטול</button>';
+    p.querySelector('#yes').onclick = () => { UNITS.forEach(u => { progs[u.id] = sync.emptyProgress(); save(u); }); renderFoot(); route(); };
     p.querySelector('#no').onclick = renderFoot;
   };
 }
