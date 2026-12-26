@@ -250,6 +250,15 @@ main.wrap { padding-top: 26px; padding-bottom: 40px; outline: none; }
 .hero-art .nl { margin: 18px 0 8px; }
 .hero-art .nl-lab, .hero-art .nl-alab { font-size: 21px; }
 
+/* פס שברים (מסך היחידה השלישית) */
+.fa { width: 100%; height: auto; display: block; direction: ltr; margin: 10px 0 2px; }
+.fa-part { fill: var(--card); stroke: var(--box); stroke-width: 3; }
+.fa-part.on { fill: var(--box); }
+.fa-t { fill: var(--box); font: italic 700 24px Georgia, "Times New Roman", serif; }
+.fa-t.on { fill: #fff; }
+.fa-brace { fill: none; stroke: var(--muted); stroke-width: 2; }
+.fa-cap { fill: var(--muted); font: 500 15px "Rubik", Arial, sans-serif; direction: rtl; unicode-bidi: plaintext; }
+
 /* כותרת תחתונה */
 .foot { border-top: 1px solid var(--line); background: var(--card); color: var(--muted); font-size: 14px; }
 .foot .wrap { padding-block: 18px 26px; }

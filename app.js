@@ -264,7 +264,7 @@ function showHome() {
     <p class="lead">בכל שלב צופים בסרטון קצר של אקדמיית קהאן בעברית, ואחריו מתרגלים עם רמזים ופתרון מלא, עד שזה יושב טוב. לומדים לבד, בקצב שלכם.</p>
   </section>
   <h2 class="sec">היחידות</h2>
-  <p class="sec-note">מומלץ ללמוד לפי הסדר: ביחידת המשוואות משתמשים הרבה במספרים שליליים.</p>
+  <p class="sec-note">מומלץ ללמוד לפי הסדר: ביחידות המשוואות משתמשים הרבה במספרים שליליים.</p>
   <ol class="units">${UNITS.map(unitCard).join('')}</ol>`;
   if (g.askLogin) bindLogin(() => { showHome(); window.scrollTo(0, 0); });
 }

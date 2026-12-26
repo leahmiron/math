@@ -4,6 +4,15 @@
 import { UNIT as EQUATIONS } from './unit.js';
 import { GEN as EQ_GEN, TEST_PLAN as EQ_PLAN, LEVELS as EQ_LEVELS, balanceSVG } from './exercises.js';
 import { UNIT as NEGATIVES, GEN as NEG_GEN, TEST_PLAN as NEG_PLAN, numberLine } from './negatives.js';
+import { UNIT as EQUATIONS2, GEN as EQ2_GEN, TEST_PLAN as EQ2_PLAN } from './equations2.js';
+
+// פס שמחולק לשלושה חלקים שווים, כל חלק x/3, ועוד שתי קוביות: x/3 + 2 = 5
+function fractionArt() {
+  const parts = [0, 1, 2].map(k => `<rect class="fa-part${k === 2 ? ' on' : ''}" x="${30 + k * 110}" y="40" width="104" height="54" rx="8"/><text class="fa-t${k === 2 ? ' on' : ''}" x="${82 + k * 110}" y="74" text-anchor="middle">x/3</text>`).join('');
+  return `<svg class="fa" viewBox="0 0 420 150" role="img" aria-label="פס שמחולק לשלושה חלקים שווים">${parts}
+    <rect class="bl-cube" x="364" y="56" width="22" height="22" rx="3"/><rect class="bl-cube" x="364" y="82" width="22" height="22" rx="3"/>
+    <path class="fa-brace" d="M250,102 Q250,114 262,114 L290,114 Q302,114 302,126 Q302,114 314,114 L342,114 Q354,114 354,102"/><text class="fa-cap" x="302" y="146" text-anchor="middle">חלק אחד</text></svg>`;
+}
 
 export const UNITS = [
   {
@@ -15,6 +24,11 @@ export const UNITS = [
     ...EQUATIONS, gen: EQ_GEN, plan: EQ_PLAN, levels: EQ_LEVELS,
     art: () => balanceSVG(2, 3, 1, 7, 'x'),
     cap: '2x + 3 = x + 7',
+  },
+  {
+    ...EQUATIONS2, gen: EQ2_GEN, plan: EQ2_PLAN,
+    art: fractionArt,
+    cap: '{x/3} + 2 = 5',
   },
 ];
 
