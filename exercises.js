@@ -569,7 +569,7 @@ function bothSides(level) {
     const smallC = Math.min(a, c);
     return make({
       prompt: `פתרו את המשוואה:\n$${expr(left)} = ${expr(right)}$`, answer: xq,
-      note: 'אפשר לכתוב שבר, למשל 5/3, או מספר מעורב, למשל 1 2/3.',
+      note: 'אפשר לכתוב שבר, למשל 5/3, או מספר מעורב, למשל \u20661 2/3\u2069.', // בידוד משמאל לימין, אחרת מוצג "2/3 1"
       hints: [
         `הנעלם $x$ מופיע בשני האגפים. נרצה שהוא יופיע רק באגף אחד. ${moveTerm(smallC)} (את האיבר עם המקדם הקטן יותר).`,
         'עכשיו נעביר את המספרים לאגף השני, כך שבאגף של $x$ יישאר רק $x$ עם המקדם שלו.',
@@ -899,25 +899,43 @@ export function parseAnswer(raw) {
   if ((m = s.match(/^(-?)\s*(\d+)\s+(\d+)\s*\/\s*(\d+)$/))) { // מספר מעורב
     const w = +m[2], n = +m[3], d = +m[4];
     if (d === 0) return { ok: false, reason: 'bad' };
-    return { ok: true, value: new Q((m[1] ? -1 : 1) * (w * d + n), d), form: 'mixed' };
+    return { ok: true, value: new Q((m[1] ? -1 : 1) * (w * d + n), d), form: 'mixed', lowest: n > 0 && n < d && gcd(n, d) === 1 };
   }
   if ((m = s.match(/^\(?\s*(-?)\s*(\d+)\s*\)?\s*\/\s*\(?\s*(-?)\s*(\d+)\s*\)?$/))) { // שבר
     const n = +m[2] * (m[1] ? -1 : 1), d = +m[4] * (m[3] ? -1 : 1);
     if (d === 0) return { ok: false, reason: 'bad' };
-    return { ok: true, value: new Q(n, d), form: 'frac' };
+    return { ok: true, value: new Q(n, d), form: 'frac', lowest: gcd(n, d) === 1 };
   }
   if ((m = s.match(/^(-?)\s*(\d*)(?:\.(\d+))?$/)) && (m[2] || m[3])) { // שלם או עשרוני
     const ip = m[2] || '0', fp = m[3] || '';
     const num = parseInt(ip + fp, 10) * (m[1] ? -1 : 1);
-    return { ok: true, value: new Q(num, 10 ** fp.length), form: fp ? 'dec' : 'int' };
+    return { ok: true, value: new Q(num, 10 ** fp.length), form: fp ? 'dec' : 'int', lowest: !fp };
   }
   return { ok: false, reason: 'bad' };
 }
 
+// ex.want (לא חובה) קובע איך צריך לכתוב תשובה שהערך שלה נכון:
+//   simplest: 'strict' (שבר לא מצומצם נחשב טעות) או 'nudge' (רק מבקשים לצמצם, בלי לספור טעות)
+//   form: 'mixed' (חובה מספר מעורב) או 'improper' (חובה שבר מדומה, בלי שלמים)
+//   mixedNudge: מבקשים לכתוב שבר גדול מ־1 כמספר מעורב, בלי לספור טעות
+function formIssue(w, p, a) {
+  if (p.form === 'dec' && !a.isInt()) return { status: 'format', msg: 'כתבו את התשובה כשבר, למשל 3/4, ולא כמספר עשרוני.' };
+  if (w.form === 'mixed' && !a.isInt() && p.form !== 'mixed') return { status: 'wrong', msg: 'הערך נכון, אבל צריך לכתוב אותו כמספר מעורב: מספר שלם, רווח ושבר, למשל \u20662 1/3\u2069. נסו שוב.' };
+  if (w.form === 'improper' && p.form === 'mixed') return { status: 'wrong', msg: 'הערך נכון, אבל צריך לכתוב אותו כשבר מדומה, בלי שלמים, למשל 7/3. נסו שוב.' };
+  if (w.simplest && !p.lowest) {
+    return w.simplest === 'strict'
+      ? { status: 'wrong', msg: 'השבר שכתבתם שווה לתשובה, אבל עוד אפשר לצמצם אותו. נסו שוב.' }
+      : { status: 'format', msg: 'כמעט! התשובה נכונה, אבל אפשר לצמצם אותה. צמצמו עד הסוף ובדקו שוב.' };
+  }
+  if (w.mixedNudge && !a.isInt() && Math.abs(a.n) > a.d && p.form === 'frac') return { status: 'format', msg: 'נכון! עכשיו כתבו את התשובה כמספר מעורב, למשל \u20661 2/3\u2069, ובדקו שוב.' };
+  return null;
+}
+
 export function checkAnswer(ex, raw) {
   const p = parseAnswer(raw);
-  if (!p.ok) return { status: 'format', msg: p.reason === 'empty' ? 'כתבו תשובה בתיבה, ואז לחצו על "בדיקה".' : 'לא הצלחתי לקרוא את התשובה. כתבו מספר, למשל 4, ‎-3 או 5/3.' };
-  if (p.value.eq(ex.answer)) return { status: 'correct' };
+  if (!p.ok) return { status: 'format', msg: p.reason === 'empty' ? 'כתבו תשובה בתיבה, ואז לחצו על "בדיקה".' : (ex.want ? 'לא הצלחתי לקרוא את התשובה. כתבו מספר, למשל 4, שבר כמו 3/4, או מספר מעורב כמו \u20662 1/3\u2069.' : 'לא הצלחתי לקרוא את התשובה. כתבו מספר, למשל 4, ‎-3 או 5/3.') };
+  if (p.value.eq(ex.answer)) return (ex.want && formIssue(ex.want, p, ex.answer)) || { status: 'correct' };
+  for (const k of ex.known || []) if (p.value.eq(k.v)) return { status: 'wrong', msg: k.msg }; // טעות נפוצה: מסבירים מה קרה
   if (p.form === 'dec' && !ex.answer.terminates() && Math.abs(p.value - ex.answer) < 0.011) {
     return { status: 'format', msg: 'כמעט! את התשובה הזו אי אפשר לכתוב בדיוק כמספר עשרוני. כתבו אותה כשבר, למשל 5/3.' };
   }

@@ -264,7 +264,7 @@ function showHome() {
     <p class="lead">בכל שלב צופים בסרטון קצר של אקדמיית קהאן בעברית, ואחריו מתרגלים עם רמזים ופתרון מלא, עד שזה יושב טוב. לומדים לבד, בקצב שלכם.</p>
   </section>
   <h2 class="sec">היחידות</h2>
-  <p class="sec-note">מומלץ ללמוד לפי הסדר: ביחידות המשוואות משתמשים הרבה במספרים שליליים.</p>
+  <p class="sec-note">מומלץ ללמוד לפי הסדר: כל יחידה נשענת על היחידות שלפניה.</p>
   <ol class="units">${UNITS.map(unitCard).join('')}</ol>`;
   if (g.askLogin) bindLogin(() => { showHome(); window.scrollTo(0, 0); });
 }
@@ -291,7 +291,7 @@ function showUnit(u) {
   const cta = nx === -1
     ? `<a class="btn accent big" href="${testHref(u)}">${p.test.done ? 'לעשות שוב את מבחן הסיכום' : 'כל השלבים הושלמו! למבחן הסיכום'} ←</a>`
     : `<a class="btn primary big" href="${stepHref(u, nx)}">${started ? 'להמשיך' : 'להתחיל'}: שלב ${nx + 1} ←</a>`;
-  const pre = u.prereq && unitById(u.prereq.id);
+  const pres = [].concat(u.prereq || []).map(r => ({ ...r, unit: unitById(r.id) })).filter(r => r.unit);
   const g = greeting();
   app.innerHTML = `
   ${g.html}
@@ -309,7 +309,7 @@ function showUnit(u) {
     </div>
     <div class="hero-art" aria-hidden="true">${u.art()}<p class="m-cap">${M(u.cap)}</p></div>
   </section>
-  ${pre ? `<p class="tip">${esc(u.prereq.text)} <a href="${unitHref(pre)}">${esc(pre.title)}</a>.</p>` : ''}
+  ${pres.length ? `<p class="tip">${pres.map(r => `${esc(r.text)} <a href="${unitHref(r.unit)}">${esc(r.unit.title)}</a>.`).join(' ')}</p>` : ''}
   <section class="how" aria-label="איך זה עובד">
     <div><b>1</b><span>צופים בסרטון</span></div>
     <div><b>2</b><span>מתרגלים עד ${u.practice.n} שאלות, עם רמזים ופתרון מלא</span></div>
@@ -440,7 +440,8 @@ let hintNoteShown = false;
 function inputHTML(ex) {
   const rtl = ex.labelDir === 'rtl';
   const label = ex.label ? `<label class="lab" for="ans">${rtl ? esc(ex.label) : M(ex.label)}</label>` : '';
-  const keys = ex.noKeys ? '' : `<span class="keys" dir="ltr"><button type="button" class="key" data-k="-" aria-label="מינוס">−</button>${ex.note ? '<button type="button" class="key" data-k="/" aria-label="קו שבר">/</button>' : ''}</span>`;
+  const minus = !ex.noKeys && !ex.noMinus, slash = !ex.noKeys && !!ex.note;
+  const keys = minus || slash ? `<span class="keys" dir="ltr">${minus ? '<button type="button" class="key" data-k="-" aria-label="מינוס">−</button>' : ''}${slash ? '<button type="button" class="key" data-k="/" aria-label="קו שבר">/</button>' : ''}</span>` : '';
   return `<div class="ans-row" dir="${rtl ? 'rtl' : 'ltr'}">${label}<input id="ans" class="ans" type="text" inputmode="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" dir="ltr" aria-label="התשובה">${ex.suffix ? `<span class="suffix">${esc(ex.suffix)}</span>` : ''}${keys}</div>`;
 }
 function choicesHTML(ex) {
@@ -493,7 +494,7 @@ function runPractice(host, { n, pass, quick = 0, stopEarly = false, make, onFini
     if (stopEarly && a - c > n - pass) return 'fail';
     return a >= n ? 'end' : '';
   };
-  const sig = ex => `${ex.prompt}|${ex.label || ''}|${(ex.choices || []).join(';')}`;
+  const sig = ex => `${ex.prompt}|${ex.label || ''}|${(ex.choices || []).join(';')}|${ex.visual || ''}`; // גם ציור אחר הוא שאלה אחרת
   const nextQ = () => {
     if (S.over || S.q >= n) return finish();
     drawDots();
@@ -556,7 +557,7 @@ function runPractice(host, { n, pass, quick = 0, stopEarly = false, make, onFini
     }
 
     function check() {
-      let res;
+      let res, why = '';
       if (ex.kind === 'choice') {
         if (q.sel == null) return say('בחרו אחת מהתשובות.', 'info');
         res = q.sel === ex.correct ? 'correct' : 'wrong';
@@ -564,6 +565,7 @@ function runPractice(host, { n, pass, quick = 0, stopEarly = false, make, onFini
         const r = checkAnswer(ex, input.value);
         if (r.status === 'format') return say(r.msg, 'info');
         res = r.status;
+        why = r.msg || '';
       }
       if (res === 'correct') {
         const clean1 = q.tries === 0 && q.hints === 0;
@@ -574,7 +576,7 @@ function runPractice(host, { n, pass, quick = 0, stopEarly = false, make, onFini
         btn('how').hidden = false;
       } else {
         q.tries++;
-        say(q.tries === 1 ? 'לא בדיוק. נסו שוב, קחו רמז, או הציגו את הפתרון.' : 'עדיין לא. כדאי לקחת רמז או להציג את הפתרון.', 'bad');
+        say(why || (q.tries === 1 ? 'לא בדיוק. נסו שוב, קחו רמז, או הציגו את הפתרון.' : 'עדיין לא. כדאי לקחת רמז או להציג את הפתרון.'), 'bad');
         btn('show').hidden = false;
         if (input) { input.classList.remove('shake'); void input.offsetWidth; input.classList.add('shake'); input.select(); }
         else card.querySelector(`.choice[data-k="${q.sel}"]`)?.classList.add('wrong');

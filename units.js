@@ -5,6 +5,7 @@ import { UNIT as EQUATIONS } from './unit.js';
 import { GEN as EQ_GEN, TEST_PLAN as EQ_PLAN, LEVELS as EQ_LEVELS, balanceSVG } from './exercises.js';
 import { UNIT as NEGATIVES, GEN as NEG_GEN, TEST_PLAN as NEG_PLAN, numberLine } from './negatives.js';
 import { UNIT as EQUATIONS2, GEN as EQ2_GEN, TEST_PLAN as EQ2_PLAN } from './equations2.js';
+import { UNIT_A as FRACTIONS1, GEN_A as FR1_GEN, TEST_PLAN_A as FR1_PLAN, UNIT_B as FRACTIONS2, GEN_B as FR2_GEN, TEST_PLAN_B as FR2_PLAN, artA, artB } from './fractions.js';
 
 // פס שמחולק לשלושה חלקים שווים, כל חלק x/3, ועוד שתי קוביות: x/3 + 2 = 5
 function fractionArt() {
@@ -15,6 +16,8 @@ function fractionArt() {
 }
 
 export const UNITS = [
+  { ...FRACTIONS1, gen: FR1_GEN, plan: FR1_PLAN, art: artA, cap: '{3/4} = {6/8}' },
+  { ...FRACTIONS2, gen: FR2_GEN, plan: FR2_PLAN, art: artB, cap: '{1/2} + {1/3} = {5/6}' },
   {
     ...NEGATIVES, gen: NEG_GEN, plan: NEG_PLAN,
     art: () => numberLine({ min: -6, max: 4, arrows: [{ from: 0, to: -3, label: '\u22123' }, { from: -3, to: 2, label: '+5', level: 1, cls: 'alt' }], points: [{ v: 2 }], aria: 'ציר מספרים: מ־0 זזים 3 שמאלה, ואז 5 ימינה, ומגיעים ל־2' }),

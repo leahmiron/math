@@ -10,7 +10,7 @@ const F = (n, d = 1) => new Q(n, d);
 const M = v => Q.of(v).toMath(); // 5, -{3/4}
 const PM = v => (Q.of(v).valueOf() < 0 ? `(${M(v)})` : M(v)); // מספר שלילי באמצע תרגיל: בסוגריים
 const J = v => { const q = Q.of(v); return q.d === 1 ? `(${q.n})` : `(${q.n}/${q.d})`; }; // לבדיקה האוטומטית
-const NOTE = 'אפשר לכתוב שבר, למשל 5/3, או מספר מעורב, למשל 1 2/3.';
+const NOTE = 'אפשר לכתוב שבר, למשל 5/3, או מספר מעורב, למשל \u20661 2/3\u2069.'; // בידוד משמאל לימין, אחרת מוצג "2/3 1"
 const absQ = v => (Q.of(v).valueOf() < 0 ? Q.of(v).mul(-1) : Q.of(v));
 // k כפול x: x,  -x,  3x,  {3/4}x,  -{3/4}x
 function cx(k, v = 'x') { k = Q.of(k); if (k.eq(1)) return v; if (k.eq(-1)) return `-${v}`; return `${M(k)}${v}`; }
@@ -531,7 +531,7 @@ export const UNIT = {
   title: 'משוואות עם שברים ובעיות מילוליות',
   grade: 'כיתה ח׳',
   blurb: 'מקדם שהוא שבר, כפל במכנה המשותף, פרופורציה, ותרגום של סיפור למשוואה: מספרים, כסף, גילים ויחס.',
-  prereq: { id: 'equations-1', text: 'זו יחידת ההמשך. כדאי לעבור קודם על היחידה' },
+  prereq: [{ id: 'equations-1', text: 'זו יחידת ההמשך. כדאי לעבור קודם על היחידה' }, { id: 'fractions-2', text: 'מתקשים עם שברים? כדאי לעבור קודם על היחידה' }],
   steps: [
     {
       title: 'מקדם שהוא שבר', gen: 'fracCoef',
