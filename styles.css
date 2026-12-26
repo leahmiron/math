@@ -280,6 +280,34 @@ main.wrap { padding-top: 26px; padding-bottom: 40px; outline: none; }
 .fa-pair .fp:first-child { max-width: 130px; }
 .fa-pair .fp:last-child { max-width: 240px; }
 
+/* שברים עשרוניים: רשת של 100, טבלת ערך המקום, תרגיל במאונך, חילוק ארוך, הזזת הנקודה */
+.fp-thin { stroke: var(--ink); stroke-width: .6; opacity: .45; }
+.visual .fp.nat { max-height: none; }
+.fd-one { max-width: 210px; margin: 0 auto; }
+.pv-head { fill: var(--brand-soft); stroke: var(--line); stroke-width: 1; }
+.pv-head.hl { fill: var(--accent); }
+.pv-col { fill: var(--card); stroke: var(--line); stroke-width: 1; }
+.pv-col.hl { fill: var(--hint); }
+.pv-name { fill: var(--ink); font: 600 14px "Rubik", Arial, sans-serif; }
+.pv-name.hl { fill: var(--accent-ink); }
+.pv-d, .co-d, .ld-d, .sh-d { fill: var(--ink); font: 600 22px "Rubik", Arial, sans-serif; }
+.pv-d.pad, .co-d.pad, .ld-d.pad, .sh-d.pad { fill: var(--arrow-2); }
+.ld-d.q { fill: var(--brand); font-weight: 700; }
+.sh-d.gone { fill: var(--muted); opacity: .45; }
+.pv-pt, .co-pt, .ld-pt { fill: var(--ink); }
+.ld-pt.q { fill: var(--brand); }
+.co-line, .ld-line { stroke: var(--ink); stroke-width: 2; }
+.ld-br { fill: none; stroke: var(--ink); stroke-width: 2.2; }
+.sh-old { fill: none; stroke: var(--muted); stroke-width: 1.8; stroke-dasharray: 3 2; }
+.sh-new { fill: var(--box); }
+.sh-arc { fill: none; stroke: var(--arrow); stroke-width: 2.5; }
+.sh-head { fill: var(--arrow); }
+.lesson-card { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 18px 22px; margin-bottom: 22px; }
+.lesson-card h2 { margin: 0 0 4px; font-size: 22px; }
+.lesson-card h3 { margin: 20px 0 4px; font-size: 19px; }
+.lesson-card p { max-width: 64ch; margin: 6px 0; }
+.lesson-card .visual { margin: 8px 0 12px; }
+
 /* כותרת תחתונה */
 .foot { border-top: 1px solid var(--line); background: var(--card); color: var(--muted); font-size: 14px; }
 .foot .wrap { padding-block: 18px 26px; }
@@ -292,6 +320,7 @@ main.wrap { padding-top: 26px; padding-bottom: 40px; outline: none; }
   .hero-art { order: -1; }
   .how { grid-template-columns: 1fr; margin-bottom: 22px; }
   .practice-intro, .practice { padding: 16px; }
+  .lesson-card { padding: 14px 16px; }
   .prompt { font-size: 19px; }
   .chip { display: none; }
   .step.next .chip { display: inline-block; }

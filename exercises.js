@@ -888,11 +888,19 @@ function ages(level) {
 }
 
 /* ---------- קריאת תשובה ובדיקה ---------- */
-export function parseAnswer(raw) {
+// comma: 'auto' (פסיק עם שלוש ספרות אחריו, כמו 2,500, הוא מפריד אלפים; כל פסיק אחר הוא נקודה עשרונית),
+// 'dot' (כל פסיק הוא נקודה עשרונית) או 'thousands' (פסיק במבנה של אלפים הוא מפריד אלפים)
+export function parseAnswer(raw, comma = 'auto') {
   let s = String(raw ?? '').trim();
   if (!s) return { ok: false, reason: 'empty' };
   s = s.replace(/[\u2212\u2013\u2014\u2010\u2011\u05BE]/g, '-').replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/\s+/g, ' ');
-  s = s.replace(/^[a-zA-Z]\s*=\s*/, '').replace(/\s*=\s*[a-zA-Z]$/, '').replace(/,/g, '.').trim();
+  s = s.replace(/^[a-zA-Z]\s*=\s*/, '').replace(/\s*=\s*[a-zA-Z]$/, '').trim();
+  if (s.includes(',')) {
+    const grouped = /^-?\s*[1-9]\d{0,2}(,\d{3})+(\.\d+)?$/.test(s);
+    s = grouped && comma !== 'dot' ? s.replace(/,/g, '') : s.replace(/,/g, '.');
+  }
+  s = s.replace(/^(-?\s*\d+)\.$/, '$1'); // נקודה בסוף בלי ספרות אחריה, למשל "5."
+
   s = s.replace(/^\+\s*/, '');
   if (/^\d+(\.\d+)?\s*-$/.test(s)) s = '-' + s.replace(/\s*-$/, ''); // מינוס שנכתב אחרי המספר, למשל 5-
   let m;
@@ -919,6 +927,13 @@ export function parseAnswer(raw) {
 //   form: 'mixed' (חובה מספר מעורב) או 'improper' (חובה שבר מדומה, בלי שלמים)
 //   mixedNudge: מבקשים לכתוב שבר גדול מ־1 כמספר מעורב, בלי לספור טעות
 function formIssue(w, p, a) {
+  if (w.form === 'dec') { // ביחידת השברים העשרוניים: התשובה צריכה להיות מספר עשרוני (או שלם)
+    if (p.form !== 'frac' && p.form !== 'mixed') return null;
+    if (a.isInt()) return { status: 'format', msg: 'נכון! עכשיו כתבו את התשובה כמספר שלם, בלי קו שבר, ובדקו שוב.' };
+    return w.strict
+      ? { status: 'wrong', msg: 'הערך נכון, אבל צריך לכתוב אותו כמספר עשרוני, עם נקודה, למשל 0.75. נסו שוב.' }
+      : { status: 'format', msg: 'נכון! עכשיו כתבו את התשובה כמספר עשרוני, עם נקודה (למשל 0.75), ובדקו שוב.' };
+  }
   if (p.form === 'dec' && !a.isInt()) return { status: 'format', msg: 'כתבו את התשובה כשבר, למשל 3/4, ולא כמספר עשרוני.' };
   if (w.form === 'mixed' && !a.isInt() && p.form !== 'mixed') return { status: 'wrong', msg: 'הערך נכון, אבל צריך לכתוב אותו כמספר מעורב: מספר שלם, רווח ושבר, למשל \u20662 1/3\u2069. נסו שוב.' };
   if (w.form === 'improper' && p.form === 'mixed') return { status: 'wrong', msg: 'הערך נכון, אבל צריך לכתוב אותו כשבר מדומה, בלי שלמים, למשל 7/3. נסו שוב.' };
@@ -932,8 +947,12 @@ function formIssue(w, p, a) {
 }
 
 export function checkAnswer(ex, raw) {
-  const p = parseAnswer(raw);
-  if (!p.ok) return { status: 'format', msg: p.reason === 'empty' ? 'כתבו תשובה בתיבה, ואז לחצו על "בדיקה".' : (ex.want ? 'לא הצלחתי לקרוא את התשובה. כתבו מספר, למשל 4, שבר כמו 3/4, או מספר מעורב כמו \u20662 1/3\u2069.' : 'לא הצלחתי לקרוא את התשובה. כתבו מספר, למשל 4, ‎-3 או 5/3.') };
+  let p = parseAnswer(raw);
+  if (/,/.test(String(raw ?? ''))) { // "2,500": מפריד אלפים או נקודה עשרונית? מקבלים את הקריאה שמתאימה לתשובה
+    for (const c of ['thousands', 'dot']) { const q = parseAnswer(raw, c); if (q.ok && q.value.eq(ex.answer)) { p = q; break; } }
+  }
+  const decUnit = ex.want && ex.want.form === 'dec';
+  if (!p.ok) return { status: 'format', msg: p.reason === 'empty' ? 'כתבו תשובה בתיבה, ואז לחצו על "בדיקה".' : decUnit ? 'לא הצלחתי לקרוא את התשובה. כתבו מספר, למשל 4 או 2.75.' : (ex.want ? 'לא הצלחתי לקרוא את התשובה. כתבו מספר, למשל 4, שבר כמו 3/4, או מספר מעורב כמו \u20662 1/3\u2069.' : 'לא הצלחתי לקרוא את התשובה. כתבו מספר, למשל 4, ‎-3 או 5/3.') };
   if (p.value.eq(ex.answer)) return (ex.want && formIssue(ex.want, p, ex.answer)) || { status: 'correct' };
   for (const k of ex.known || []) if (p.value.eq(k.v)) return { status: 'wrong', msg: k.msg }; // טעות נפוצה: מסבירים מה קרה
   if (p.form === 'dec' && !ex.answer.terminates() && Math.abs(p.value - ex.answer) < 0.011) {

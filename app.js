@@ -300,7 +300,7 @@ function showUnit(u) {
     <div class="hero-text">
       <p class="kicker">${esc(u.grade)} · ${n} שלבים</p>
       <h1>${esc(u.title)}</h1>
-      <p class="lead">בכל שלב צופים בסרטון קצר של אקדמיית קהאן בעברית, ואחריו מתרגלים עד שזה יושב טוב. לומדים לבד, בקצב שלכם.</p>
+      <p class="lead">${u.steps.every(s => s.video) ? 'בכל שלב צופים בסרטון קצר של אקדמיית קהאן בעברית' : 'ברוב השלבים צופים בסרטון קצר של אקדמיית קהאן בעברית, ובשלב שאין לו סרטון קוראים הסבר קצר עם ציורים'}, ואחריו מתרגלים עד שזה יושב טוב. לומדים לבד, בקצב שלכם.</p>
       <div class="overall">
         <div class="bar" role="progressbar" aria-label="שלבים שהושלמו" aria-valuenow="${done}" aria-valuemin="0" aria-valuemax="${n}"><span style="width:${Math.round((done / n) * 100)}%"></span></div>
         <span>${done} מתוך ${n} שלבים הושלמו</span>
@@ -311,7 +311,7 @@ function showUnit(u) {
   </section>
   ${pres.length ? `<p class="tip">${pres.map(r => `${esc(r.text)} <a href="${unitHref(r.unit)}">${esc(r.unit.title)}</a>.`).join(' ')}</p>` : ''}
   <section class="how" aria-label="איך זה עובד">
-    <div><b>1</b><span>צופים בסרטון</span></div>
+    <div><b>1</b><span>${u.steps.every(s => s.video) ? 'צופים בסרטון' : 'צופים בסרטון, או קוראים הסבר קצר'}</span></div>
     <div><b>2</b><span>מתרגלים עד ${u.practice.n} שאלות, עם רמזים ופתרון מלא</span></div>
     <div><b>3</b><span>${rule(u)}</span></div>
   </section>
@@ -327,7 +327,7 @@ function stepItem(u, s, i, nx) {
   return `<li class="step ${cls}"><a href="${stepHref(u, i)}">
     <span class="num" aria-hidden="true">${p.done ? '✓' : i + 1}</span>
     <span class="st-main"><span class="st-title">${esc(s.title)}</span>
-    <span class="st-meta">סרטון ${s.video.dur} דק׳ · עד ${u.practice.n} שאלות${p.best ? ` · התוצאה הכי טובה: ${p.best} מתוך ${p.of || u.practice.n}` : ''}</span></span>
+    <span class="st-meta">${s.video ? `סרטון ${s.video.dur} דק׳` : 'הסבר קצר עם ציורים'} · עד ${u.practice.n} שאלות${p.best ? ` · התוצאה הכי טובה: ${p.best} מתוך ${p.of || u.practice.n}` : ''}</span></span>
     ${chip ? `<span class="chip">${chip}</span>` : ''}
   </a></li>`;
 }
@@ -353,6 +353,17 @@ function videoHTML(v) {
   return `${player}<p class="vmeta">הסרטון: ${esc(name)} · ${v.dur} דק׳ · <a href="${url}" target="_blank" rel="noopener">פתיחה ביוטיוב</a></p>`;
 }
 
+// הסבר כתוב: בשלב שאין לו סרטון מדובב, או כסיכום קצר אחרי הסרטון
+function lessonHTML(blocks, afterVideo) {
+  return `<h2>${afterVideo ? 'בקיצור' : 'הסבר קצר'}</h2>` + blocks.map(b => {
+    if (b.h) return `<h3>${rich(b.h)}</h3>`;
+    if (b.m) return `<div class="sm">${M(b.m)}</div>`;
+    if (b.svg) return `<div class="visual">${b.svg}</div>`;
+    if (b.ok) return `<p class="sok">${rich(b.ok)}</p>`;
+    return `<p>${rich(b.t)}</p>`;
+  }).join('');
+}
+
 function showStep(u, i) {
   const s = u.steps[i], p = st(u, i), n = u.steps.length, pr = u.practice;
   p.seen = true;
@@ -365,11 +376,12 @@ function showStep(u, i) {
     <h1>${esc(s.title)}</h1>
     <p class="lead">${rich(s.about)}</p>
   </header>
-  <section class="video-card" id="video">${videoHTML(s.video)}</section>
+  ${s.video ? `<section class="video-card" id="video">${videoHTML(s.video)}</section>` : ''}
+  ${s.lesson ? `<section class="lesson-card" id="${s.video ? 'lesson' : 'video'}">${lessonHTML(s.lesson, !!s.video)}</section>` : ''}
   <section class="practice-intro" id="practice">
     <h2>תרגול</h2>
     <p>עד ${pr.n} שאלות. כדי להשלים את השלב צריך ${pr.pass} תשובות נכונות בניסיון הראשון ובלי רמז${pr.quick ? `, ומי שעונה נכון על ${pr.quick} השאלות הראשונות ברצף מסיים מיד` : ''}. ברמזים ובפתרון המלא אפשר להיעזר כמה שרוצים, ככה לומדים.</p>
-    <button class="btn primary big" id="start">צפיתי בסרטון, אפשר לתרגל ←</button>
+    <button class="btn primary big" id="start">${s.video ? 'צפיתי בסרטון' : 'קראתי את ההסבר'}, אפשר לתרגל ←</button>
   </section>
   <nav class="step-nav">
     ${i > 0 ? `<a href="${stepHref(u, i - 1)}">→ לשלב הקודם</a>` : '<span></span>'}
@@ -391,10 +403,10 @@ function startPractice(u, i) {
     make: (k, bag, prev) => { let lv = levels[k] || 3; if (prev && prev !== 'ok') lv = Math.max(1, lv - 1); return u.gen[s.gen](lv, { i: k, bag }); },
     onFinish: (score, of, ok) => { const p = st(u, i); if (better(score, of, p.best, p.of)) { p.best = score; p.of = of; } if (ok) p.done = true; save(u); },
     passTitle: 'כל הכבוד! השלב הושלם ✓',
-    retryText: 'אפשר לצפות שוב בסרטון, או לנסות סבב חדש עם שאלות חדשות.',
+    retryText: s.video ? 'אפשר לצפות שוב בסרטון, או לנסות סבב חדש עם שאלות חדשות.' : 'אפשר לקרוא שוב את ההסבר, או לנסות סבב חדש עם שאלות חדשות.',
     endHTML: ok => (ok
       ? `${nextLink('primary')}<button class="btn ghost" data-act="again">עוד סבב תרגול</button>`
-      : `<button class="btn primary" data-act="again">סבב חדש</button><button class="btn ghost" data-act="video">לצפות שוב בסרטון</button>${nextLink('ghost')}`),
+      : `<button class="btn primary" data-act="again">סבב חדש</button><button class="btn ghost" data-act="video">${s.video ? 'לצפות שוב בסרטון' : 'לקרוא שוב את ההסבר'}</button>${nextLink('ghost')}`),
     again: () => startPractice(u, i),
   });
   host.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -440,9 +452,9 @@ let hintNoteShown = false;
 function inputHTML(ex) {
   const rtl = ex.labelDir === 'rtl';
   const label = ex.label ? `<label class="lab" for="ans">${rtl ? esc(ex.label) : M(ex.label)}</label>` : '';
-  const minus = !ex.noKeys && !ex.noMinus, slash = !ex.noKeys && !!ex.note;
-  const keys = minus || slash ? `<span class="keys" dir="ltr">${minus ? '<button type="button" class="key" data-k="-" aria-label="מינוס">−</button>' : ''}${slash ? '<button type="button" class="key" data-k="/" aria-label="קו שבר">/</button>' : ''}</span>` : '';
-  return `<div class="ans-row" dir="${rtl ? 'rtl' : 'ltr'}">${label}<input id="ans" class="ans" type="text" inputmode="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" dir="ltr" aria-label="התשובה">${ex.suffix ? `<span class="suffix">${esc(ex.suffix)}</span>` : ''}${keys}</div>`;
+  const minus = !ex.noKeys && !ex.noMinus, dot = !ex.noKeys && !!ex.dot, slash = !ex.noKeys && !!ex.note && !ex.dot;
+  const keys = minus || slash || dot ? `<span class="keys" dir="ltr">${minus ? '<button type="button" class="key" data-k="-" aria-label="מינוס">−</button>' : ''}${slash ? '<button type="button" class="key" data-k="/" aria-label="קו שבר">/</button>' : ''}${dot ? '<button type="button" class="key" data-k="." aria-label="נקודה עשרונית">.</button>' : ''}</span>` : '';
+  return `<div class="ans-row" dir="${rtl ? 'rtl' : 'ltr'}">${label}<input id="ans" class="ans" type="text" inputmode="${ex.dot ? 'decimal' : 'text'}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" dir="ltr" aria-label="התשובה">${ex.suffix ? `<span class="suffix">${esc(ex.suffix)}</span>` : ''}${keys}</div>`;
 }
 function choicesHTML(ex) {
   return `<div class="choices" role="radiogroup" aria-label="תשובות">${ex.choices.map((c, k) =>
@@ -604,7 +616,7 @@ function runPractice(host, { n, pass, quick = 0, stopEarly = false, make, onFini
       revealSol();
       if (!q.done) {
         setRes('bad');
-        if (ex.kind === 'choice') markChoices(); else input.value = ex.answer.toText();
+        if (ex.kind === 'choice') markChoices(); else input.value = ex.answerText || ex.answer.toText();
         say('הנה הפתרון המלא. קראו אותו בעיון, ואחר כך המשיכו לשאלה הבאה.', 'info');
         finishQ();
       }
