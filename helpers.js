@@ -1,6 +1,6 @@
 // helpers.js · עזרים משותפים למחוללי התרגילים של יחידות האלגברה (אי־שוויונות והיחידות שאחריה):
 // סוגי שאלות, שמות, טעויות נפוצות, תשובות לבחירה, וטקסט ומספרים בתוך ציורים.
-import { rnd, pick, shuffle, expr, Q, make } from './exercises.js';
+import { rnd, pick, shuffle, term, expr, Q, Vals, Marks, make } from './exercises.js';
 
 export const abs = Math.abs;
 export const r1 = v => +v.toFixed(1);
@@ -8,13 +8,11 @@ export const r1 = v => +v.toFixed(1);
 /* ---------- סוג השאלה הבאה ---------- */
 // עוברים על כל הסוגים לפני שחוזרים על אחד מהם. סוג שכתוב פעמיים ברשימה מופיע פי שניים
 export function kind(ctx, key, list) {
-  const bag = ctx.bag || (ctx.bag = {}), decks = (bag.decks ||= {}), last = (bag.last ||= {});
-  if (!decks[key] || !decks[key].length) {
-    const d = shuffle(list);
-    if (d.length > 1 && d[d.length - 1] === last[key]) d.unshift(d.pop());
-    decks[key] = d;
-  }
-  return (last[key] = decks[key].pop());
+  const bag = ctx.bag || (ctx.bag = {}), decks = (bag.decks ||= {}), last = (bag.last ||= {}), id = `${key}:${list}`; // לכל רמה ערימה משלה
+  if (!decks[id] || !decks[id].length) decks[id] = shuffle(list);
+  const d = decks[id];
+  if (d.length > 1 && d[d.length - 1] === last[key]) d.unshift(d.pop()); // לא אותו סוג פעמיים ברצף
+  return (last[key] = d.pop());
 }
 
 /* ---------- שמות, ולשון לפי הילד או הילדה ---------- */
@@ -27,17 +25,25 @@ export const minus = s => String(s).replace(/-/g, '\u2212').replace(/\*/g, '·')
 export const neg = v => (v < 0 ? `(${v})` : `${v}`); // מספר שלילי בתוך תרגיל: בסוגריים
 export const sg = b => (b < 0 ? '-' : '+');
 export const str = (a, b = 0, v = 'x') => expr([[a, v], [b]]); // ax + b
+export const side = (a, b, rev, v = 'x') => (a === 0 ? `${b}` : rev && b ? `${b} ${sg(a)} ${term(abs(a), v)}` : str(a, b, v)); // ax + b, או b + ax כשהמספר קודם (rev)
+// הצבה של n ב־ax + b, או ב־b + ax כשהמספר קודם (rev): "3 * 2 - 1"
+export function put(a, b, n, rev) {
+  if (a === 0) return `${b}`;
+  const t = k => (k === 1 ? neg(n) : `${k} * ${neg(n)}`);
+  if (rev && b) return `${b} ${sg(a)} ${t(abs(a))}`;
+  return `${a === 1 ? n : a === -1 && n ? `-${neg(n)}` : `${a} * ${neg(n)}`}${b ? ` ${sg(b)} ${abs(b)}` : ''}`;
+}
 // ביטוי, מספר שלילי או סימן בתוך הודעה (בלי $): בידוד משמאל לימין, אחרת הסדר מתהפך
 export const tx = s => `\u2066${minus(s)}\u2069`;
 export const other = (n, a, b) => { let v; do v = rnd(a, b); while (v === n); return v; };
 
 /* ---------- סוגי שאלות ---------- */
-// טעויות נפוצות, בלי כאלה שיוצאות במקרה בדיוק התשובה ובלי כפולות. T: Q, Poly או Ineq
+// טעויות נפוצות, בלי כאלה שיוצאות במקרה בדיוק התשובה ובלי כפולות. v הוא מאותו סוג כמו התשובה a. נקודה או כמה מספרים אפשר לכתוב כרשימה, [3, 2]
 export function knownOf(list, a) {
   const out = [];
   for (const k of list || []) {
     if (!k) continue;
-    const v = a instanceof Q ? Q.of(k.v) : k.v;
+    const v = a instanceof Q ? Q.of(k.v) : a instanceof Vals && Array.isArray(k.v) ? new Vals(k.v) : a instanceof Marks && Array.isArray(k.v) ? new Marks('point', [k.v]) : k.v;
     if (!v.eq(a) && !out.some(o => o.v.eq(v))) out.push({ v, msg: k.msg });
   }
   return out;
@@ -48,6 +54,19 @@ export function num(o) { // תשובה שהיא מספר
 }
 export function ineqQ(o) { // תשובה שהיא אי־שוויון
   return make({ ...o, label: '', ineq: { v: o.v || 'x' }, known: knownOf(o.known, o.answer) });
+}
+export const exprQ = o => make({ ...o, known: knownOf(o.known, o.answer) }); // תשובה שהיא ביטוי (Poly)
+export function pairQ({ boxes, ...o }) { // שתי תיבות: שיעורים של נקודה, או { layout: 'eqs' } בשביל "x = , y = ". answer: [3, 2]
+  const a = new Vals(o.answer);
+  return make({ ...o, label: '', boxes: { layout: 'point', ...boxes }, answer: a, known: knownOf(o.known, a) });
+}
+export function tableQ({ head = ['$x$', '$y$'], rows, boxes, ...o }) { // טבלה למילוי: null בתוך rows הוא תיבה, ו־answer הם המספרים שחסרים, לפי הסדר
+  const a = new Vals(o.answer);
+  return make({ ...o, label: '', boxes: { layout: 'table', head, rows, ...boxes }, answer: a, known: knownOf(o.known, a) });
+}
+export function gridQ({ view, mode = 'point', pts, line, ...o }) { // מסמנים במערכת הצירים view: נקודה אחת, כל הנקודות pts, או שתי נקודות על הישר line
+  const a = new Marks(mode, pts, line);
+  return make({ ...o, label: '', grid: { view, mode, count: pts.length }, answer: a, known: knownOf(o.known, a) });
 }
 export const cho = o => make({ kind: 'choice', choiceMath: true, ...o }); // תשובות שהן חשבון
 export const choT = o => make({ kind: 'choice', ...o }); // תשובות שהן טקסט
@@ -63,5 +82,9 @@ export function choose(correct, wrongs, max = 4) {
 
 /* ---------- ציורים ---------- */
 export const mt = s => minus(s).replace(/[a-z]/g, c => `<tspan class="ex-i">${c}</tspan>`); // חשבון בתוך ציור
+export const pt = (x, y) => `(${x}, ${y})`; // נקודה, בתוך $...$ או tx()
+export const mh = s => `<span class="m" dir="ltr">${minus(s).replace(/[a-z]/g, c => `<i>${c}</i>`)}</span>`; // חשבון בתוך טבלה
+// טבלה של x ו־y, משמאל לימין כמו בחשבון. on: השורה המודגשת
+export const xyTable = (rows, { head = ['x', 'y'], on = -1, aria = 'טבלה של הערכים של x ושל y' } = {}) => `<div class="scroll" role="group" aria-label="${aria}"><table class="tbl xy" dir="ltr"><thead><tr>${head.map(h => `<th scope="col">${mh(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((r, i) => `<tr${i === on ? ' class="on"' : ''}>${r.map(c => `<td>${mh(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 export const txt = (x, y, s, cls = 'fp-lab', o = '') => `<text class="${cls}" x="${r1(x)}" y="${r1(y)}" text-anchor="middle"${o}>${s}</text>`;
 export const svgw = (w, h, body, aria, scale) => `<svg class="fp${scale ? ' nat' : ''}" viewBox="0 0 ${r1(w)} ${r1(h)}"${scale ? ` style="max-width:${Math.round(w * scale)}px"` : ''} role="img" aria-label="${aria}">${body}</svg>`;

@@ -6,7 +6,7 @@
 
 import { rnd, rndNZ, pick, shuffle, term, Q, Ineq, turn } from './exercises.js';
 import { numberLine } from './negatives.js';
-import { abs, r1, kind, kid, g, minus, neg, sg, str, tx, num, ineqQ, cho, choT, choP, fixed, choose, txt, svgw } from './helpers.js';
+import { abs, r1, kind, kid, g, minus, neg, sg, str, side, put, tx, num, ineqQ, cho, choT, choP, fixed, choose, txt, svgw } from './helpers.js';
 
 /* ======================================================================
    ציורים
@@ -61,14 +61,6 @@ const OPEN = 'הצד הפתוח של הסימן פונה תמיד אל המספ�
 const EQ_LINE = 'הקו שמתחת לסימן אומר "או שווה".';
 const four = (n, correct, make4) => { const c = choose(make4(correct), OPS.filter(op => op !== correct).map(make4)); return c; };
 
-// אגף: ax + b, או b + ax כשהמספר קודם (rev). הצבה של n: "3 * 2 - 1"
-const side = (a, b, rev, v = 'x') => (a === 0 ? `${b}` : rev && b ? `${b} ${sg(a)} ${term(abs(a), v)}` : str(a, b, v));
-function put(a, b, n, rev) {
-  if (a === 0) return `${b}`;
-  const t = k => (k === 1 ? neg(n) : `${k} * ${neg(n)}`);
-  if (rev && b) return `${b} ${sg(a)} ${t(abs(a))}`;
-  return `${a === 1 ? n : a === -1 ? `-${neg(n)}` : `${a} * ${neg(n)}`}${b ? ` ${sg(b)} ${abs(b)}` : ''}`;
-}
 const move = (c, v) => (c > 0 ? `נחסר $${term(c, v)}$ משני האגפים` : `נוסיף $${term(-c, v)}$ לשני האגפים`); // איבר עם x, או מספר כשאין v
 
 // מספר מתוך הפתרון, לבדיקה: 0 כשאפשר, ואחרת הכי קרוב. step: כשצריך מספר שמתחלק ב־step

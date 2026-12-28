@@ -1048,6 +1048,7 @@ export function parseExpr(raw, vars = ['x']) {
 const LTR = s => `\u2066${s}\u2069`; // ביטוי בתוך משפט בעברית, בלי שהסדר יתהפך
 // ex.expr: { vars: האותיות שבביטוי, short: חובה לפתוח סוגריים ולכנס עד הסוף, tip: מה לעשות כשהביטוי לא קצר, parens: מקשים של סוגריים, slash: מקש של קו שבר }
 function checkExpr(ex, raw) {
+  if (ex.label === 'y =') raw = String(raw ?? '').replace(/^\s*[yYט]\s*=/, ''); // כתבו את כל המשוואה, גם את ה־y שליד התיבה
   const { vars, short } = ex.expr, p = parseExpr(raw, vars), v = vars[0], sample = LTR(`3${v} + 2`);
   if (!p.ok) {
     return { status: 'format', msg: {
@@ -1127,9 +1128,70 @@ function checkIneq(ex, raw) {
   return { status: 'wrong' };
 }
 
+/* ---------- תשובה של כמה מספרים ביחד: שיעורים של נקודה, ערכים של שתי אותיות, או תאים של טבלה ---------- */
+export class Vals {
+  constructor(vals) { this.vals = vals.map(v => Q.of(v)); }
+  eq(o) { return o.vals.length === this.vals.length && this.vals.every((v, i) => v.eq(o.vals[i])); }
+  toText() { return `(${this.vals.map(v => v.toText()).join(', ')})`; }
+}
+// raws: מה שכתוב בכל תיבה. bad: אילו תיבות לא נכונות (מסמנים אותן באדום)
+function checkBoxes(ex, raws) {
+  const A = ex.answer.vals, { layout, names = ['x', 'y'] } = ex.boxes, ps = raws.map(r => parseAnswer(r));
+  if (ps.some(p => p.reason === 'empty')) return { status: 'format', msg: `${A.length === 1 ? 'כתבו מספר בתיבה' : `כתבו מספר ${A.length === 2 ? 'בשתי התיבות' : 'בכל התיבות'}`}, ואז לחצו על "בדיקה".` };
+  if (ps.some(p => !p.ok)) return { status: 'format', msg: 'לא הצלחתי לקרוא את אחת התשובות. כתבו בכל תיבה מספר, למשל 4 או ‎-3.' };
+  const u = ps.map(p => p.value), bad = A.map((v, i) => i).filter(i => !u[i].eq(A[i])), one = bad.length === 1;
+  if (!bad.length) return { status: 'correct' };
+  const wrong = msg => ({ status: 'wrong', msg, bad });
+  for (const k of ex.known || []) if (bad.every(i => k.v.vals[i].eq(u[i]))) return wrong(k.msg); // כל התיבות השגויות מתאימות לאותה טעות
+  const why = ex.explain && ex.explain(u.map(v => v.valueOf()));
+  if (why) return wrong(why);
+  if (layout === 'table') return A.length === 1 ? wrong() : wrong(one ? 'מספר אחד לא נכון. הוא מסומן באדום.' : `${bad.length} מספרים לא נכונים. הם מסומנים באדום.`);
+  const swapped = u[0].eq(A[1]) && u[1].eq(A[0]), signs = bad.every(i => u[i].eq(A[i].mul(-1)));
+  if (layout === 'point') {
+    if (swapped) return wrong('הסדר התהפך: קודם כותבים את שיעור ה־x (ימינה או שמאלה), ואחריו את שיעור ה־y (למעלה או למטה).');
+    if (signs) return wrong(one ? `המספר נכון, אבל בדקו את הסימן של שיעור ה־${names[bad[0]]}.` : 'המספרים נכונים, אבל בדקו שוב את הסימנים.');
+    if (one) return wrong(bad[0] ? 'שיעור ה־x נכון, אבל שיעור ה־y לא. בדקו שוב כמה למעלה או למטה.' : 'שיעור ה־y נכון, אבל שיעור ה־x לא. בדקו שוב כמה ימינה או שמאלה.');
+    return wrong();
+  }
+  if (swapped) return wrong(`הערכים נכונים, אבל החלפתם בין ${names[0]} ל־${names[1]}.`);
+  if (one) return wrong(`הערך של ${names[1 - bad[0]]} נכון, אבל הערך של ${names[bad[0]]} לא.`);
+  return wrong();
+}
+
+/* ---------- תשובה שמסמנים במערכת צירים ----------
+   mode: 'point' נקודה אחת, 'points' כל הנקודות שב־pts, 'line' שתי נקודות על הישר line ({ m, b }, או { at } לישר אנכי).
+   pts: הנקודות שמראים בפתרון */
+export class Marks {
+  constructor(mode, pts, line = null) { Object.assign(this, { mode, pts, line }); }
+  has([x, y]) { const l = this.line; return l ? (l.at != null ? x === l.at : Math.abs(l.m * x + l.b - y) < 1e-9) : this.pts.some(p => p[0] === x && p[1] === y); }
+  eq(o) { return this.mode === o.mode && this.pts.length === o.pts.length && o.pts.every(p => this.has(p)); }
+  toText() { return this.pts.map(p => `(${p.join(', ')})`).join(' '); }
+}
+function checkGrid(ex, pts) {
+  const A = ex.answer, need = A.mode === 'line' ? 2 : A.pts.length, single = A.mode === 'point';
+  if (!pts.length) return { status: 'format', msg: `לחצו על מערכת הצירים כדי לסמן ${single ? 'את הנקודה' : 'את הנקודות'}, ואז לחצו על "בדיקה".` };
+  if (pts.length < need) return { status: 'format', msg: `צריך לסמן ${need === 2 ? 'שתי' : need} נקודות, ובינתיים סימנתם ${pts.length === 1 ? 'רק אחת' : `רק ${pts.length}`}.` };
+  const bad = pts.filter(p => !A.has(p));
+  if (!bad.length) return { status: 'correct' };
+  const wrong = msg => ({ status: 'wrong', msg, bad }), [x, y] = pts[0], [a, b] = A.pts[0];
+  for (const k of ex.known || []) if (single && k.v.has([x, y])) return wrong(k.msg);
+  const why = ex.explain && ex.explain(pts);
+  if (why) return wrong(why);
+  if (!single) {
+    if (bad.length === pts.length && A.mode === 'points' && bad.every(([p, q]) => A.has([q, p]))) return wrong('הסדר התהפך: שיעור ה־x אומר כמה לזוז ימינה או שמאלה, ושיעור ה־y כמה למעלה או למטה.');
+    return wrong(bad.length === 1 ? 'נקודה אחת לא במקום. היא מסומנת באדום.' : `${bad.length === 2 ? 'שתי' : bad.length} נקודות לא במקום. הן מסומנות באדום.`);
+  }
+  if (x === b && y === a) return wrong('הסדר התהפך: שיעור ה־x אומר כמה לזוז ימינה או שמאלה, ושיעור ה־y כמה למעלה או למטה.');
+  if (x === a) return wrong('שיעור ה־x של הנקודה שסימנתם נכון, אבל שיעור ה־y לא. בדקו שוב כמה למעלה או למטה.');
+  if (y === b) return wrong('שיעור ה־y של הנקודה שסימנתם נכון, אבל שיעור ה־x לא. בדקו שוב כמה ימינה או שמאלה.');
+  return wrong();
+}
+
 export function checkAnswer(ex, raw) {
   if (ex.expr) return checkExpr(ex, raw);
   if (ex.ineq) return checkIneq(ex, raw);
+  if (ex.boxes) return checkBoxes(ex, raw);
+  if (ex.grid) return checkGrid(ex, raw);
   if (/%/.test(String(raw ?? ''))) { // סימן אחוז: בתשובה באחוזים מתעלמים ממנו, ובשאר התשובות מבקשים לכתוב בלעדיו
     if (!ex.pct) return { status: 'format', msg: 'בשאלה הזו כותבים רק מספר, בלי הסימן %.' };
     raw = String(raw).replace(/%/g, '');

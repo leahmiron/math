@@ -15,25 +15,58 @@ exports.runUnitUI = async ({ id, title, steps, video, tips, extra = async () => 
     const ctx = await browser.newContext({ locale: 'he-IL', ...opts });
     await ctx.route(/youtube|googleapis|gstatic|script\.google/, r => r.abort());
     const p = await ctx.newPage();
+    p.setDefaultTimeout(8000);
     await p.addInitScript(() => { window.__debug = true; window.__BEKESEV_API__ = 'off'; });
     p.on('pageerror', e => err('pageerror: ' + e.message));
     p.on('console', m => { if (m.type() === 'error' && !/net::ERR|Failed to load resource/.test(m.text())) err('console: ' + m.text()); });
     return p;
   };
   const page = await open({ viewport: { width: 1280, height: 900 } });
-  const info = (p = page) => p.evaluate(() => {
-    const ex = window.__ex, a = ex.answer;
+  // מה צריך לדעת על תרגיל (הפונקציה רצה בדפדפן)
+  const describe = ex => {
+    const a = ex.answer;
     return { kind: ex.kind, correct: ex.correct, n: ex.choices ? ex.choices.length : 0, pics: !!ex.choiceSvg, ineq: ex.ineq || null, op: a && a.op, num: a && a.v && a.v.toText ? a.v.toText() : null,
-      grid: ex.grid ? { kind: ex.grid.kind || 'point', pts: ex.grid.answer } : null, pair: ex.pair ? { x: a.x.toText(), y: a.y.toText() } : null, fill: ex.fill ? ex.fill.answers.map(String) : null, line: ex.line || null,
-      prompt: ex.prompt, hints: ex.hints.length, visual: !!ex.visual, ans: ex.answerText || (a && a.toText ? a.toText() : null), known: (ex.known || []).map(k => ({ v: k.v.toText ? k.v.toText() : String(k.v), msg: k.msg })) };
-  });
+      grid: ex.grid ? { mode: ex.grid.mode || 'point', pts: a.pts } : null, boxes: ex.boxes ? a.vals.map(v => v.toText()) : null, layout: ex.boxes ? ex.boxes.layout : null, expr: !!ex.expr,
+      prompt: ex.prompt, hints: ex.hints.length, visual: !!ex.visual, ans: ex.answerText || (a && a.toText ? a.toText() : null), known: (ex.known || []).map(k => ({ v: k.v.toText ? k.v.toText() : String(k.v), pts: k.v.pts, vals: k.v.vals ? k.v.vals.map(v => v.toText()) : null, msg: k.msg })) };
+  };
+  const info = (p = page) => p.evaluate(`(${describe})(window.__ex)`);
+  // לוחצים על נקודות במערכת הצירים שמסמנים בה: בעכבר, ובטלפון באצבע
+  async function mark(p, pts, touch = false) {
+    for (const [x, y] of pts) {
+      const at = await p.evaluate(async ([x, y]) => {
+        await Promise.all(document.getAnimations().map(a => a.finished.catch(() => {}))); // השאלה מפסיקה לזוז
+        const { geom } = await import('/plane.js'), svg = document.querySelector('.grid-box svg'), G = geom(window.__ex.grid.view);
+        svg.scrollIntoView({ block: 'center', behavior: 'instant' });
+        let r = svg.getBoundingClientRect(), still = 0; // מחכים שהדף יפסיק לגלול
+        while (still < 3) { await new Promise(f => setTimeout(f, 20)); const q = svg.getBoundingClientRect(); still = q.top === r.top && q.left === r.left ? still + 1 : 0; r = q; }
+        return [r.left + (G.X(x) * r.width) / G.W, r.top + (G.Y(y) * r.height) / G.H];
+      }, [x, y]);
+      if (touch) await p.touchscreen.tap(...at); else await p.mouse.click(...at);
+    }
+  }
+  // הנקודות שמסומנות עכשיו, לפי הציור
+  const marked = p => p.evaluate(async () => { const { geom } = await import('/plane.js'), G = geom(window.__ex.grid.view); return [...document.querySelectorAll('.grid-box .pl-pt.me, .grid-box .pl-pt.bad')].map(c => { const [x, y] = [+c.getAttribute('cx'), +c.getAttribute('cy')]; return G.at(x, y).join(); }).sort(); });
+  const fillBoxes = async (p, vals) => { const l = await p.$$('input.cell'); if (l.length !== vals.length) err(`${l.length} boxes, ${vals.length} answers`); for (let k = 0; k < l.length; k++) await l[k].fill(vals[k]); };
   // תשובה נכונה או שגויה, לפי סוג השאלה. סוגים חדשים: answerers[סוג](p, i, correct)
   const answerers = {
     choice: (p, i, ok) => p.click(`.choice[data-k="${ok ? i.correct : (i.correct + 1) % i.n}"]`),
     ineq: async (p, i, ok) => { await p.click(`.sign[data-s="${i.op}"]`); await p.fill('input.ans', ok ? i.num : '777'); },
     input: (p, i, ok) => p.fill('input.ans', ok ? i.ans : '777'),
+    boxes: (p, i, ok) => fillBoxes(p, ok ? i.boxes : i.boxes.map(() => '777')),
+    grid: async (p, i, ok) => {
+      if (ok) return mark(p, i.grid.pts, p.touch);
+      const off = await p.evaluate(() => { const ex = window.__ex, { x, y, sx = 1, sy = 1 } = ex.grid.view, out = [], n = ex.answer.pts.length; for (let b = y[1]; b >= y[0] && out.length < n; b -= sy) for (let a = x[0]; a <= x[1] && out.length < n; a += sx) if (!ex.answer.has([a, b]) && !(ex.known || []).some(k => k.v.has && k.v.has([a, b]))) { out.push([a, b]); break; } return out; });
+      return mark(p, off, p.touch);
+    },
   };
-  const typeOf = i => (i.kind === 'choice' ? 'choice' : i.ineq ? 'ineq' : i.grid ? 'grid' : i.pair ? 'pair' : i.fill ? 'fill' : i.line ? 'line' : 'input');
+  const typeOf = i => (i.kind === 'choice' ? 'choice' : i.ineq ? 'ineq' : i.grid ? 'grid' : i.boxes ? 'boxes' : 'input');
+  // אחרי "הצגת הפתרון": התשובה הנכונה כתובה או מסומנת
+  async function shown(p, i, where) {
+    const t = typeOf(i);
+    if (t === 'input' && (await p.inputValue('input.ans')) !== i.ans) err(`${where}: solution filled ${await p.inputValue('input.ans')}, expected ${i.ans}`);
+    if (t === 'boxes') { const v = await p.$$eval('input.cell', l => l.map(x => x.value)); if (v.join() !== i.boxes.join()) err(`${where}: solution filled ${v}, expected ${i.boxes}`); if (await p.$('input.cell:not([readonly])')) err(`${where}: a box stays open after the solution`); }
+    if (t === 'grid') { const m = await marked(p); if (m.join(' ') !== i.grid.pts.map(q => q.join()).sort().join(' ')) err(`${where}: solution marked ${m.join(' ')}, expected ${i.grid.pts.join(' ')}`); }
+  }
   async function answer(correct = true, p = page) {
     const i = await info(p);
     await answerers[typeOf(i)](p, i, correct);
@@ -43,10 +76,17 @@ exports.runUnitUI = async ({ id, title, steps, video, tips, extra = async () => 
   const fb = (p = page) => p.textContent('.fb');
   const good = async (p = page) => !!(await p.$('.fb.good')) && !(await p.$('.fb.bad')) && !(await p.$('.fb.info'));
   const start = async (step, p = page) => { await p.goto(BASE + '#'); await p.goto(BASE + `#${id}/step-${step}`); await p.click('#start'); await p.waitForSelector('.qcard'); };
-  async function findQ(step, pred, tries = 80, p = page) {
-    for (let k = 0; k < tries; k++) { await start(step, p); const i = await info(p); if (pred(i)) return i; }
-    err(`step ${step}: no such question`);
-    return null;
+  // פותחים שלב עם שאלה שמתאימה לתנאי, מכל רמה. pred רצה בדפדפן, ולכן היא לא יכולה להשתמש במשתנים של הבדיקה
+  async function findQ(step, pred, p = page) {
+    await p.goto(BASE + '#');
+    const ok = await p.evaluate(`(async () => {
+      const { UNITS } = await import('/units.js'), u = UNITS.find(x => x.id === '${id}'), g = u.steps[${step - 1}].gen, f = u.gen[g].__own || u.gen[g];
+      for (let i = 0; i < 6000; i++) { const ex = f(1 + (i % 3), { i: i % 10, bag: {} }); if ((${pred})((${describe})(ex))) { let once = ex; u.gen[g] = (lv, ctx) => { const e = once || f(lv, ctx); once = null; return e; }; u.gen[g].__own = f; return true; } }
+      return false;
+    })()`);
+    if (!ok) { err(`step ${step}: no such question: ${pred}`); throw new Error(`step ${step}: no such question: ${pred}`); }
+    await start(step, p);
+    return info(p);
   }
   const overflow = p => p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
   // טקסט שיוצא מגבולות הציור
@@ -56,7 +96,7 @@ exports.runUnitUI = async ({ id, title, steps, video, tips, extra = async () => 
   }));
 
   // כמה דפים במקביל, כדי שהבדיקה תהיה מהירה
-  const inParallel = async (jobs, width) => { const q = jobs.slice(); await Promise.all(Array.from({ length: Math.min(width, q.length) }, async () => { while (q.length) await q.shift()(); })); };
+  const inParallel = async (jobs, width) => { const q = jobs.slice(); await Promise.all(Array.from({ length: Math.min(width, q.length) }, async () => { while (q.length) { try { await q.shift()(); } catch (e) { err('stopped: ' + e.stack.split('\n').filter(l => /Error|Timeout|waiting for|tests\//.test(l)).slice(0, 5).join(' | ')); } } })); };
   const range = Array.from({ length: steps }, (_, k) => k + 1);
 
   // 1. מסך הבית
@@ -95,7 +135,7 @@ exports.runUnitUI = async ({ id, title, steps, video, tips, extra = async () => 
     }
 
     // 4. הבדיקות של היחידה עצמה
-    await extra({ page, open, info, answer, answerers, fb, good, start, findQ, overflow, cut, err, OUT, BASE });
+    await extra({ page, open, info, answer, answerers, mark, marked, fillBoxes, shown, fb, good, start, findQ, overflow, cut, err, OUT, BASE });
 
     // 5. מבחן הסיכום
     await page.goto(BASE + `#${id}/test`);
@@ -117,7 +157,7 @@ exports.runUnitUI = async ({ id, title, steps, video, tips, extra = async () => 
     if (!(await p.$('.fb.bad'))) err(`step ${s}: a wrong answer was not marked: ${await fb(p)} :: ${i.prompt}`);
     await p.click('[data-a="show"]');
     await p.waitForSelector('.sol:not([hidden])');
-    if (typeOf(i) === 'input' && (await p.inputValue('input.ans')) !== i.ans) err(`step ${s}: solution filled ${await p.inputValue('input.ans')}, expected ${i.ans}`);
+    await shown(p, i, `step ${s}`);
     await (await p.$('.qcard')).screenshot({ path: `${OUT}/04-step-${s}-solution.png` });
     for (let q = 1; q < 10; q++) {
       await p.click('[data-a="next"]');
@@ -137,6 +177,7 @@ exports.runUnitUI = async ({ id, title, steps, video, tips, extra = async () => 
   // 7. טלפון: מצב כהה, ומסך צר במיוחד
   const phone = (s, name) => async () => {
     const p = await open(name === 'mobile' ? { viewport: { width: 390, height: 844 }, colorScheme: 'dark', hasTouch: true, isMobile: true } : { viewport: { width: 320, height: 640 } });
+    p.touch = name === 'mobile';
     if (s === 1) { await p.goto(BASE + `#${id}`); await p.waitForSelector('.steps'); await p.screenshot({ path: `${OUT}/09-${name}-unit.png`, fullPage: true }); }
     await p.goto(BASE + `#${id}/step-${s}`);
     await p.waitForSelector('.lesson-card');
@@ -145,8 +186,10 @@ exports.runUnitUI = async ({ id, title, steps, video, tips, extra = async () => 
     for (let k = 0; k < 4; k++) {
       await start(s, p);
       const m = await answer(false, p);
+      if (!(await p.$('.fb.bad'))) err(`${name} step ${s}: a wrong answer was not marked: ${await fb(p)} :: ${m.prompt}`);
       await p.click('[data-a="show"]');
       await p.waitForSelector('.sol:not([hidden])');
+      await shown(p, m, `${name} step ${s}`);
       if (k < 2) await p.screenshot({ path: `${OUT}/10-${name}-step-${s}-${k}.png`, fullPage: true });
       if (await overflow(p)) err(`${name} step ${s}: horizontal overflow :: ${m.prompt}`);
     }

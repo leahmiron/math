@@ -1,6 +1,7 @@
 // app.js · ממשק האתר: מסך הבית (כל היחידות), מסך יחידה, מסך שלב (סרטון ותרגול), ומבחן סיכום.
 import { UNITS, unitById } from './units.js';
 import { checkAnswer, exprLetters, pick } from './exercises.js';
+import { widgetFor } from './widgets.js';
 import * as sync from './sync.js';
 
 const app = document.getElementById('app');
@@ -538,14 +539,14 @@ function runPractice(host, { n, pass, quick = 0, stopEarly = false, make, onFini
   };
 
   function showQ(ex) {
-    const q = { tries: 0, hints: 0, done: false, sel: null };
+    const q = { tries: 0, hints: 0, done: false, sel: null }, W = widgetFor(ex, rich); // W: מסמנים נקודות, או כמה תיבות ביחד
     if (window.__debug) window.__ex = ex;
     qwrap.innerHTML = `
       <div class="qcard">
         <p class="qnum">שאלה ${S.q + 1}${stopEarly ? '' : ` מתוך ${n}`}</p>
         <div class="prompt">${rich(ex.prompt)}</div>
         ${ex.visual ? `<div class="visual">${ex.visual}</div>` : ''}
-        ${ex.kind === 'choice' ? choicesHTML(ex) : ex.ineq ? ineqHTML(ex) : inputHTML(ex)}
+        ${W ? W.html : ex.kind === 'choice' ? choicesHTML(ex) : ex.ineq ? ineqHTML(ex) : inputHTML(ex)}
         ${ex.note ? `<p class="note">${rich(ex.note)}</p>` : ''}
         <div class="fb" role="status" aria-live="polite"></div>
         <div class="hints"></div>
@@ -561,7 +562,7 @@ function runPractice(host, { n, pass, quick = 0, stopEarly = false, make, onFini
     const card = qwrap.firstElementChild;
     const $ = sel => card.querySelector(sel);
     const btn = a => $(`[data-a="${a}"]`);
-    const input = $('input.ans'), fb = $('.fb'), sol = $('.sol');
+    const input = W ? null : $('input.ans'), fb = $('.fb'), sol = $('.sol');
     const say = (msg, kind) => { fb.className = `fb ${kind}`; fb.textContent = msg; };
     const setRes = r => { S.res[S.q] = r; drawDots(); };
     const revealSol = () => { sol.innerHTML = solHTML(ex.solution); sol.hidden = false; };
@@ -573,6 +574,7 @@ function runPractice(host, { n, pass, quick = 0, stopEarly = false, make, onFini
       btn('next').hidden = false;
       btn('next').textContent = S.over ? 'לסיכום ←' : 'לשאלה הבאה ←';
       if (input) input.readOnly = true;
+      if (W) W.lock();
       card.querySelectorAll('.choice, .sign').forEach(b => { b.disabled = true; });
       btn('next').focus({ preventScroll: true });
     };
@@ -581,7 +583,10 @@ function runPractice(host, { n, pass, quick = 0, stopEarly = false, make, onFini
       card.querySelectorAll('.sign').forEach(b => { b.classList.toggle('sel', b.dataset.s === s); b.setAttribute('aria-checked', String(b.dataset.s === s)); });
     };
 
-    if (input) {
+    if (W) {
+      W.bind(card, { enter: () => (q.done ? go() : check()) });
+      if (S.q > 0) setTimeout(() => W.focus(), 60);
+    } else if (input) {
       input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (q.done) go(); else check(); } });
       card.querySelectorAll('.key[data-k]').forEach(k => k.addEventListener('click', () => { if (!q.done) insertAt(input, k.dataset.k); }));
       card.querySelectorAll('.sign').forEach(b => b.addEventListener('click', () => { if (!q.done) setSign(b.dataset.s); }));
@@ -604,12 +609,12 @@ function runPractice(host, { n, pass, quick = 0, stopEarly = false, make, onFini
     }
 
     function check() {
-      let res, why = '';
+      let res, why = '', r = null;
       if (ex.kind === 'choice') {
         if (q.sel == null) return say('בחרו אחת מהתשובות.', 'info');
         res = q.sel === ex.correct ? 'correct' : 'wrong';
       } else {
-        const r = checkAnswer(ex, ex.ineq && !/[<>≤≥]/.test(input.value) ? `${q.sign || ''} ${input.value}` : input.value);
+        r = checkAnswer(ex, W ? W.value() : ex.ineq && !/[<>≤≥]/.test(input.value) ? `${q.sign || ''} ${input.value}` : input.value);
         if (r.status === 'format') return say(r.msg, 'info');
         res = r.status;
         why = r.msg || '';
@@ -625,7 +630,8 @@ function runPractice(host, { n, pass, quick = 0, stopEarly = false, make, onFini
         q.tries++;
         say(why || (q.tries === 1 ? 'לא בדיוק. נסו שוב, קחו רמז, או הציגו את הפתרון.' : 'עדיין לא. כדאי לקחת רמז או להציג את הפתרון.'), 'bad');
         btn('show').hidden = false;
-        if (input) { input.classList.remove('shake'); void input.offsetWidth; input.classList.add('shake'); input.select(); }
+        if (W) W.wrong(r);
+        else if (input) { input.classList.remove('shake'); void input.offsetWidth; input.classList.add('shake'); input.select(); }
         else card.querySelector(`.choice[data-k="${q.sel}"]`)?.classList.add('wrong');
       }
     }
@@ -651,7 +657,8 @@ function runPractice(host, { n, pass, quick = 0, stopEarly = false, make, onFini
       revealSol();
       if (!q.done) {
         setRes('bad');
-        if (ex.kind === 'choice') markChoices();
+        if (W) W.fill();
+        else if (ex.kind === 'choice') markChoices();
         else if (ex.ineq) { setSign(ex.answer.op); input.value = ex.answer.v.toText(); }
         else input.value = ex.answerText || ex.answer.toText();
         say('הנה הפתרון המלא. קראו אותו בעיון, ואחר כך המשיכו לשאלה הבאה.', 'info');
