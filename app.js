@@ -274,7 +274,7 @@ function unitCard(u, k) {
   return `<li class="unit-card ${all ? 'done' : started ? 'started' : ''}"><a href="${unitHref(u)}">
     <span class="uc-num" aria-hidden="true">${k + 1}</span>
     <span class="uc-main">
-      <span class="kicker">${esc(u.grade)} · ${n} שלבים</span>
+      <span class="kicker">${n} שלבים</span>
       <span class="uc-title">${esc(u.title)}</span>
       <span class="uc-blurb">${esc(u.blurb || '')}</span>
       <span class="overall"><span class="bar" role="progressbar" aria-label="שלבים שהושלמו ביחידה ${esc(u.title)}" aria-valuenow="${done}" aria-valuemin="0" aria-valuemax="${n}"><span style="width:${Math.round((done / n) * 100)}%"></span></span><span>${done} מתוך ${n} שלבים הושלמו</span></span>
@@ -298,7 +298,7 @@ function showUnit(u) {
   <nav class="crumbs"><a href="#">→ כל היחידות</a></nav>
   <section class="hero">
     <div class="hero-text">
-      <p class="kicker">${esc(u.grade)} · ${n} שלבים</p>
+      <p class="kicker">${n} שלבים</p>
       <h1>${esc(u.title)}</h1>
       <p class="lead">${videoLead(u)}, ואחריו מתרגלים עד שזה יושב טוב. לומדים לבד, בקצב שלכם.</p>
       <div class="overall">

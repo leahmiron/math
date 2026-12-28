@@ -157,6 +157,16 @@ require('fs').mkdirSync(OUT, { recursive: true });
   await miss(dark);
   await dark.screenshot({ path: `${OUT}/11-dark-mobile-sol.png`, fullPage: true });
 
+  // 11. הכיתה לא מופיעה בשום מסך (לבקשת ליה): דף הבית, היחידות, השלבים והמבחנים
+  const GRADE = /כית(?:ה|ות)\s+[א-ת]{1,2}[׳']/;
+  const all = await newPage({ width: 1280, height: 900 });
+  await all.goto(BASE);
+  await all.waitForSelector('.units .unit-card');
+  const screens = { 'דף הבית': await all.innerHTML('body') };
+  const hashes = await all.evaluate(async () => (await import('./units.js')).UNITS.flatMap(u => [u.id, `${u.id}/test`, ...u.steps.map((_, i) => `${u.id}/step-${i + 1}`)]));
+  for (const h of hashes) screens[h] = await all.evaluate(x => new Promise(done => { addEventListener('hashchange', () => done(document.body.innerHTML), { once: true }); location.hash = x; }), h);
+  for (const [name, html] of Object.entries(screens)) if (GRADE.test(html)) errors.push(`grade shown in ${name}: ${html.match(GRADE)[0]}`);
+
   await browser.close();
   console.log(errors.length ? 'ERRORS:\n' + errors.join('\n') : 'UNITS UI OK');
 })().catch(e => { console.error('FATAL', e); process.exit(1); });
