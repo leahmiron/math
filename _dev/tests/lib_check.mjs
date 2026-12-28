@@ -119,6 +119,7 @@ export { wrongKnown };
 const attr = (s, k) => { const m = s.match(new RegExp(`(?:^|\\s)${k}="(-?[\\d.]+)"`)); return m ? +m[1] : NaN; };
 const plain = s => s.replace(/<[^>]*>/g, '').replace(/\u2212/g, '-').trim();
 // מערכת צירים: הקנה מידה נלקח מהמספרים שעל הצירים. כל מספר צריך להיות ליד קו של הרשת, במרחקים שווים
+const CHAR = { '(': 5.4, ')': 5.4, ',': 4.4, ' ': 4.4, '.': 4.4 }, wide = s => [...String(s)].reduce((q, c) => q + (CHAR[c] || 8.7), 0); // הרוחב של תווית, בערך
 export function readPlane(svg) {
   const T = [...svg.matchAll(/<text class="([^"]+)"([^>]*)>(.*?)<\/text>/g)].map(m => ({ cls: m[1], x: attr(m[2], 'x'), y: attr(m[2], 'y'), end: /text-anchor="end"/.test(m[2]), start: /text-anchor="start"/.test(m[2]), s: plain(m[3]) }));
   const grid = (svg.match(/class="pl-g" d="([^"]+)"/) || [, ''])[1], gx = [...grid.matchAll(/M([\d.]+),[\d.]+ V/g)].map(m => +m[1]), gy = [...grid.matchAll(/M[\d.]+,([\d.]+) H/g)].map(m => +m[1]).sort((a, b) => a - b);
@@ -134,7 +135,7 @@ export function readPlane(svg) {
   const polys = [...svg.matchAll(/<polyline class="(pl-line[^"]*)" points="([^"]+)"/g)].map(m => ({ cls: cls(m[1]), pts: m[2].split(' ').map(q => q.split(',').map(Number)).map(([a, b]) => [X(a), Y(b)]), raw: m[2].split(' ').map(q => q.split(',').map(Number)) }));
   const lines = [...svg.matchAll(/<line class="(pl-line[^"]*)" ([^>]*)\/>/g)].map(m => { const [x1, y1, x2, y2] = ['x1', 'y1', 'x2', 'y2'].map(k => attr(m[2], k)), [p, q] = [[sx.f(x1), sy.f(y1)], [sx.f(x2), sy.f(y2)]], up = Math.abs(x2 - x1) < 0.2, a = up ? null : (q[1] - p[1]) / (q[0] - p[0]); return { cls: cls(m[1]), at: up ? X(x1) : null, m: up ? null : Math.round(a * 100) / 100, b: up ? null : Math.round((p[1] - a * p[0]) * 20) / 20, raw: [[x1, y1], [x2, y2]] }; });
   // כל שם שייך לנקודה, לקו או לחלק הקרוב אליו ביותר
-  const w = t => 9 * t.s.length, mid = t => [t.end ? t.x - w(t) / 2 : t.start ? t.x + w(t) / 2 : t.x, t.y - 6], tags = T.filter(t => /^pl-tag/.test(t.cls));
+  const w = t => wide(t.s), mid = t => [t.start || / he( |$)/.test(t.cls) ? t.x + w(t) / 2 : t.end ? t.x - w(t) / 2 : t.x, t.y - 6], tags = T.filter(t => /^pl-tag/.test(t.cls));
   const gap = (t, [px, py]) => { const [cx, cy] = mid(t); return Math.hypot(Math.max(0, Math.abs(px - cx) - w(t) / 2), Math.max(0, Math.abs(py - cy) - 7)); };
   for (const t of tags) if (points.length) { const p = points.reduce((b, q) => (gap(t, [q.px, q.py]) < gap(t, [b.px, b.py]) ? q : b)); if (gap(t, [p.px, p.py]) < 16) { if (p.tag) throw new Error('two names for one point'); p.tag = t.s; t.used = 1; } }
   const ltags = T.filter(t => /^pl-ltag/.test(t.cls)), seg = (t, [[a, b], [c, d]]) => { const [cx, cy] = mid(t), L = (c - a) ** 2 + (d - b) ** 2, k = Math.max(0, Math.min(1, ((cx - a) * (c - a) + (cy - b) * (d - b)) / L)); return Math.hypot(cx - a - k * (c - a), cy - b - k * (d - b)); };
@@ -142,7 +143,50 @@ export function readPlane(svg) {
   for (const t of ltags) { const n = all.reduce((b, q) => (q.d(t) < b.d(t) ? q : b)); if (n.o.tag) throw new Error('two names for one line'); n.o.tag = t.s; }
   const parts = tags.filter(t => !t.used && /^[א-ה]$/.test(t.s)).map(t => { const p = polys[0], ds = p.raw.slice(1).map((q, i) => seg(t, [p.raw[i], q])); return { name: t.s, k: ds.indexOf(Math.min(...ds)) }; });
   if (tags.some(t => !t.used && !/^[א-ה]$/.test(t.s))) throw new Error('a name far from its point');
-  return { points, polys, lines, parts, titles: T.filter(t => t.cls === 'pl-title').map(t => t.s), by: n => points.find(p => p.tag === n), X: sx, Y: sy };
+  // הדרך בין שתי נקודות: ההתחלה, הסוף, והמספרים שליד החצים
+  const at = svg.match(/<line class="pl-walk" x1="([\d.]+)" y1="([\d.]+)"/), tip = c => svg.match(new RegExp(`<path class="pl-whead${c}" d="M([\\d.]+),([\\d.]+)`)), end = tip(' alt') || tip('');
+  const walk = at && { from: [X(+at[1]), Y(+at[2])], to: [X(+end[1]), Y(+end[2])], tags: T.filter(t => /^pl-wtag/.test(t.cls)).map(t => +t.s) };
+  return { points, polys, lines, parts, walk, titles: T.filter(t => t.cls === 'pl-title').map(t => t.s), by: n => points.find(p => p.tag === n), X: sx, Y: sy };
+}
+// טבלה עם חצים: השורות, ומה שכתוב ליד כל חץ
+export function readSteps(svg) {
+  const T = [...svg.matchAll(/<text class="([^"]+)"[^>]*>(.*?)<\/text>/g)].map(m => [m[1], +plain(m[2])]), of = c => T.filter(t => t[0] === c).map(t => t[1]), v = of('fn-n');
+  return { rows: v.filter((_, i) => i % 2 === 0).map((x, i) => [x, v[2 * i + 1]]), dx: of('pl-wtag'), dy: of('pl-wtag alt') };
+}
+// הציורים בפתרון ובהסבר: המספרים שליד החצים, והשיעורים שליד הנקודות, נכונים
+// תוויות שמסתירות זו את זו בציור של מערכת צירים. m: בכמה פיקסלים מותר להן לגעת
+export function hiddenTags(svg, m = 3) {
+  const all = [...svg.matchAll(/<text class="(pl-[a-z]+)([^"]*)" x="([-\d.]+)" y="([-\d.]+)" text-anchor="(\w+)">(.*?)<\/text>/g)].map(([, cls, more, x, y, a, s]) => {
+    const t = s.replace(/<[^>]*>/g, ''), he = / he/.test(more), w = wide(t) * (cls === 'pl-n' ? 0.93 : 1), l = a === 'middle' ? +x - w / 2 : a === 'end' && !he ? +x - w : +x;
+    return { cls, t, r: [l, +y - 11.5, l + w, +y + 0.5] };
+  }).filter(q => q.cls !== 'pl-title' && q.cls !== 'pl-name'), out = [];
+  all.forEach((p, i) => all.slice(i + 1).forEach(q => { if ((p.cls !== 'pl-n' || q.cls !== 'pl-n') && Math.min(p.r[2], q.r[2]) - Math.max(p.r[0], q.r[0]) > m && Math.min(p.r[3], q.r[3]) - Math.max(p.r[1], q.r[1]) > m) out.push(`"${p.t}" and "${q.t}" cover each other`); }));
+  return out;
+}
+export function picSlips(svg) {
+  const out = [], num2 = (a, b) => close(a[0], b[0]) && close(a[1], b[1]);
+  if (/class="ex-arr/.test(svg) && /class="pv-head"/.test(svg)) { const S = readSteps(svg); if (S.rows.length < 2 || S.dx.length !== S.rows.length - 1 || S.rows.slice(1).some((r, i) => !close(r[0] - S.rows[i][0], S.dx[i]) || !close(r[1] - S.rows[i][1], S.dy[i]))) out.push('wrong steps next to a table'); }
+  if (!/class="pl-g"/.test(svg)) return out;
+  out.push(...hiddenTags(svg));
+  const R = readPlane(svg), W = R.walk, on = ([x, y]) => R.lines.some(l => (l.at != null ? close(l.at, x) : Math.abs(l.m * x + l.b - y) < 0.12));
+  if (W && W.tags.length) { const d = [W.to[0] - W.from[0], W.to[1] - W.from[1]].filter((v, i) => !i || v); if (d.length !== W.tags.length || d.some((v, i) => !close(v, W.tags[i]))) out.push(`arrows ${W.tags} for a walk of ${d}`); if (R.lines.length && !(on(W.from) && on(W.to))) out.push('the arrows do not start and end on the line'); }
+  for (const p of R.points) if (p.tag && /^\(-?[\d.]+, -?[\d.]+\)$/.test(p.tag) && !num2(readPts(p.tag)[0], [p.x, p.y])) out.push(`${p.tag} is drawn at ${p.x}, ${p.y}`);
+  return out;
+}
+// שורות של פתרון משוואה: לשתי שורות שבאות זו אחרי זו, עם אותה אות אחת, יש אותו פתרון
+export function chainSlips(blocks) {
+  const out = []; let prev = null;
+  for (const b of blocks) {
+    if (b.h) prev = null;
+    if (!b.m) continue;
+    const p = b.m.split('='), l = p.length === 2 ? letters(p.join('+')) : [];
+    if (l.length !== 1 || /^\s*y\s*$/.test(p[0]) || l[0] === 'y') { prev = null; continue; }
+    const f = v => ev(p[0], { [l[0]]: v }) - ev(p[1], { [l[0]]: v }), k = f(1) - f(0), root = -f(0) / k;
+    if (close(k, 0)) { prev = null; continue; }
+    if (prev && prev.l === l[0] && !close(prev.root, root)) out.push(`${prev.m} and ${b.m} have different solutions`);
+    prev = { l: l[0], root, m: b.m };
+  }
+  return out;
 }
 // שורות של טבלה שמצוירת ב־HTML, כמספרים ("?" נשאר כמו שהוא)
 export const readRows = html => [...html.matchAll(/<tr[^>]*>(.*?)<\/tr>/g)].map(r => [...r[1].matchAll(/<td>(.*?)<\/td>/g)].map(c => plain(c[1])).map(v => (v === '?' ? v : +v))).filter(r => r.length);

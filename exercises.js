@@ -1072,7 +1072,7 @@ function checkExpr(ex, raw) {
     const abs = (x, k) => Math.abs(x.coef(k).valueOf()), all = [...new Set([...a.keys(), ...p.poly.keys()])];
     if (all.every(k => abs(a, k) === abs(p.poly, k))) return { status: 'wrong', msg: 'המספרים נכונים, אבל אחד הסימנים לא. בדקו איפה צריך פלוס ואיפה מינוס.' };
     if (d.isConst()) return { status: 'wrong', msg: `${vars.length > 1 ? 'האיברים עם האותיות נכונים' : `החלק עם ${v} נכון`}. בדקו שוב את המספר שבלי אות.` };
-    if (vars.length === 1 && d.coef().n === 0) return { status: 'wrong', msg: `המספר שבלי אות נכון. בדקו שוב כמה ${v} יש ביחד.` };
+    if (vars.length === 1 && d.coef().n === 0) return { status: 'wrong', msg: `המספר שבלי אות נכון. בדקו שוב ${ex.label === 'y =' ? `את המספר שכופלים ב־${v}` : `כמה ${v} יש ביחד`}.` };
   }
   return { status: 'wrong' };
 }
@@ -1142,7 +1142,8 @@ function checkBoxes(ex, raws) {
   const u = ps.map(p => p.value), bad = A.map((v, i) => i).filter(i => !u[i].eq(A[i])), one = bad.length === 1;
   if (!bad.length) return { status: 'correct' };
   const wrong = msg => ({ status: 'wrong', msg, bad });
-  for (const k of ex.known || []) if (bad.every(i => k.v.vals[i].eq(u[i]))) return wrong(k.msg); // כל התיבות השגויות מתאימות לאותה טעות
+  const known = on => (ex.known || []).find(k => on.every(i => k.v.vals[i].eq(u[i]))), slip = known(u.map((_, i) => i)) || (layout === 'table' && known(bad)); // בטבלה מספיק שהתיבות השגויות מתאימות לאותה טעות
+  if (slip) return wrong(slip.msg);
   const why = ex.explain && ex.explain(u.map(v => v.valueOf()));
   if (why) return wrong(why);
   if (layout === 'table') return A.length === 1 ? wrong() : wrong(one ? 'מספר אחד לא נכון. הוא מסומן באדום.' : `${bad.length} מספרים לא נכונים. הם מסומנים באדום.`);

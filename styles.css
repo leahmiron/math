@@ -266,6 +266,10 @@ main.wrap { padding-top: 26px; padding-bottom: 40px; outline: none; }
 .choices.pics:has(.bare) { grid-template-columns: 1fr 1fr; }
 .pics .choice:has(.bare) { flex-direction: column; padding: 10px 8px; }
 @media (min-width: 560px) { .choices.pics:has(.pl) { grid-template-columns: 1fr 1fr; } }
+.choices.pics:has(.tbl) { grid-template-columns: repeat(3, 1fr); }
+.pics .choice:has(.tbl) { flex-direction: column; padding: 10px 4px; gap: 6px; }
+.pics .tbl { margin: 0 auto; }
+.pics .tbl.xy th, .pics .tbl.xy td { padding: 3px 9px; }
 .in-sign { fill: none; stroke: var(--ink); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
 
 /* פס שברים (מסך היחידה השלישית) */
@@ -387,6 +391,9 @@ main.wrap { padding-top: 26px; padding-bottom: 40px; outline: none; }
 .pl-ltag { fill: var(--arrow); }
 .pl-ltag.alt { fill: var(--arrow-2); }
 .pl-ltag.he { direction: rtl; unicode-bidi: plaintext; }
+.pl-wtag { fill: var(--arrow); font: 700 18px "Rubik", Arial, sans-serif; paint-order: stroke; stroke: var(--card); stroke-width: 4px; stroke-linejoin: round; }
+.pl-wtag.alt { fill: var(--arrow-2); }
+.pl .pl-wtag { font-size: 16px; }
 .pl-v { font: italic 700 18px Georgia, "Times New Roman", serif; }
 .pl-step { fill: var(--ink); font: 700 15px "Rubik", Arial, sans-serif; paint-order: stroke; stroke: var(--card); stroke-width: 4px; stroke-linejoin: round; }
 .pl-cur { fill: none; stroke: var(--brand); stroke-width: 2; stroke-dasharray: 4 3; }

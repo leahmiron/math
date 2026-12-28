@@ -19,19 +19,29 @@ export function kind(ctx, key, list) {
 const KIDS = [['נועה', 1], ['מאיה', 1], ['תמר', 1], ['שירה', 1], ['יעל', 1], ['איתי', 0], ['עומר', 0], ['יונתן', 0], ['עידו', 0], ['רועי', 0]];
 export const kid = () => { const k = pick(KIDS); return { n: k[0], f: !!k[1] }; };
 export const g = (p, m, f) => (p.f ? f : m);
+// הזמן בסיפור: "בהתחלה", "אחרי שבוע אחד", "אחרי שבועיים", "אחרי $5$ שבועות"
+export const after = (one, two, many) => x => (x === 0 ? 'בהתחלה' : x === 1 ? `אחרי ${one}` : x === 2 && two ? `אחרי ${two}` : `אחרי $${x}$ ${many}`);
 
 /* ---------- מספרים וביטויים בטקסט ---------- */
 export const minus = s => String(s).replace(/-/g, '\u2212').replace(/\*/g, '·');
 export const neg = v => (v < 0 ? `(${v})` : `${v}`); // מספר שלילי בתוך תרגיל: בסוגריים
 export const sg = b => (b < 0 ? '-' : '+');
 export const str = (a, b = 0, v = 'x') => expr([[a, v], [b]]); // ax + b
-export const side = (a, b, rev, v = 'x') => (a === 0 ? `${b}` : rev && b ? `${b} ${sg(a)} ${term(abs(a), v)}` : str(a, b, v)); // ax + b, או b + ax כשהמספר קודם (rev)
+const lead = (q, v) => (q.isInt() ? term(q.n, v) : q.toMath() + v); // המקדם והאות: 3x, -x, {1/2}x
+// ax + b, או b + ax כשהמספר קודם (rev). a יכול להיות גם שבר (Q)
+export function side(a, b, rev, v = 'x') {
+  const q = Q.of(a);
+  if (q.n === 0) return `${b}`;
+  if (rev && b) return `${b} ${sg(q.n)} ${lead(q.n < 0 ? q.mul(-1) : q, v)}`;
+  return `${lead(q, v)}${b ? ` ${sg(b)} ${abs(b)}` : ''}`;
+}
 // הצבה של n ב־ax + b, או ב־b + ax כשהמספר קודם (rev): "3 * 2 - 1"
 export function put(a, b, n, rev) {
-  if (a === 0) return `${b}`;
-  const t = k => (k === 1 ? neg(n) : `${k} * ${neg(n)}`);
-  if (rev && b) return `${b} ${sg(a)} ${t(abs(a))}`;
-  return `${a === 1 ? n : a === -1 && n ? `-${neg(n)}` : `${a} * ${neg(n)}`}${b ? ` ${sg(b)} ${abs(b)}` : ''}`;
+  const q = Q.of(a);
+  if (q.n === 0) return `${b}`;
+  const t = k => (k.eq(1) ? neg(n) : `${k.toMath()} * ${neg(n)}`);
+  if (rev && b) return `${b} ${sg(q.n)} ${t(q.n < 0 ? q.mul(-1) : q)}`;
+  return `${q.eq(1) ? n : q.eq(-1) && n ? `-${neg(n)}` : `${q.toMath()} * ${neg(n)}`}${b ? ` ${sg(b)} ${abs(b)}` : ''}`;
 }
 // ביטוי, מספר שלילי או סימן בתוך הודעה (בלי $): בידוד משמאל לימין, אחרת הסדר מתהפך
 export const tx = s => `\u2066${minus(s)}\u2069`;

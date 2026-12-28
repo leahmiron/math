@@ -4,19 +4,16 @@
 // סימון מתמטי בתוך טקסט: $...$.  שבר: {מונה/מכנה}.  כפל: *.  נקודה: $(3, 2)$.
 // שאלות שבהן מסמנים נקודות או ממלאים כמה תיבות: gridQ, pairQ ו־tableQ ב־helpers.js. הציור של מערכת הצירים: plane.js.
 
-import { rnd, pick, shuffle, term, Poly } from './exercises.js';
+import { rnd, pick, shuffle, term } from './exercises.js';
 import { plane } from './plane.js';
-import { abs, r1, kind, kid, g, neg, sg, str, side, put, tx, pt, num, exprQ, pairQ, tableQ, gridQ, cho, choT, choP, fixed, choose, txt, svgw, xyTable } from './helpers.js';
+import { abs, r1, kind, kid, g, after, neg, sg, str, side, put, tx, pt, num, pairQ, tableQ, gridQ, cho, choT, choP, fixed, choose, txt, svgw, xyTable } from './helpers.js';
+import { eqn, val, calc, rows, lin, eqnQ, P, list, go, LET, spot, dots, S4, linePic } from './lines.js';
 
 /* ======================================================================
    עזרים
    ====================================================================== */
-const P = (x, y) => `$${pt(x, y)}$`;
 const same = (p, q) => p[0] === q[0] && p[1] === q[1];
-const go = (dx, dy) => [dx && `$${abs(dx)}$ ${dx > 0 ? 'ימינה' : 'שמאלה'}`, dy && `$${abs(dy)}$ ${dy > 0 ? 'למעלה' : 'למטה'}`].filter(Boolean).join(' ו־'); // "$3$ ימינה ו־$5$ למעלה"
 const Q1 = { x: [0, 8], y: [0, 7] }, Q4 = { x: [-5, 5], y: [-5, 5] }; // הרביע הראשון, וכל הרביעים
-const LET = ['A', 'B', 'C', 'D'];
-const spot = (x, y, tag, cls) => ({ x, y, tag, cls });
 const isNeg = view => view.x[0] < 0;
 
 /* ======================================================================
@@ -244,7 +241,6 @@ function crossings(nodes, j) {
   }
   return out;
 }
-const after = (one, two, many) => x => (x === 0 ? 'בהתחלה' : x === 1 ? `אחרי ${one}` : x === 2 && two ? `אחרי ${two}` : `אחרי $${x}$ ${many}`);
 const hour = x => `בשעה $${x}$`, minute = after('דקה אחת', '', 'דקות');
 // הסיפורים. at: השאלה "כמה היה" בלי הזמן. t: איך אומרים את הזמן. say: מה אומרת נקודה על הגרף
 const READ = [
@@ -567,13 +563,7 @@ const partQ = ({ n, k, ...o }) => choT({ ...o, ...fixed(PART.slice(0, n).map(c =
 /* ======================================================================
    שלב 5 · מביטוי לטבלה
    ====================================================================== */
-// משוואה y = ax + b. rev: כותבים קודם את המספר, למשל y = 10 - 2x
-const eqn = ({ a, b, rev }) => `y = ${side(a, b, rev)}`;
-const val = ({ a, b }, x) => a * x + b;
-const calc = (R, x) => { const s = put(R.a, R.b, x, R.rev), v = `${val(R, x)}`; return s === v ? v : `${s} = ${v}`; }; // "3 * 2 + 1 = 7"
-const rows = (R, xs) => xs.map(x => [x, val(R, x)]);
 const EACH = 'מציבים כל ערך של $x$ במשוואה, ומחשבים את $y$:';
-const lin = (a, b) => new Poly({ x: a, '': b });
 function rule(level) { // רמה 1: מספרים חיוביים. רמה 2: גם מחסרים. רמה 3: גם מקדם שלילי
   const a = level === 3 && rnd(0, 1) ? -rnd(1, 4) : rnd(2, level === 1 ? 5 : 6), b = level === 1 ? rnd(0, 9) : pick([-7, -5, -4, -3, -2, -1, 1, 2, 3, 4, 6, 8]);
   return { a, b, rev: a < 0 && b > 0 };
@@ -637,7 +627,7 @@ function table(level, ctx = {}) {
   }
   if (t === 'story') {
     const s = pick(RULES.slice(0, level === 2 ? 4 : 6))(), { a, b } = s, R = { a, b, rev: a < 0 }, add = a > 0 ? 'מוסיפים' : 'מורידים';
-    return make2({
+    return eqnQ({
       prompt: `${s.tell}\n${s.ask}`, answer: lin(a, b), check: { story: [a, b] },
       known: [{ v: lin(b, a), msg: `החלפתם בין שני המספרים. כופלים את x במספר ש${add} ${s.per}.` }, { v: lin(a, 0), msg: `זה רק החלק שמשתנה. חסר המספר הקבוע: ${s.first}.` }, { v: lin(abs(a), b), msg: 'כאן הסכום או הגובה קטן בכל פעם, ולכן מחסרים.' }, { v: lin(0, a + b), msg: 'חסר x. המשוואה צריכה להתאים לכל מספר, ולא רק לאחד.' }],
       hints: [`מה המספר הקבוע, שלא תלוי ב־$x$? וכמה ${add} ${s.per}?`, `נסו עם מספרים. כש־$x$ הוא $2$ מחשבים:\n$${put(a, b, 2, R.rev)}$\nמה כותבים כשבמקום $2$ יש $x$?`],
@@ -646,7 +636,7 @@ function table(level, ctx = {}) {
   }
   if (t === 'write') { // כותבים משוואה לפי טבלה
     const R = rule(3), xs = pick([[0, 1, 2, 3], [0, 1, 2, 4], [-1, 0, 1, 2]]), i = xs.indexOf(0);
-    return make2({
+    return eqnQ({
       prompt: 'כתבו משוואה שמתאימה לכל השורות בטבלה.', visual: xyTable(rows(R, xs)), answer: lin(R.a, R.b), check: { fit: rows(R, xs) },
       known: [{ v: lin(R.b, R.a), msg: 'החלפתם בין המספרים. הציבו x מאחת השורות ובדקו אם יוצא ה־y שבטבלה.' }, { v: lin(R.a, 0), msg: 'הקפיצה נכונה. עכשיו בדקו את השורה שבה x הוא 0, ומצאו מה עוד צריך להוסיף או להחסיר.' }, { v: lin(-R.a, R.b), msg: `בדקו את הסימן: כש־x גדל, האם y גדל או קטן?` }],
       hints: ['מסתכלים על השורה שבה $x$ הוא $0$. ה־$y$ שלה הוא המספר שבלי $x$.', `כש־$x$ גדל ב־$1$, $y$ ${R.a > 0 ? 'גדל' : 'קטן'} ב־$${abs(R.a)}$. זה המספר שכופלים ב־$x$.`],
@@ -664,18 +654,13 @@ function table(level, ctx = {}) {
     solution: [{ t: EACH }, ...xs.map(v => ({ m: calc(R, v) })), { t: `רק בשורה אחת כתוב מספר אחר: במקום $${good}$ כתוב שם $${bad}$. זו השורה שבה:` }, { m: `x = ${x}` }],
   });
 }
-const make2 = o => exprQ({ label: 'y =', expr: { vars: ['x'], short: true }, ...o }); // תשובה שהיא ביטוי, אחרי "y ="
 
 /* ======================================================================
    שלב 6 · מטבלה לגרף
    ====================================================================== */
-const list = xs => xs.map(x => `$${x}$`).join(', ').replace(/, (?=[^,]*$)/, ' ו־'); // "$1$, $2$ ו־$3$"
-const dots = (R, xs, tag) => xs.map(x => ({ x, y: val(R, x), tag: tag ? pt(x, val(R, x)) : undefined }));
 const TO_PT = 'כל שורה בטבלה היא נקודה: קודם $x$, ואחריו $y$.';
 // ישר שעובר בנקודות של הרשת, וכל הנקודות שלו נמצאות בציור
 function ruleIn(view, xs, slopesList, bs) { for (;;) { const R = { a: pick(slopesList), b: pick(bs) }; R.rev = R.a < 0 && R.b > 0; if (xs.every(x => val(R, x) >= view.y[0] && val(R, x) <= view.y[1])) return R; } }
-const S4 = { x: [-4, 4], y: [-4, 4], small: true, cw: 22, ex: 2, ey: 2 };
-const linePic = R => plane({ ...S4, lines: [{ m: R.a, b: R.b }], aria: `גרף: ישר שעובר דרך ${tx(pt(0, R.b))} ודרך ${tx(pt(1, R.a + R.b))}` });
 function plot(level, ctx = {}) {
   const t = kind(ctx, 'plot', level === 1 ? ['plot', 'read', 'plot'] : level === 2 ? ['compute', 'on', 'match', 'odd', 'miss', 'read'] : ['compute', 'match', 'missX', 'on', 'odd', 'compute']);
   const V = level === 1 ? { x: [0, 6], y: [0, 9], ch: 30 } : { x: [-4, 4], y: [-6, 6], ch: 28, cw: 34 }, line = (R, more = {}) => plane({ ...V, lines: [{ m: R.a, b: R.b }], ...more });
@@ -801,7 +786,7 @@ function func(level, ctx = {}) {
   }
   if (t === 'write') {
     const a = rnd(2, 7), b = pick([-8, -6, -5, -4, -3, -2, -1, 1, 2, 3, 4, 5, 7, 9]);
-    return make2({
+    return eqnQ({
       prompt: `פונקציה לוקחת מספר $x$, כופלת אותו ב־$${a}$ ${b > 0 ? `ומוסיפה $${b}$` : `ומחסרת $${-b}$`}. כתבו משוואה לערך $y$ שהיא מתאימה ל־$x$.`, answer: lin(a, b), check: { story: [a, b] },
       known: [{ v: lin(a, a * b), msg: `קודם כופלים את x ב־${a}, ורק אחר כך ${b > 0 ? 'מוסיפים' : 'מחסרים'} ${abs(b)}. לא צריך סוגריים.` }, { v: lin(a, -b), msg: `הפונקציה ${b > 0 ? 'מוסיפה' : 'מחסרת'} ${abs(b)}. בדקו את הסימן.` }, { v: lin(1, a + b), msg: `הפונקציה כופלת ב־${a}, ולא מוסיפה ${a}.` }],
       hints: [`כופלים את $x$ ב־$${a}$. איך כותבים את זה?`, `התחלה:\n$y = ${a}x$\nעכשיו ${b > 0 ? 'מוסיפים' : 'מחסרים'} $${abs(b)}$.`], solution: [{ t: `כופלים את $x$ ב־$${a}$, ${b > 0 ? `ומוסיפים $${b}$` : `ומחסרים $${-b}$`}:` }, { m: `y = ${str(a, b)}` }],

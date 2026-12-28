@@ -10,8 +10,8 @@
 // מה מציירים:
 //   points: [{ x, y, tag, cls }]     נקודות. cls: alt, me (סימון של הילד), bad, dim. התווית (tag) נכתבת במקום הכי פנוי ליד הנקודה
 //   segs:   [{ pts, cls, dots, tag }] קו שעובר בין נקודות. cls: alt, hl, dash. tag: השם שלו, מימין לסוף הקו
-//   lines:  [{ m, b, cls, tag }]     ישר לכל רוחב הציור, והשם שלו.  ישר אנכי: { at }
-//   walk:   { from, to }             הדרך לנקודה: קודם ימינה או שמאלה, ואז למעלה או למטה
+//   lines:  [{ m, b, cls, tag, near }] ישר לכל רוחב הציור, והשם שלו.  ישר אנכי: { at }.  near: ליד איזה x כותבים את השם, כשרוצים לבחור לבד
+//   walk:   { from, to, tags, over } הדרך לנקודה: קודם ימינה או שמאלה, ואז למעלה או למטה. tags: מה כותבים ליד כל אחד משני החצים. over: מעל החץ הראשון
 //   guides: [[x, y]]                 קווים מקווקווים מהנקודה אל הצירים.  areas: [{ x, y, text, dx, dy }] טקסט בתוך הציור (dx, dy: הזזה קטנה)
 //   parts:  [{ x, y, text }]         שם של חלק בקו: אות ליד האמצע שלו.  raw: (X, Y) => svg  ציור נוסף, מתחת לנקודות
 import { minus, r1 } from './helpers.js';
@@ -32,7 +32,7 @@ export function geom(v) {
   };
 }
 // הקטע של הישר y = mx + b שנמצא בתוך הציור
-function clip(G, { m, b, at }) {
+export function clip(G, { m, b, at }) {
   if (at != null) return [[at, G.y0], [at, G.y1]];
   const inY = y => y >= G.y0 - 1e-9 && y <= G.y1 + 1e-9, out = [];
   for (const x of [G.x0, G.x1]) if (inY(m * x + b)) out.push([x, m * x + b]);
@@ -89,33 +89,44 @@ export function plane(v) {
   for (const s of v.segs || []) s.pts.slice(1).forEach((p, i) => lines.push([xy(s.pts[i]), xy(p)]));
   for (const l of v.lines || []) { const p = clip(G, l); if (p.length > 1) lines.push(p.map(xy)); }
   for (const [a, b] of v.guides || []) lines.push([[X(a), ay], [X(a), Y(b)]], [[ax, Y(b)], [X(a), Y(b)]]);
-  if (v.walk) { const [fx, fy] = v.walk.from || [0, 0], [tx, ty] = v.walk.to; lines.push([xy([fx, fy]), xy([tx, fy])], [xy([tx, fy]), xy([tx, ty])]); }
+  const arrows = []; // החצים של הדרך עבים, ולכן חשוב עוד יותר לא לכתוב עליהם
+  if (v.walk) { const [fx, fy] = v.walk.from || [0, 0], [tx, ty] = v.walk.to; arrows.push([xy([fx, fy]), xy([tx, fy])], [xy([tx, fy]), xy([tx, ty])]); }
   for (const p of v.points || []) busy.push([X(p.x) - 7, Y(p.y) - 7, X(p.x) + 7, Y(p.y) + 7]);
   for (const a of v.areas || []) { const x = X(a.x) + (a.dx || 0), y = Y(a.y) + (a.dy || 0), w = 4.5 * a.text.length; busy.push([x - w, y - 13, x + w, y + 3]); }
   const inside = (r, [x, y]) => x > r[0] && x < r[2] && y > r[1] && y < r[3];
   const cross = (r, [p, q]) => { for (let i = 0; i <= 40; i++) if (inside(r, [p[0] + ((q[0] - p[0]) * i) / 40, p[1] + ((q[1] - p[1]) * i) / 40])) return true; return false; };
-  const cost = r => (r[0] < 1 || r[2] > W - 1 || r[1] < 0 || r[3] > H ? 50 : 0) + 4 * busy.filter(b => r[0] < b[2] && r[2] > b[0] && r[1] < b[3] && r[3] > b[1]).length + 3 * lines.filter(l => cross(r, l)).length;
+  const hides = (r, b) => { const a = Math.min(r[2], b[2]) - Math.max(r[0], b[0]), c = Math.min(r[3], b[3]) - Math.max(r[1], b[1]); return a > 0 && c > 0 ? 1 + 8 * Math.min(1, (a * c) / 60) : 0; }; // נגיעה קלה בשוליים כמעט לא מפריעה
+  const cost = r => (r[0] < 1 || r[2] > W - 1 || r[1] < 0 || r[3] > H ? 50 : 0) + busy.reduce((s, b) => s + hides(r, b), 0) + 3 * lines.filter(l => cross(r, l)).length + 7 * arrows.filter(l => cross(r, l)).length;
   const write = (cls, tag, spots, extra = () => 0) => { // spots: [x, y, anchor] לפי סדר העדיפות
-    const w = 9 * String(tag).length, rect = ([x, y, a]) => { const l = a === 'middle' ? x - w / 2 : a === 'end' ? x - w : x; return [l - 1, y - 13, l + w + 1, y + 3]; };
+    const w = [...String(tag)].reduce((a, c) => a + ('(),. '.includes(c) ? 5 : 9.2), 0), rect = ([x, y, a]) => { const l = a === 'middle' ? x - w / 2 : a === 'end' ? x - w : x; return [l - 1, y - 13, l + w + 1, y + 3]; };
     const best = spots.map((q, i) => [cost(rect(q)) + extra(rect(q)) + i * 0.5, q]).sort((a, b) => a[0] - b[0])[0][1];
     busy.push(rect(best));
     o.push(`<text class="${cls}" x="${r1(best[0])}" y="${r1(best[1])}" text-anchor="${best[2]}">${minus(tag).replace(/[xy]/g, '<tspan class="pl-v">$&</tspan>')}</text>`);
   };
+  const dist = ([x, y], [p, q]) => { const dx = q[0] - p[0], dy = q[1] - p[1], k = Math.max(0, Math.min(1, ((x - p[0]) * dx + (y - p[1]) * dy) / (dx * dx + dy * dy))); return Math.hypot(x - p[0] - k * dx, y - p[1] - k * dy); };
+  if (v.walk && v.walk.tags) { // ליד החצים: כמה ימינה, וכמה למעלה או למטה
+    const { from: [fx, fy] = [0, 0], to: [tx, ty], tags: [a, b] } = v.walk, mx = (X(fx) + X(tx)) / 2, my = (Y(fy) + Y(ty)) / 2, under = [mx, Y(fy) + 20, 'middle'], over = [mx, Y(fy) - 9, 'middle'];
+    const slide = Math.abs(Y(ty) - Y(fy)) > 1.9 * ch ? [0, -ch / 2, ch / 2] : [0]; // ליד חץ ארוך אפשר לכתוב גם קצת מעל האמצע או מתחתיו
+    if (tx !== fx) write('pl-wtag', a, ty > fy && !v.walk.over ? [under, over] : [over, under]);
+    if (ty !== fy) write('pl-wtag alt', b, [...slide.map(k => [X(tx) + 8, my + 5 + k, 'start']), ...slide.map(k => [X(tx) - 8, my + 5 + k, 'end'])]);
+  }
   for (const p of v.points || []) o.push(`<circle class="pl-pt${p.cls ? ' ' + p.cls : ''}" cx="${r1(X(p.x))}" cy="${r1(Y(p.y))}" r="${p.r || (v.small ? 5 : 6.5)}"/>`);
   for (const p of v.points || []) if (p.tag != null) { // השם קרוב לנקודה שלו יותר מאשר לנקודות האחרות
     const x = X(p.x), y = Y(p.y), gap = (r, q) => Math.hypot(Math.max(r[0] - q[0], 0, q[0] - r[2]), Math.max(r[1] - q[1], 0, q[1] - r[3])), mine = r => ((v.points || []).some(q => q !== p && gap(r, xy([q.x, q.y])) < gap(r, [x, y]) + 5) ? 9 : 0);
-    write(`pl-tag${p.cls ? ' ' + p.cls : ''}`, p.tag, [[x + 10, y - 9, 'start'], [x - 10, y - 9, 'end'], [x + 10, y + 20, 'start'], [x - 10, y + 20, 'end'], [x, y - 14, 'middle'], [x, y + 25, 'middle']], mine);
+    write(`pl-tag${p.cls ? ' ' + p.cls : ''}`, p.tag, [[x + 10, y - 9, 'start'], [x - 10, y - 9, 'end'], [x + 10, y + 20, 'start'], [x - 10, y + 20, 'end'], [x, y - 14, 'middle'], [x, y + 25, 'middle'], [x + 14, y + 5, 'start'], [x - 14, y + 5, 'end']], mine);
   }
-  const dist = ([x, y], [p, q]) => { const dx = q[0] - p[0], dy = q[1] - p[1], k = Math.max(0, Math.min(1, ((x - p[0]) * dx + (y - p[1]) * dy) / (dx * dx + dy * dy))); return Math.hypot(x - p[0] - k * dx, y - p[1] - k * dy); };
   for (const p of v.parts || []) { // האות של חלק בקו: קרובה לחלק שלה יותר מאשר לחלקים האחרים
     const x = X(p.x), y = Y(p.y), all = v.segs[0].pts.slice(1).map((q, i) => [xy(v.segs[0].pts[i]), xy(q)]), own = all.reduce((a, b) => (dist([x, y], b) < dist([x, y], a) ? b : a));
     const far = r => { const c = [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2]; return all.some(s => s !== own && dist(c, s) < dist(c, own) + 4) ? 9 : 0; };
     write('pl-tag', p.text, [[x - 10, y - 5, 'end'], [x + 10, y - 5, 'start'], [x, y - 11, 'middle'], [x + 10, y + 16, 'start'], [x - 10, y + 16, 'end'], [x, y + 22, 'middle']], far);
   }
-  for (const s of v.segs || []) if (s.tag) { const [a, b] = s.pts[s.pts.length - 1]; o.push(`<text class="pl-ltag he${s.cls ? ' ' + s.cls : ''}" x="${r1(X(a) + 11)}" y="${r1(Y(b) + (Y(b) > bot - 10 ? -8 : 5))}" text-anchor="end">${s.tag}</text>`); } // rtl: הסוף בצד שמאל
-  for (const l of v.lines || []) if (l.tag) { // השם של הישר: ליד אחד הקצוות שלו
-    const p = clip(G, l).map(xy);
-    if (p.length > 1) write(`pl-ltag${l.cls ? ' ' + l.cls : ''}`, l.tag, [0.94, 0.06, 0.86, 0.14, 0.76, 0.24].flatMap(k => { const x = p[0][0] + (p[1][0] - p[0][0]) * k, y = p[0][1] + (p[1][1] - p[0][1]) * k; return [[x + 10, y + 5, 'start'], [x - 10, y + 5, 'end'], [x + 6, y - 10, 'start'], [x - 6, y - 10, 'end'], [x + 6, y + 21, 'start'], [x - 6, y + 21, 'end']]; }));
+  const ends = (v.segs || []).filter(s => s.tag).map(s => { const [a, b] = s.pts[s.pts.length - 1]; return { s, x: X(a) + 11, y: Y(b) + (Y(b) > bot - 10 ? -8 : 5) }; }).sort((p, q) => p.y - q.y);
+  ends.slice(1).forEach((q, i) => { const p = ends[i], more = 20 - (q.y - p.y); if (more > 0 && Math.abs(p.x - q.x) < 60) { p.y -= more / 2; q.y += more / 2; } }); // שני קווים שנגמרים קרוב: מרחיקים בין השמות
+  for (const { s, x, y } of ends) o.push(`<text class="pl-ltag he${s.cls ? ' ' + s.cls : ''}" x="${r1(x)}" y="${r1(y)}" text-anchor="end">${s.tag}</text>`); // rtl: הסוף בצד שמאל
+  const all = [...(v.lines || []).map(l => [l, clip(G, l).map(xy)]), ...(v.segs || []).flatMap(q => q.pts.slice(1).map((p, i) => [q, [xy(q.pts[i]), xy(p)]]))].filter(([, p]) => p.length > 1);
+  for (const [l, p] of all) if (l.tag && !l.pts) { // השם של הישר: ליד אחד הקצוות שלו, וקרוב אליו יותר מאשר לקווים האחרים
+    const far = r => { const c = [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2]; return all.some(([q, s]) => q !== l && dist(c, s) < dist(c, p) + 6) ? 9 : 0; };
+    write(`pl-ltag${l.cls ? ' ' + l.cls : ''}`, l.tag, (l.near == null ? [0.94, 0.06, 0.86, 0.14, 0.76, 0.24] : [(X(l.near) - p[0][0]) / (p[1][0] - p[0][0])]).flatMap(k => { const x = p[0][0] + (p[1][0] - p[0][0]) * k, y = p[0][1] + (p[1][1] - p[0][1]) * k; return [[x + 10, y + 5, 'start'], [x - 10, y + 5, 'end'], [x + 6, y - 10, 'start'], [x - 6, y - 10, 'end'], [x + 6, y + 21, 'start'], [x - 6, y + 21, 'end']]; }), far);
   }
   if (v.cursor) o.push(`<circle class="pl-cur" cx="${r1(X(v.cursor[0]))}" cy="${r1(Y(v.cursor[1]))}" r="11"/>`);
   return o.join('') + '</svg>';
