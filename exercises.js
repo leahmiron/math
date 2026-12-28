@@ -1076,8 +1076,60 @@ function checkExpr(ex, raw) {
   return { status: 'wrong' };
 }
 
+/* ---------- תשובה שהיא אי־שוויון, למשל x > 3 ----------
+   ex.ineq: { v: האות }.  op הוא אחד מהסימנים < > ≤ ≥, ו־v הוא המספר שבצד השני */
+const TURN = { '<': '>', '>': '<', '≤': '≥', '≥': '≤' };
+export const turn = op => TURN[op]; // הסימן אחרי שהוא מתהפך
+export class Ineq {
+  constructor(op, v) {
+    if (!TURN[op]) throw new Error(`bad sign ${op}`);
+    this.op = op;
+    this.v = Q.of(v);
+  }
+  get up() { return this.op === '>' || this.op === '≥'; } // הפתרונות גדולים מהמספר
+  get strict() { return this.op === '<' || this.op === '>'; } // המספר עצמו הוא לא פתרון
+  eq(o) { return this.op === o.op && this.v.eq(o.v); }
+  has(n) { const d = Q.of(n).sub(this.v).valueOf(); return d === 0 ? !this.strict : d > 0 === this.up; } // האם n הוא פתרון
+  toMath(x = 'x') { return `${x} ${this.op} ${this.v.toMath()}`; }
+  toText() { return `${this.op} ${this.v.toText()}`; }
+}
+// קריאת אי־שוויון: "x > 3", "> 3" או "3 < x". גם <= ו־>= מהמקלדת
+export function parseIneq(raw, letter = 'x') {
+  const s = exprLetters(raw, [letter]).replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/[≦⩽]|<\s*=|=\s*</g, '≤').replace(/[≧⩾]|>\s*=|=\s*>/g, '≥').trim();
+  if (!s) return { ok: false, reason: 'empty' };
+  const signs = s.match(/[<>≤≥]/g) || [];
+  if (!signs.length) return { ok: false, reason: 'sign' };
+  const [l, r] = s.split(signs[0]).map(t => t.trim()), left = l === letter || l === '';
+  if (signs.length > 1 || (!left && r !== letter)) return { ok: false, reason: 'bad' };
+  if (left && !r) return { ok: false, reason: 'number' };
+  const p = parseAnswer(left ? r : l);
+  return p.ok ? { ok: true, value: new Ineq(left ? signs[0] : TURN[signs[0]], p.value), form: p.form } : { ok: false, reason: 'bad' };
+}
+function checkIneq(ex, raw) {
+  const p = parseIneq(raw, ex.ineq.v), a = ex.answer;
+  if (!p.ok) {
+    return { status: 'format', msg: {
+      empty: 'לחצו על אחד הסימנים, כתבו מספר בתיבה, ואז לחצו על "בדיקה".',
+      sign: 'חסר סימן. לחצו על אחד הסימנים שליד התיבה.',
+      number: 'חסר מספר. כתבו אותו בתיבה.',
+      bad: `לא הצלחתי לקרוא את התשובה. לחצו על אחד הסימנים, וכתבו בתיבה מספר אחד, למשל 4, ${LTR('\u22123')} או ${LTR('5/2')}.`,
+    }[p.reason] };
+  }
+  const u = p.value;
+  if (u.eq(a)) return { status: 'correct' };
+  for (const k of ex.known || []) if (u.eq(k.v)) return { status: 'wrong', msg: k.msg }; // טעות נפוצה: מסבירים מה קרה
+  if (u.v.eq(a.v)) { // המספר נכון, והסימן לא
+    if (u.up !== a.up) return { status: 'wrong', msg: 'המספר נכון, אבל הסימן פונה לצד הלא נכון. בחרו מספר, הציבו אותו באי־השוויון שבשאלה, ובדקו אם הוא מתאים.' };
+    return { status: 'wrong', msg: `כמעט! המספר נכון, והסימן פונה לצד הנכון. עכשיו בדקו את ${LTR(a.v.toText().replace('-', '\u2212'))} עצמו: האם גם הוא מתאים לאי־השוויון?` };
+  }
+  if (p.form === 'dec' && !a.v.terminates() && Math.abs(u.v - a.v) < 0.011) return { status: 'format', msg: 'כמעט! את המספר הזה אי אפשר לכתוב בדיוק עם נקודה. כתבו אותו כשבר, למשל 5/3.' };
+  if (u.op === a.op) return { status: 'wrong', msg: 'הסימן נכון, אבל המספר לא. בדקו שוב את החישוב.' };
+  return { status: 'wrong' };
+}
+
 export function checkAnswer(ex, raw) {
   if (ex.expr) return checkExpr(ex, raw);
+  if (ex.ineq) return checkIneq(ex, raw);
   if (/%/.test(String(raw ?? ''))) { // סימן אחוז: בתשובה באחוזים מתעלמים ממנו, ובשאר התשובות מבקשים לכתוב בלעדיו
     if (!ex.pct) return { status: 'format', msg: 'בשאלה הזו כותבים רק מספר, בלי הסימן %.' };
     raw = String(raw).replace(/%/g, '');

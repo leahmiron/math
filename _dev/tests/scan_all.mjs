@@ -1,7 +1,7 @@
 // סורק את כל היחידות: שורות עם תרגיל באמצע משפט, או עם כמה תרגילים בשורה אחת
 import { UNITS } from '../../units.js';
 const only = process.argv[2] || '';
-const isEq = m => /[=<>]/.test(m);
+const isEq = m => /[=<>≤≥]/.test(m) && !/^\s*[=<>≤≥]\s*$/.test(m); // סימן שעומד לבד הוא לא שורת חשבון
 const hits = new Map();
 function scan(where, s) {
   if (typeof s !== 'string') return;

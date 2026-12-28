@@ -6,6 +6,7 @@ import { GEN as EQ_GEN, TEST_PLAN as EQ_PLAN, LEVELS as EQ_LEVELS, balanceSVG } 
 import { UNIT as NEGATIVES, GEN as NEG_GEN, TEST_PLAN as NEG_PLAN, numberLine } from './negatives.js';
 import { UNIT as EXPRESSIONS, GEN as EX_GEN, TEST_PLAN as EX_PLAN, artE } from './expressions.js';
 import { UNIT as EQUATIONS2, GEN as EQ2_GEN, TEST_PLAN as EQ2_PLAN } from './equations2.js';
+import { UNIT as INEQUALITIES, GEN as IN_GEN, TEST_PLAN as IN_PLAN, artI } from './inequalities.js';
 import { UNIT_A as FRACTIONS1, GEN_A as FR1_GEN, TEST_PLAN_A as FR1_PLAN, UNIT_B as FRACTIONS2, GEN_B as FR2_GEN, TEST_PLAN_B as FR2_PLAN, artA, artB } from './fractions.js';
 import { UNIT as DECIMALS, GEN as DEC_GEN, TEST_PLAN as DEC_PLAN, artD } from './decimals.js';
 import { UNIT_A as PERCENT1, GEN_A as PC1_GEN, TEST_PLAN_A as PC1_PLAN, UNIT_B as PERCENT2, GEN_B as PC2_GEN, TEST_PLAN_B as PC2_PLAN, artP1, artP2 } from './percent.js';
@@ -40,6 +41,7 @@ export const UNITS = [
     art: fractionArt,
     cap: '{x/3} + 2 = 5',
   },
+  { ...INEQUALITIES, gen: IN_GEN, plan: IN_PLAN, art: artI, cap: 'x > 3' },
 ];
 
 export const unitById = id => UNITS.find(u => u.id === id) || null;

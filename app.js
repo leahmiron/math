@@ -470,9 +470,15 @@ function inputHTML(ex) {
   const pct = ex.pct ? '<span class="suffix pct" aria-hidden="true">%</span>' : '';
   return `<div class="ans-row" dir="${rtl ? 'rtl' : 'ltr'}">${label}${rtl ? pct : ''}<input id="ans" class="ans${e ? ' expr' : ''}" type="text" inputmode="${ex.dot || e ? 'decimal' : 'text'}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" dir="ltr" aria-label="${e ? 'הביטוי' : ex.pct ? 'התשובה, באחוזים' : 'התשובה'}">${rtl ? '' : pct}${ex.suffix ? `<span class="suffix">${esc(ex.suffix)}</span>` : ''}${keys}</div>`;
 }
+// תשובה שהיא אי־שוויון: כפתור לכל סימן, ותיבה למספר
+const SIGNS = [['<', 'קטן מ'], ['≤', 'קטן או שווה ל'], ['>', 'גדול מ'], ['≥', 'גדול או שווה ל']];
+function ineqHTML(ex) {
+  const signs = SIGNS.map(([s, name]) => `<button type="button" class="key sign" role="radio" aria-checked="false" data-s="${esc(s)}" aria-label="${name}">${esc(s)}</button>`).join('');
+  return `<div class="ans-row" dir="ltr"><span class="lab">${M(ex.ineq.v)}</span><span class="signs" role="radiogroup" aria-label="הסימן">${signs}</span><span class="nbox"><input id="ans" class="ans" type="text" inputmode="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" dir="ltr" aria-label="המספר">${keysHTML(['-', '/'])}</span></div>`;
+}
 function choicesHTML(ex) {
-  return `<div class="choices" role="radiogroup" aria-label="תשובות">${ex.choices.map((c, k) =>
-    `<button type="button" class="choice" role="radio" aria-checked="false" data-k="${k}"><span class="radio" aria-hidden="true"></span><span class="ctext">${ex.choiceMath ? M(c) : rich(c)}</span></button>`).join('')}</div>`;
+  return `<div class="choices${ex.choiceSvg ? ' pics' : ''}" role="radiogroup" aria-label="תשובות">${ex.choices.map((c, k) =>
+    `<button type="button" class="choice" role="radio" aria-checked="false" data-k="${k}"><span class="radio" aria-hidden="true"></span><span class="ctext">${ex.choiceSvg ? c : ex.choiceMath ? M(c) : rich(c)}</span></button>`).join('')}</div>`;
 }
 function tableHTML(tb) {
   const head = tb.head.map(h => `<th scope="col">${rich(h)}</th>`).join('');
@@ -539,7 +545,7 @@ function runPractice(host, { n, pass, quick = 0, stopEarly = false, make, onFini
         <p class="qnum">שאלה ${S.q + 1}${stopEarly ? '' : ` מתוך ${n}`}</p>
         <div class="prompt">${rich(ex.prompt)}</div>
         ${ex.visual ? `<div class="visual">${ex.visual}</div>` : ''}
-        ${ex.kind === 'choice' ? choicesHTML(ex) : inputHTML(ex)}
+        ${ex.kind === 'choice' ? choicesHTML(ex) : ex.ineq ? ineqHTML(ex) : inputHTML(ex)}
         ${ex.note ? `<p class="note">${rich(ex.note)}</p>` : ''}
         <div class="fb" role="status" aria-live="polite"></div>
         <div class="hints"></div>
@@ -567,13 +573,23 @@ function runPractice(host, { n, pass, quick = 0, stopEarly = false, make, onFini
       btn('next').hidden = false;
       btn('next').textContent = S.over ? 'לסיכום ←' : 'לשאלה הבאה ←';
       if (input) input.readOnly = true;
-      card.querySelectorAll('.choice').forEach(b => { b.disabled = true; });
+      card.querySelectorAll('.choice, .sign').forEach(b => { b.disabled = true; });
       btn('next').focus({ preventScroll: true });
+    };
+    const setSign = s => {
+      q.sign = s;
+      card.querySelectorAll('.sign').forEach(b => { b.classList.toggle('sel', b.dataset.s === s); b.setAttribute('aria-checked', String(b.dataset.s === s)); });
     };
 
     if (input) {
       input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (q.done) go(); else check(); } });
-      card.querySelectorAll('.key').forEach(k => k.addEventListener('click', () => { if (!q.done) insertAt(input, k.dataset.k); }));
+      card.querySelectorAll('.key[data-k]').forEach(k => k.addEventListener('click', () => { if (!q.done) insertAt(input, k.dataset.k); }));
+      card.querySelectorAll('.sign').forEach(b => b.addEventListener('click', () => { if (!q.done) setSign(b.dataset.s); }));
+      if (ex.ineq) input.addEventListener('input', () => { // מי שמקליד סימן: הסימן נבחר בכפתורים, והתיבה נשארת למספר
+        const m = exprLetters(input.value, [ex.ineq.v]).match(/^\s*[a-z]?\s*([<>≤≥])(=?)\s*/), eq = /^\s*=\s*$/.test(input.value) && /[<>]/.test(q.sign || '');
+        if (m) { setSign(m[2] ? { '<': '≤', '>': '≥' }[m[1]] || m[1] : m[1]); input.value = input.value.slice(m[0].length); }
+        else if (eq) { setSign(q.sign === '<' ? '≤' : '≥'); input.value = ''; }
+      });
       if (ex.expr) input.addEventListener('input', () => { // מקלדת בעברית: ס נהפכת ל־x
         const v = exprLetters(input.value, ex.expr.vars), at = input.selectionStart;
         if (v !== input.value) { input.value = v; input.setSelectionRange(at, at); }
@@ -593,7 +609,7 @@ function runPractice(host, { n, pass, quick = 0, stopEarly = false, make, onFini
         if (q.sel == null) return say('בחרו אחת מהתשובות.', 'info');
         res = q.sel === ex.correct ? 'correct' : 'wrong';
       } else {
-        const r = checkAnswer(ex, input.value);
+        const r = checkAnswer(ex, ex.ineq && !/[<>≤≥]/.test(input.value) ? `${q.sign || ''} ${input.value}` : input.value);
         if (r.status === 'format') return say(r.msg, 'info');
         res = r.status;
         why = r.msg || '';
@@ -635,7 +651,9 @@ function runPractice(host, { n, pass, quick = 0, stopEarly = false, make, onFini
       revealSol();
       if (!q.done) {
         setRes('bad');
-        if (ex.kind === 'choice') markChoices(); else input.value = ex.answerText || ex.answer.toText();
+        if (ex.kind === 'choice') markChoices();
+        else if (ex.ineq) { setSign(ex.answer.op); input.value = ex.answer.v.toText(); }
+        else input.value = ex.answerText || ex.answer.toText();
         say('הנה הפתרון המלא. קראו אותו בעיון, ואחר כך המשיכו לשאלה הבאה.', 'info');
         finishQ();
       }

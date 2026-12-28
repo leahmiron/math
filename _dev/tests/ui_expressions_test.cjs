@@ -1,6 +1,7 @@
 // בדיקת ממשק ליחידת הביטויים האלגבריים: מסך הבית, מסך היחידה, ההסברים והציורים, כל שלב (שאלה, רמזים, פתרון, תשובות נכונות),
 // תשובה שהיא ביטוי (מקשים, מקלדת עברית, ביטוי שאפשר לקצר, טעות נפוצה), מבחן הסיכום, וטלפון במצב כהה.
 const { chromium } = require('/opt/npm-tools/node_modules/playwright');
+const HOME = require('./home_titles.cjs');
 const BASE = 'http://127.0.0.1:8765/index.html';
 const OUT = '/home/claude/tests/shots/expressions';
 require('fs').mkdirSync(OUT, { recursive: true });
@@ -45,11 +46,11 @@ const VIDEO = { 1: ['QWZrdD07Fs8', '3:17'], 3: ['iHc1UOdBTwE', '2:08'], 5: ['s_W
     return [...s.querySelectorAll('text')].filter(t => { const r = t.getBoundingClientRect(); return r.width && (r.left < b.left - 1 || r.right > b.right + 1 || r.top < b.top - 2 || r.bottom > b.bottom + 2); }).map(t => t.textContent);
   }));
 
-  // 1. מסך הבית: היחידה אחרי המספרים השליליים ולפני המשוואות
+  // 1. מסך הבית
   await page.goto(BASE);
   await page.waitForSelector('.unit-card');
   const titles = await page.$$eval('.unit-card .uc-title', els => els.map(e => e.textContent));
-  if (titles.length !== 9 || titles.slice(5, 8).join('|') !== 'מספרים שליליים|ביטויים אלגבריים|משוואות עם נעלם אחד') errors.push('home titles: ' + titles.join('|'));
+  if (titles.join('|') !== HOME.join('|')) errors.push('home titles: ' + titles.join('|'));
   await page.screenshot({ path: `${OUT}/01-home.png`, fullPage: true });
 
   // 2. מסך היחידה, והקישור אליה מיחידת המשוואות

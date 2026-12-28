@@ -1,5 +1,6 @@
 // בדיקת ממשק לשתי יחידות השברים: מסך הבית, כל שלב (שאלה ופתרון), כללי צורת התשובה, ומבחני הסיכום.
 const { chromium } = require('/opt/npm-tools/node_modules/playwright');
+const HOME = require('./home_titles.cjs');
 const BASE = 'http://127.0.0.1:8765/index.html';
 const OUT = '/home/claude/tests/shots/fractions';
 require('fs').mkdirSync(OUT, { recursive: true });
@@ -29,12 +30,11 @@ require('fs').mkdirSync(OUT, { recursive: true });
   const fb = () => page.textContent('.fb');
   const good = async () => /נכון|מצוין|יפה|בדיוק|כל הכבוד/.test(await fb());
 
-  // 1. מסך הבית: חמש יחידות, השברים ראשונים
+  // 1. מסך הבית
   await page.goto(BASE);
   await page.waitForSelector('.unit-card');
   const titles = await page.$$eval('.unit-card .uc-title', els => els.map(e => e.textContent));
-  const want = ['היכרות עם שברים', 'פעולות חשבון בשברים', 'שברים עשרוניים', 'אחוזים', 'הנחות, התייקרויות ושינוי באחוזים', 'מספרים שליליים', 'ביטויים אלגבריים', 'משוואות עם נעלם אחד', 'משוואות עם שברים ובעיות מילוליות'];
-  if (titles.join('|') !== want.join('|')) errors.push('home titles: ' + titles.join('|'));
+  if (titles.join('|') !== HOME.join('|')) errors.push('home titles: ' + titles.join('|'));
   await page.screenshot({ path: `${OUT}/01-home.png`, fullPage: true });
 
   // 2. מסכי היחידות והקישורים ליחידות שלפני

@@ -1,6 +1,7 @@
 // בדיקת ממשק ליחידת השברים העשרוניים: מסך הבית, מסך היחידה, כל שלב (שאלה, פתרון, תשובות נכונות),
 // מקש הנקודה, כללי צורת התשובה, השלבים עם ההסבר הכתוב, ומבחן הסיכום.
 const { chromium } = require('/opt/npm-tools/node_modules/playwright');
+const HOME = require('./home_titles.cjs');
 const BASE = 'http://127.0.0.1:8765/index.html';
 const OUT = '/home/claude/tests/shots/decimals';
 require('fs').mkdirSync(OUT, { recursive: true });
@@ -42,12 +43,11 @@ require('fs').mkdirSync(OUT, { recursive: true });
   }
   const lastDot = () => page.$$eval('.dots .dot', els => { const d = els.find(e => /\b(ok|help|bad)\b/.test(e.className)); return d ? d.className : ''; });
 
-  // 1. מסך הבית: שש יחידות, השברים העשרוניים שלישיים
+  // 1. מסך הבית
   await page.goto(BASE);
   await page.waitForSelector('.unit-card');
   const titles = await page.$$eval('.unit-card .uc-title', els => els.map(e => e.textContent));
-  const want = ['היכרות עם שברים', 'פעולות חשבון בשברים', 'שברים עשרוניים', 'אחוזים', 'הנחות, התייקרויות ושינוי באחוזים', 'מספרים שליליים', 'ביטויים אלגבריים', 'משוואות עם נעלם אחד', 'משוואות עם שברים ובעיות מילוליות'];
-  if (titles.join('|') !== want.join('|')) errors.push('home titles: ' + titles.join('|'));
+  if (titles.join('|') !== HOME.join('|')) errors.push('home titles: ' + titles.join('|'));
 
   // 2. מסך היחידה
   await page.goto(BASE + '#decimals');

@@ -182,6 +182,10 @@ main.wrap { padding-top: 26px; padding-bottom: 40px; outline: none; }
 .keys { display: inline-flex; gap: 6px; }
 .key { min-width: 44px; min-height: 44px; border-radius: 10px; border: 2px solid var(--line); background: var(--card); color: var(--ink); font: inherit; font-size: 22px; cursor: pointer; }
 .key i { font-family: Georgia, "Times New Roman", serif; }
+.key[disabled] { opacity: .6; cursor: default; }
+.signs, .nbox { display: inline-flex; gap: 6px; align-items: center; }
+.sign.sel { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); font-weight: 700; opacity: 1; }
+.nbox .ans { width: 6.5ch; }
 .note { color: var(--muted); font-size: 15px; margin: 4px 0 0; }
 .choices { display: grid; gap: 10px; margin: 4px 0 6px; }
 .choice { display: flex; align-items: center; gap: 12px; width: 100%; text-align: start; padding: 12px 16px; min-height: 52px; border-radius: 12px; border: 2px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; font-size: 19px; cursor: pointer; }
@@ -193,6 +197,7 @@ main.wrap { padding-top: 26px; padding-bottom: 40px; outline: none; }
 .choice.right { border-color: var(--good); background: var(--good-soft); }
 .choice.right .radio { border: 6px solid var(--good); }
 .choice[disabled] { cursor: default; }
+.pics .ctext { flex: 1; }
 .fb { min-height: 0; margin: 10px 0 0; font-weight: 600; font-size: 18px; border-radius: 10px; }
 .fb:empty { display: none; }
 .fb.good { color: var(--good); background: var(--good-soft); padding: 10px 14px; }
@@ -252,6 +257,13 @@ main.wrap { padding-top: 26px; padding-bottom: 40px; outline: none; }
 .nl-drop { stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 2 3; }
 .hero-art .nl { margin: 18px 0 8px; }
 .hero-art .nl-lab, .hero-art .nl-alab { font-size: 21px; }
+
+/* אי־שוויון על ציר המספרים: עיגול ריק או מלא, וקו מודגש לכיוון הפתרונות */
+.nl-ray { stroke: var(--arrow); stroke-width: 6; stroke-linecap: butt; }
+.nl-circ { fill: var(--arrow); stroke: var(--arrow); stroke-width: 3.5; }
+.nl-circ.open { fill: var(--card); }
+.pics .nl { max-width: 330px; }
+.in-sign { fill: none; stroke: var(--ink); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
 
 /* פס שברים (מסך היחידה השלישית) */
 .fa { width: 100%; height: auto; display: block; direction: ltr; margin: 10px 0 2px; }

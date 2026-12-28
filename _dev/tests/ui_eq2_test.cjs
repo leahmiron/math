@@ -1,5 +1,6 @@
 // בדיקת ממשק ליחידה השלישית: כל שלב (שאלה ופתרון), סבב שעובר, מבחן סיכום, ומסך הבית עם שלוש יחידות.
 const { chromium } = require('/opt/npm-tools/node_modules/playwright');
+const HOME = require('./home_titles.cjs');
 const BASE = 'http://127.0.0.1:8765/index.html';
 const OUT = '/home/claude/tests/shots/eq2';
 require('fs').mkdirSync(OUT, { recursive: true });
@@ -23,7 +24,7 @@ require('fs').mkdirSync(OUT, { recursive: true });
   await page.goto(BASE);
   await page.waitForSelector('.unit-card');
   const titles = await page.$$eval('.unit-card .uc-title', els => els.map(e => e.textContent));
-  if (titles.length !== 9 || titles[8] !== 'משוואות עם שברים ובעיות מילוליות') errors.push('home titles: ' + titles.join('|'));
+  if (titles.join('|') !== HOME.join('|')) errors.push('home titles: ' + titles.join('|'));
   await page.screenshot({ path: `${OUT}/01-home.png`, fullPage: true });
   await page.goto(BASE + '#equations-2');
   await page.waitForSelector('.steps .step');

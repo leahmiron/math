@@ -1,5 +1,6 @@
 // בדיקת ממשק בכרום אמיתי: מסך הבית, כמה יחידות, כתובות ישנות, וכללי התרגול החדשים (עד 10, 7 נכונות, או 5 ראשונות ברצף).
 const { chromium } = require('/opt/npm-tools/node_modules/playwright');
+const HOME = require('./home_titles.cjs');
 const BASE = 'http://127.0.0.1:8765/index.html';
 const OUT = '/home/claude/tests/shots/units';
 require('fs').mkdirSync(OUT, { recursive: true });
@@ -30,7 +31,7 @@ require('fs').mkdirSync(OUT, { recursive: true });
   await page.goto(BASE);
   await page.waitForSelector('.units .unit-card');
   const cards = await page.$$eval('.unit-card .uc-title', els => els.map(e => e.textContent));
-  if (cards.join('|') !== 'היכרות עם שברים|פעולות חשבון בשברים|שברים עשרוניים|אחוזים|הנחות, התייקרויות ושינוי באחוזים|מספרים שליליים|ביטויים אלגבריים|משוואות עם נעלם אחד|משוואות עם שברים ובעיות מילוליות') errors.push('home cards: ' + cards.join('|'));
+  if (cards.join('|') !== HOME.join('|')) errors.push('home cards: ' + cards.join('|'));
   await page.screenshot({ path: `${OUT}/01-home.png`, fullPage: true });
   const mob = await newPage({ width: 390, height: 844 });
   await mob.goto(BASE);
