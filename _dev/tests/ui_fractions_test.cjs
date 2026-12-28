@@ -33,7 +33,7 @@ require('fs').mkdirSync(OUT, { recursive: true });
   await page.goto(BASE);
   await page.waitForSelector('.unit-card');
   const titles = await page.$$eval('.unit-card .uc-title', els => els.map(e => e.textContent));
-  const want = ['היכרות עם שברים', 'פעולות חשבון בשברים', 'שברים עשרוניים', 'אחוזים', 'הנחות, התייקרויות ושינוי באחוזים', 'מספרים שליליים', 'משוואות עם נעלם אחד', 'משוואות עם שברים ובעיות מילוליות'];
+  const want = ['היכרות עם שברים', 'פעולות חשבון בשברים', 'שברים עשרוניים', 'אחוזים', 'הנחות, התייקרויות ושינוי באחוזים', 'מספרים שליליים', 'ביטויים אלגבריים', 'משוואות עם נעלם אחד', 'משוואות עם שברים ובעיות מילוליות'];
   if (titles.join('|') !== want.join('|')) errors.push('home titles: ' + titles.join('|'));
   await page.screenshot({ path: `${OUT}/01-home.png`, fullPage: true });
 

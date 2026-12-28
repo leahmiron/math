@@ -946,7 +946,138 @@ function formIssue(w, p, a) {
   return null;
 }
 
+/* ---------- תשובה שהיא ביטוי, למשל 7x + 3 ----------
+   Poly הוא ביטוי אחרי פתיחת סוגריים וכינוס איברים: המקדם של כל אות, ותחת '' המספר שבלי אות.
+   7x + 3 הוא new Poly({ x: 7, '': 3 }) */
+export class Poly {
+  constructor(t = {}) {
+    this.t = {};
+    for (const k of Object.keys(t).sort((a, b) => (a === '') - (b === '') || (a < b ? -1 : 1))) { const c = Q.of(t[k]); if (c.n !== 0) this.t[k] = c; }
+  }
+  static of(x) { return x instanceof Poly ? x : new Poly({ '': x }); }
+  coef(k = '') { return this.t[k] || new Q(0); }
+  keys() { return Object.keys(this.t); }
+  add(o) { const t = { ...this.t }; o = Poly.of(o); for (const k of o.keys()) t[k] = this.coef(k).add(o.t[k]); return new Poly(t); }
+  mul(o) {
+    let out = new Poly();
+    o = Poly.of(o);
+    for (const a of this.keys()) for (const b of o.keys()) out = out.add(new Poly({ [[...a + b].sort().join('')]: this.t[a].mul(o.t[b]) }));
+    return out;
+  }
+  sub(o) { return this.add(Poly.of(o).mul(-1)); }
+  eq(o) { return this.sub(o).keys().length === 0; }
+  isConst() { return this.keys().every(k => k === ''); }
+  toText() {
+    let s = '';
+    for (const k of this.keys()) {
+      const c = this.t[k], n = Math.abs(c.n), body = k ? `${n === 1 ? '' : n}${k}${c.d === 1 ? '' : `/${c.d}`}` : `${n}${c.d === 1 ? '' : `/${c.d}`}`;
+      s += s === '' ? (c.n < 0 ? '-' : '') + body : (c.n < 0 ? ' - ' : ' + ') + body;
+    }
+    return s || '0';
+  }
+}
+// כשהמקלדת בעברית, המקש של x כותב ס. מקבלים את האות שהילד התכוון אליה.
+const HEB_KEY = { x: 'ס', y: 'ט', a: 'ש', b: 'נ', n: 'מ', m: 'צ', t: 'א' };
+export function exprLetters(raw, vars) {
+  let s = String(raw ?? '');
+  for (const v of vars) s = s.split(HEB_KEY[v] || v).join(v).split(v.toUpperCase()).join(v);
+  return s;
+}
+// קריאת ביטוי: + − כפל וחילוק, סוגריים, וכפל בלי סימן (3x, 2(x + 1)).
+// parens: יש סוגריים. dup: אותו סוג של איבר מופיע יותר מפעם אחת. calc: נשאר כפל של מספרים. order: x3 במקום 3x. one: 1x
+export function parseExpr(raw, vars = ['x']) {
+  let s = exprLetters(raw, vars).replace(/[\u2212\u2013\u2014\u2010\u2011\u05BE]/g, '-').replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '')
+    .replace(/[×·⋅∙•]/g, '*').replace(/[÷:]/g, '/').trim().replace(/^=\s*|\s*=$/g, '');
+  if (!s) return { ok: false, reason: 'empty' };
+  if (s.includes('=')) return { ok: false, reason: 'equation' };
+  const other = (s.match(/[a-z]/gi) || []).find(c => !vars.includes(c));
+  if (other) return { ok: false, reason: 'letter', letter: other };
+  if (/\d\s+[\d.,]/.test(s)) return { ok: false, reason: 'bad' };
+  s = s.replace(/\s+/g, '').replace(/,/g, '.');
+  if (/^[^(]*\)/.test(s)) s = s.replace(/[()]/g, c => (c === '(' ? ')' : '(')); // במקלדת עברית הסוגריים הפוכים
+  const f = { parens: false, calc: false, order: false, one: false, zero: false }, terms = [];
+  let i = 0, depth = 0;
+  const bad = () => { throw new Error('bad'); };
+  function factor() {
+    let m;
+    if (s[i] === '(') {
+      i++; depth++; f.parens = true;
+      const p = sum();
+      depth--;
+      if (s[i++] !== ')') bad();
+      return { p, kind: 'paren' };
+    }
+    if ((m = s.slice(i).match(/^(\d*)(?:\.(\d+))?/)) && m[0]) { i += m[0].length; const fp = m[2] || ''; return { p: Poly.of(new Q(parseInt((m[1] || '0') + fp, 10), 10 ** fp.length)), kind: 'num', one: m[0] === '1' }; }
+    if (vars.includes(s[i])) return { p: new Poly({ [s[i++]]: 1 }), kind: 'var' };
+    return bad();
+  }
+  function term() {
+    let a = factor(), p = a.p;
+    for (;;) {
+      const c = s[i], op = c === '*' || c === '/';
+      if (!op && !(c && (c === '(' || /[\d.]/.test(c) || vars.includes(c)))) return p;
+      if (op) i++;
+      let neg = false;
+      if (op && s[i] === '-') { neg = true; i++; }
+      const b = factor();
+      if (a.kind === 'num' && b.kind === 'num' && !(c === '/' && !(p.coef().n % b.p.coef().n === 0))) f.calc = true;
+      if (a.kind === 'var' && b.kind === 'num' && c !== '/') f.order = true;
+      if (a.one && b.kind === 'var') f.one = true;
+      if (c === '/') { if (!b.p.isConst() || b.p.coef().n === 0) bad(); p = p.mul(new Q(neg ? -1 : 1).div(b.p.coef())); } else p = p.mul(neg ? b.p.mul(-1) : b.p);
+      a = b;
+    }
+  }
+  function sum() {
+    let out = new Poly(), first = true;
+    while (first || s[i] === '+' || s[i] === '-') {
+      let sg = 1;
+      if (s[i] === '+' || s[i] === '-') sg = s[i++] === '-' ? -1 : 1;
+      first = false;
+      const p = term();
+      if (!depth) { terms.push(p.keys().join('+')); if (!p.keys().length) f.zero = true; }
+      out = out.add(p.mul(sg));
+    }
+    return out;
+  }
+  try {
+    const poly = sum();
+    if (i < s.length) bad();
+    return { ok: true, poly, ...f, dup: new Set(terms).size !== terms.length };
+  } catch (e) { return { ok: false, reason: 'bad' }; }
+}
+const LTR = s => `\u2066${s}\u2069`; // ביטוי בתוך משפט בעברית, בלי שהסדר יתהפך
+// ex.expr: { vars: האותיות שבביטוי, short: חובה לפתוח סוגריים ולכנס עד הסוף, tip: מה לעשות כשהביטוי לא קצר, parens: מקשים של סוגריים, slash: מקש של קו שבר }
+function checkExpr(ex, raw) {
+  const { vars, short } = ex.expr, p = parseExpr(raw, vars), v = vars[0], sample = LTR(`3${v} + 2`);
+  if (!p.ok) {
+    return { status: 'format', msg: {
+      empty: 'כתבו ביטוי בתיבה, ואז לחצו על "בדיקה".',
+      equation: 'כאן כותבים רק ביטוי, בלי סימן שוויון.',
+      letter: `בביטוי הזה ${vars.length > 1 ? `האותיות הן ${vars.join(' ו־')}` : `האות היא ${v}`}, ולא ${p.letter}.`,
+      bad: `לא הצלחתי לקרוא את הביטוי. כתבו אותו למשל כך: ${sample}.`,
+    }[p.reason] };
+  }
+  const a = ex.answer, d = p.poly.sub(a);
+  if (d.keys().length === 0) {
+    if (p.order) return { status: 'format', msg: `נכון! רק נהוג לכתוב קודם את המספר ואחריו את האות, למשל ${LTR(`3${v}`)}. תקנו ובדקו שוב.` };
+    if (short && p.parens) return { status: 'format', msg: 'הביטוי שכתבתם שווה, אבל יש בו עדיין סוגריים. פתחו אותם ובדקו שוב.' };
+    if (short && (p.dup || p.calc || p.zero)) return { status: 'format', msg: p.dup ? `הביטוי שכתבתם שווה, אבל אפשר לכתוב אותו קצר יותר. ${ex.expr.tip || 'כנסו איברים דומים ובדקו שוב.'}` : 'כמעט! נשאר עוד משהו לחשב. כתבו את הביטוי הכי קצר שאפשר, ובדקו שוב.' };
+    if (short && p.one) return { status: 'format', msg: `נכון! במקום ${LTR(`1${v}`)} כותבים פשוט ${v}. תקנו ובדקו שוב.` };
+    return { status: 'correct' };
+  }
+  for (const k of ex.known || []) if (p.poly.eq(k.v)) return { status: 'wrong', msg: k.msg }; // טעות נפוצה: מסבירים מה קרה
+  if (p.poly.isConst() && !a.isConst()) return { status: 'wrong', msg: `התשובה כאן היא ביטוי עם ${v}, ולא מספר, כי לא יודעים איזה מספר הוא ${v}.` };
+  if (!p.parens && !p.dup && a.keys().length > 1) { // חלק מהביטוי נכון: אומרים איזה חלק לבדוק
+    const abs = (x, k) => Math.abs(x.coef(k).valueOf()), all = [...new Set([...a.keys(), ...p.poly.keys()])];
+    if (all.every(k => abs(a, k) === abs(p.poly, k))) return { status: 'wrong', msg: 'המספרים נכונים, אבל אחד הסימנים לא. בדקו איפה צריך פלוס ואיפה מינוס.' };
+    if (d.isConst()) return { status: 'wrong', msg: `${vars.length > 1 ? 'האיברים עם האותיות נכונים' : `החלק עם ${v} נכון`}. בדקו שוב את המספר שבלי אות.` };
+    if (vars.length === 1 && d.coef().n === 0) return { status: 'wrong', msg: `המספר שבלי אות נכון. בדקו שוב כמה ${v} יש ביחד.` };
+  }
+  return { status: 'wrong' };
+}
+
 export function checkAnswer(ex, raw) {
+  if (ex.expr) return checkExpr(ex, raw);
   if (/%/.test(String(raw ?? ''))) { // סימן אחוז: בתשובה באחוזים מתעלמים ממנו, ובשאר התשובות מבקשים לכתוב בלעדיו
     if (!ex.pct) return { status: 'format', msg: 'בשאלה הזו כותבים רק מספר, בלי הסימן %.' };
     raw = String(raw).replace(/%/g, '');

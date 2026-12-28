@@ -148,7 +148,7 @@ let offline = false, calls = [];
   // 8. יציאה: חוזר לכרטיס הכניסה, בלי ההתקדמות של הילד
   await page.click('#logout');
   await page.waitForSelector('.login-card');
-  if (!/0 מתוך 10/.test(await text(page, '.unit-card:nth-child(7) .overall'))) fail('guest view after logout: ' + await text(page, '.unit-card:nth-child(7) .overall'));
+  if (!/0 מתוך 10/.test(await text(page, '.unit-card:nth-child(8) .overall'))) fail('guest view after logout: ' + await text(page, '.unit-card:nth-child(8) .overall'));
   if (!/כניסה/.test(await text(page, '#who'))) fail('header after logout');
   const leftovers = await page.evaluate(() => Object.keys(sessionStorage).concat(Object.keys(localStorage)).filter(k => /:u:|bekesev:user/.test(k)));
   if (leftovers.length) fail('data left after logout: ' + leftovers);

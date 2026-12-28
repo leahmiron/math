@@ -23,7 +23,7 @@ require('fs').mkdirSync(OUT, { recursive: true });
   await page.goto(BASE);
   await page.waitForSelector('.unit-card');
   const titles = await page.$$eval('.unit-card .uc-title', els => els.map(e => e.textContent));
-  if (titles.length !== 8 || titles[7] !== 'משוואות עם שברים ובעיות מילוליות') errors.push('home titles: ' + titles.join('|'));
+  if (titles.length !== 9 || titles[8] !== 'משוואות עם שברים ובעיות מילוליות') errors.push('home titles: ' + titles.join('|'));
   await page.screenshot({ path: `${OUT}/01-home.png`, fullPage: true });
   await page.goto(BASE + '#equations-2');
   await page.waitForSelector('.steps .step');

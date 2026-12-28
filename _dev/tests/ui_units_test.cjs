@@ -30,7 +30,7 @@ require('fs').mkdirSync(OUT, { recursive: true });
   await page.goto(BASE);
   await page.waitForSelector('.units .unit-card');
   const cards = await page.$$eval('.unit-card .uc-title', els => els.map(e => e.textContent));
-  if (cards.join('|') !== 'היכרות עם שברים|פעולות חשבון בשברים|שברים עשרוניים|אחוזים|הנחות, התייקרויות ושינוי באחוזים|מספרים שליליים|משוואות עם נעלם אחד|משוואות עם שברים ובעיות מילוליות') errors.push('home cards: ' + cards.join('|'));
+  if (cards.join('|') !== 'היכרות עם שברים|פעולות חשבון בשברים|שברים עשרוניים|אחוזים|הנחות, התייקרויות ושינוי באחוזים|מספרים שליליים|ביטויים אלגבריים|משוואות עם נעלם אחד|משוואות עם שברים ובעיות מילוליות') errors.push('home cards: ' + cards.join('|'));
   await page.screenshot({ path: `${OUT}/01-home.png`, fullPage: true });
   const mob = await newPage({ width: 390, height: 844 });
   await mob.goto(BASE);
@@ -145,7 +145,7 @@ require('fs').mkdirSync(OUT, { recursive: true });
   const meta = await old.$$eval('.steps .st-meta', els => els.slice(0, 2).map(e => e.textContent));
   if (!/6 מתוך 7/.test(meta[0]) || !/3 מתוך 7/.test(meta[1])) errors.push('legacy results: ' + meta.join(' | '));
   const home = await old.goto(BASE) && await old.waitForSelector('.unit-card');
-  const eqCard = await old.textContent('.unit-card:nth-child(7)');
+  const eqCard = await old.textContent('.unit-card:nth-child(8)');
   if (!/1 מתוך 10 שלבים/.test(eqCard)) errors.push('home card progress: ' + eqCard);
 
   // 10. מצב כהה ובטלפון

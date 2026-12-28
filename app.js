@@ -1,6 +1,6 @@
 // app.js · ממשק האתר: מסך הבית (כל היחידות), מסך יחידה, מסך שלב (סרטון ותרגול), ומבחן סיכום.
 import { UNITS, unitById } from './units.js';
-import { checkAnswer, pick } from './exercises.js';
+import { checkAnswer, exprLetters, pick } from './exercises.js';
 import * as sync from './sync.js';
 
 const app = document.getElementById('app');
@@ -458,14 +458,17 @@ function startTest(u) {
 const PRAISE = ['נכון! ✓', 'מצוין! ✓', 'יפה מאוד! ✓', 'בדיוק! ✓', 'כל הכבוד! ✓'];
 let hintNoteShown = false;
 
+const KEYS = { '-': ['−', 'מינוס'], '+': ['+', 'פלוס'], '/': ['/', 'קו שבר'], '.': ['.', 'נקודה עשרונית'], '(': ['(', 'פתיחת סוגריים'], ')': [')', 'סגירת סוגריים'] };
+const keysHTML = list => (list.length ? `<span class="keys" dir="ltr">${list.map(k => `<button type="button" class="key" data-k="${k}" aria-label="${KEYS[k] ? KEYS[k][1] : k}">${KEYS[k] ? KEYS[k][0] : `<i>${k}</i>`}</button>`).join('')}</span>` : '');
 function inputHTML(ex) {
-  const rtl = ex.labelDir === 'rtl';
+  const rtl = ex.labelDir === 'rtl', e = ex.expr;
   const label = ex.label ? `<label class="lab" for="ans">${rtl ? esc(ex.label) : M(ex.label)}</label>` : '';
   const minus = !ex.noKeys && !ex.noMinus, dot = !ex.noKeys && !!ex.dot, slash = !ex.noKeys && !!ex.note && !ex.dot;
-  const keys = minus || slash || dot ? `<span class="keys" dir="ltr">${minus ? '<button type="button" class="key" data-k="-" aria-label="מינוס">−</button>' : ''}${slash ? '<button type="button" class="key" data-k="/" aria-label="קו שבר">/</button>' : ''}${dot ? '<button type="button" class="key" data-k="." aria-label="נקודה עשרונית">.</button>' : ''}</span>` : '';
+  // תשובה שהיא ביטוי: מקשים לאותיות ולסימנים, כך שבטלפון מספיקה מקלדת המספרים
+  const keys = keysHTML(e ? [...e.vars, '+', '-', ...(e.slash ? ['/'] : []), ...(e.parens ? ['(', ')'] : [])] : [minus && '-', slash && '/', dot && '.'].filter(Boolean));
   // סימן האחוז תמיד מימין לתיבה, כמו ב"30%". בשורה מימין לשמאל זה אומר לפני התיבה
   const pct = ex.pct ? '<span class="suffix pct" aria-hidden="true">%</span>' : '';
-  return `<div class="ans-row" dir="${rtl ? 'rtl' : 'ltr'}">${label}${rtl ? pct : ''}<input id="ans" class="ans" type="text" inputmode="${ex.dot ? 'decimal' : 'text'}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" dir="ltr" aria-label="${ex.pct ? 'התשובה, באחוזים' : 'התשובה'}">${rtl ? '' : pct}${ex.suffix ? `<span class="suffix">${esc(ex.suffix)}</span>` : ''}${keys}</div>`;
+  return `<div class="ans-row" dir="${rtl ? 'rtl' : 'ltr'}">${label}${rtl ? pct : ''}<input id="ans" class="ans${e ? ' expr' : ''}" type="text" inputmode="${ex.dot || e ? 'decimal' : 'text'}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" dir="ltr" aria-label="${e ? 'הביטוי' : ex.pct ? 'התשובה, באחוזים' : 'התשובה'}">${rtl ? '' : pct}${ex.suffix ? `<span class="suffix">${esc(ex.suffix)}</span>` : ''}${keys}</div>`;
 }
 function choicesHTML(ex) {
   return `<div class="choices" role="radiogroup" aria-label="תשובות">${ex.choices.map((c, k) =>
@@ -570,7 +573,11 @@ function runPractice(host, { n, pass, quick = 0, stopEarly = false, make, onFini
 
     if (input) {
       input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (q.done) go(); else check(); } });
-      card.querySelectorAll('.key').forEach(k => k.addEventListener('click', () => insertAt(input, k.dataset.k)));
+      card.querySelectorAll('.key').forEach(k => k.addEventListener('click', () => { if (!q.done) insertAt(input, k.dataset.k); }));
+      if (ex.expr) input.addEventListener('input', () => { // מקלדת בעברית: ס נהפכת ל־x
+        const v = exprLetters(input.value, ex.expr.vars), at = input.selectionStart;
+        if (v !== input.value) { input.value = v; input.setSelectionRange(at, at); }
+      });
       if (S.q > 0) setTimeout(() => input.focus({ preventScroll: true }), 60);
     } else {
       card.querySelectorAll('.choice').forEach(b => b.addEventListener('click', () => {
