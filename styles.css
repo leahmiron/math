@@ -648,7 +648,7 @@ main.wrap { padding-top: 26px; padding-bottom: 40px; outline: none; }
   .tbl.fq.fill th, .tbl.fq.fill td { padding: 6px 4px; } .tbl.fq.fill .ans { width: 36px; font-size: 17px; padding: 5px 2px; }
 }
 @media (max-width: 400px) { .tbl.fq { font-size: 16px; } .tbl.fq th, .tbl.fq td { padding: 5px 5px; } .tbl.fq th[scope="row"], .tbl.fq.tall thead th, .tbl.fq thead th:first-child { font-size: 13px; } .tbl.fq.fill th, .tbl.fq.fill td { padding: 5px 2px; } .tbl.fq.fill .ans { width: 32px; font-size: 16px; } }
-@media (max-width: 340px) { .tbl.fq { font-size: 15px; } .tbl.fq th, .tbl.fq td { padding: 5px 3px; } .tbl.fq.fill .ans { width: 30px; } }
+@media (max-width: 340px) { .tbl.fq { font-size: 15px; } .tbl.fq th, .tbl.fq td { padding: 5px 3px; } .tbl.fq th[scope="row"] { font-size: 12px; } .tbl.fq.fill .ans { width: 30px; } }
 @media (max-width: 420px) { .tbl.pr-grid { font-size: 17px; } .tbl.pr-grid th, .tbl.pr-grid td { padding: 4px 6px; min-width: 32px; } .tbl.pr-grid.six { font-size: 14px; } .tbl.pr-grid.six th, .tbl.pr-grid.six td { padding: 4px 3px; min-width: 30px; } .tbl.pr-grid.fill th, .tbl.pr-grid.fill td { padding: 5px 4px; min-width: 46px; } .tbl.pr-grid.fill .ans { min-width: 38px; width: 38px; font-size: 18px; } }
 @media (max-width: 340px) { .tbl.pr-grid { font-size: 16px; } .tbl.pr-grid th, .tbl.pr-grid td { padding: 4px 3px; min-width: 29px; } .tbl.pr-grid.six { font-size: 13px; } .tbl.pr-grid.six th, .tbl.pr-grid.six td { padding: 4px 1px; min-width: 26px; } .tbl.pr-grid.he { font-size: 15px; } .tbl.pr-grid.he th, .tbl.pr-grid.he td { padding: 5px 7px; } }
 @media (max-width: 420px) { .ex-t td, .ex-t th { padding: 6px 7px; } .sm { font-size: 19px; } .tbl { font-size: 16px; } .tbl th, .tbl td { padding: 6px 7px; } .tbl.fill th, .tbl.fill td { padding: 6px 10px; } .pics .tbl.xy th, .pics .tbl.xy td { padding: 3px 6px; } }
@@ -775,4 +775,4 @@ main.wrap { padding-top: 26px; padding-bottom: 40px; outline: none; }
 .an-f.roof { fill: #d0453a; fill-opacity: .3; }
 .sc-house { fill: #e8c07a; fill-opacity: .55; }
 .sc-door { fill: #8a5a2b; fill-opacity: .8; }
-@media (max-width: 420px) { .tbl.fill:has(th:nth-child(4)) :is(th, td) { padding-inline: 4px; } .tbl.fill:has(th:nth-child(4)) .ans { width: 3.9ch; padding-inline: 2px; } } /* ארבע תיבות בשורה אחת גם בטלפון צר */
+@media (max-width: 420px) { .tbl.fill:not(.fq):has(th:nth-child(4)) :is(th, td) { padding-inline: 4px; } .tbl.fill:not(.fq):has(th:nth-child(4)) .ans { width: 3.9ch; padding-inline: 2px; } } /* ארבע תיבות בשורה אחת גם בטלפון צר */
