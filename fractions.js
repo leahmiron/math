@@ -94,6 +94,13 @@ function pieBody(cx, cy, r, d, o) {
   }
   return s + `<circle class="fp-edge" cx="${cx}" cy="${cy}" r="${r}"/>`;
 }
+// מצולע משוכלל שמחולק מהמרכז למשולשים שווים (המחומש שבסרטון)
+function polyBody(cx, cy, r, d, o) {
+  const at = i => { const a = -Math.PI / 2 + (2 * Math.PI * i) / d; return `${r1(cx + r * Math.cos(a))},${r1(cy + r * Math.sin(a))}`; };
+  let s = '';
+  for (let i = 0; i < d; i++) s += `<path class="${partClass(i, o)} fp-sec" d="M${cx},${cy} L${at(i)} L${at(i + 1)} Z"/>`;
+  return o.gone ? s : s + `<polygon class="fp-edge" points="${Array.from({ length: d }, (_, i) => at(i)).join(' ')}"/>`;
+}
 const GRIDS = { 4: [2, 2], 6: [2, 3], 8: [2, 4], 9: [3, 3], 10: [2, 5], 12: [3, 4], 15: [3, 5], 16: [4, 4] };
 function gridBody(x, y, cell, d, o) {
   const [rows, cols] = GRIDS[d];
@@ -109,6 +116,7 @@ export function shape(d, on, o = {}) {
   const type = o.type || (d <= 10 ? 'pie' : 'bar');
   const aria = o.aria || `צורה שמחולקת ל־${d} חלקים שווים`;
   if (type === 'pie') return wrapSVG(200, 170, pieBody(100, 85, 72, d, oo), aria);
+  if (type === 'poly') return wrapSVG(200, 170, polyBody(100, 92, 78, d, oo), aria);
   if (type === 'grid' && GRIDS[d]) { const [rows, cols] = GRIDS[d], cell = Math.min(64, Math.floor(300 / cols), Math.floor(170 / rows)); return wrapSVG(cols * cell + 20, rows * cell + 20, gridBody(10, 10, cell, d, oo), aria); }
   return wrapSVG(380, 76, barBody(10, 14, 360, 48, d, oo), aria);
 }
@@ -164,6 +172,8 @@ export function dotGroups(total, groups, on = 0) {
   }
   return wrapSVG(W, gh + 8, s, `${total} עיגולים ב־${groups} קבוצות שוות`);
 }
+// לכמה חלקים באמת חותכים: פיצה, ושוקולד בשורות של קוביות
+const PIZZA = [4, 6, 8, 10, 12], CHOC = [4, 6, 8, 10, 12];
 const scatter = (n, d) => new Set(shuffle(Array.from({ length: d }, (_, i) => i)).slice(0, n));
 
 /* ======================================================================
@@ -192,12 +202,12 @@ function numDen(level, ctx = {}) {
   }
   if (t === 'story') {
     const it = pick([
-      { a: 'פיצה חולקה', the: 'מהפיצה', pcs: 'משולשים', eq: 'שווים', of: 'מהם' },
+      { a: 'פיצה חולקה', the: 'מהפיצה', pcs: 'משולשים', eq: 'שווים', of: 'מהם', ds: PIZZA },
       { a: 'עוגה חולקה', the: 'מהעוגה', pcs: 'חתיכות', eq: 'שוות', of: 'מהן' },
-      { a: 'חפיסת שוקולד חולקה', the: 'מחפיסת השוקולד', pcs: 'קוביות', eq: 'שוות', of: 'מהן' },
+      { a: 'חפיסת שוקולד חולקה', the: 'מחפיסת השוקולד', pcs: 'קוביות', eq: 'שוות', of: 'מהן', ds: CHOC },
       { a: 'אבטיח נחתך', the: 'מהאבטיח', pcs: 'פרוסות', eq: 'שוות', of: 'מהן' },
     ]);
-    const d = rnd(3, 12), n = rnd(1, d - 1), p = who(), left = level === 3 && Math.random() < 0.5;
+    const d = it.ds ? pick(it.ds) : rnd(3, 12), n = rnd(1, d - 1), p = who(), left = level === 3 && Math.random() < 0.5;
     const ans = left ? d - n : n, ate = g(p, 'אכל', 'אכלה');
     return inp({
       prompt: `${it.a} ל־$${d}$ ${it.pcs} ${it.eq}, ו${p.n} ${ate} $${n}$ ${it.of}. איזה חלק ${it.the} ${left ? 'נשאר' : `${p.n} ${ate}`}?`,
@@ -210,7 +220,7 @@ function numDen(level, ctx = {}) {
     const d = rnd(2, 10), n = rnd(1, Math.min(d - 1, 10));
     return inp({
       prompt: `כתבו במספרים את השבר "${fracWords(n, d)}".`, answer: F(n, d), note: NOTE_FRAC, check: { val: `${n}/${d}` },
-      hints: [`"${DEN_WORDS[d][n === 1 ? 0 : 1]}" אומר לכמה חלקים שווים חילקו: ${d === 2 ? 'לשניים' : `ל־${d}`}. זה המכנה.`, `כמה חלקים כאלה? זה המונה: $${n}$.`],
+      hints: [`המילה "${DEN_WORDS[d][n === 1 ? 0 : 1]}" אומרת לכמה חלקים שווים חילקו: ${d === 2 ? 'לשניים' : `ל־$${d}$`}. זה המכנה.`, `כמה חלקים כאלה? זה המונה: $${n}$.`],
       solution: [{ t: `"${fracWords(n, d)}": חילקו ל־$${d}$ חלקים שווים (המכנה), ולקחו $${n}$ מהם (המונה).` }, { m: fr(n, d) }],
     });
   }
@@ -246,18 +256,18 @@ function parts(level, ctx = {}) {
     const n = rnd(1, d - 1), on = level === 1 ? n : scatter(n, d), un = t === 'unshaded', ans = un ? d - n : n;
     return inp({
       prompt: `איזה חלק מהצורה ${un ? '**לא** צבוע' : 'צבוע'}?`, visual: shape(d, on, { type }), answer: F(ans, d), note: NOTE_FRAC, check: { val: `${ans}/${d}` },
-      hints: [`סופרים את כל החלקים השווים: יש $${d}$. זה המכנה.`, un ? `סופרים את החלקים הלבנים: יש $${d - n}$. זה המונה.` : `סופרים את החלקים הצבועים: יש $${n}$. זה המונה.`],
+      hints: [`סופרים את כל החלקים השווים: יש $${d}$. זה המכנה.`, un ? `סופרים את החלקים שלא צבועים: יש $${d - n}$. זה המונה.` : `סופרים את החלקים הצבועים: יש $${n}$. זה המונה.`],
       solution: [{ t: `בצורה יש $${d}$ חלקים שווים, ו־$${ans}$ מהם ${un ? 'לא צבועים' : 'צבועים'}:` }, { m: fr(ans, d) }],
     });
   }
   if (t === 'left') {
     const it = pick([
-      { a: 'חתכו מחומש מנייר', the: 'מהמחומש', pcs: 'חתיכות', eq: 'שוות', d: 5, type: 'pie' },
-      { a: 'חתכו פיצה', the: 'מהפיצה', pcs: 'משולשים', eq: 'שווים', type: 'pie' },
+      { a: 'חתכו מחומש מנייר', the: 'מהמחומש', pcs: 'חתיכות', eq: 'שוות', ds: [5], type: 'poly' },
+      { a: 'חתכו פיצה', the: 'מהפיצה', pcs: 'משולשים', eq: 'שווים', ds: level === 3 ? [6, 8, 10] : [4, 6, 8], type: 'pie' },
       { a: 'חתכו עוגה מלבנית', the: 'מהעוגה', pcs: 'חתיכות', eq: 'שוות', type: 'bar' },
-      { a: 'שברו חפיסת שוקולד', the: 'מחפיסת השוקולד', pcs: 'קוביות', eq: 'שוות', type: 'bar' },
+      { a: 'שברו חפיסת שוקולד', the: 'מחפיסת השוקולד', pcs: 'קוביות', eq: 'שוות', ds: level === 3 ? [6, 8, 10, 12] : [4, 6, 8], type: 'grid' },
     ]);
-    const d = it.d || (level === 3 ? rnd(6, 10) : rnd(4, 9)), k = rnd(1, d - 1);
+    const d = it.ds ? pick(it.ds) : level === 3 ? rnd(6, 10) : rnd(4, 9), k = rnd(1, d - 1);
     const gone = new Set(Array.from({ length: k }, (_, i) => i));
     return inp({
       prompt: `${it.a} ל־$${d}$ ${it.pcs} ${it.eq}, והורידו $${k}$ ${it.pcs}. איזה חלק ${it.the} נשאר?`,
@@ -397,7 +407,7 @@ function sameValue(level, ctx = {}) {
     return cho({
       prompt: `לאיזה שבר שווה $${fr(A, B)}$?`, choices, correct, choiceMath: true, check: { eq: F(A, B) },
       hints: [`מצמצמים את $${fr(A, B)}$ עד הסוף.`, `גם $${A}$ וגם $${B}$ מתחלקים ב־$${k}$.`],
-      solution: [{ m: `${fr(A, B)} = ${fr(`${A} : ${k}`, `${B} : ${k}`)} = ${right}` }],
+      solution: [{ t: `מחלקים את המונה ואת המכנה ב־$${k}$:` }, { m: `${fr(A, B)} = ${fr(`${A} : ${k}`, `${B} : ${k}`)} = ${right}` }],
     });
   }
   // odd: איזה שבר לא שווה לשאר?
@@ -419,6 +429,7 @@ function cmpChoice(A, B) {
   const sA = fr(...A), sB = fr(...B), list = ['<', '>', '='].map(op => `${sA} ${op} ${sB}`);
   return { choices: list, correct: ['<', '>', '='].indexOf(cmpWord(F(...A), F(...B))) };
 }
+const toDen = (arr, d) => arr.map(([s, v]) => [s, fr(v.n * (d / v.d), d)]).filter(([s, x]) => s !== x).map(([s, x]) => ({ m: `${s} = ${x}` })); // שבר שכבר כתוב עם המכנה הזה לא צריך שורה
 function compare(level, ctx = {}) {
   const t = kind(ctx, 'cp', level === 1 ? ['sameDen', 'sameNum', 'sameDen'] : level === 2 ? ['multiple', 'sameNum', 'biggest', 'multiple'] : ['cross', 'order', 'cross', 'equalish']);
   if (t === 'biggest') {
@@ -429,8 +440,8 @@ function compare(level, ctx = {}) {
     const choices = shuffle(arr.map(e => e[0]));
     return cho({
       prompt: 'איזה שבר הכי גדול?', choices, correct: choices.indexOf(max[0]), choiceMath: true, check: { max: true },
-      hints: [`אפשר להביא את כל השברים למכנה $${d}$, ואז להשוות את המונים.`],
-      solution: [{ t: `נביא את כל השברים למכנה $${d}$:` }, ...arr.map(([s, v]) => ({ m: `${s} = ${fr(v.n * (d / v.d), d)}` })), { t: `המונה הגדול ביותר הוא של $${max[0]}$.` }],
+      hints: [`אפשר לכתוב את כל השברים עם המכנה $${d}$, ואז להשוות את המונים.`],
+      solution: [{ t: `כותבים את כל השברים עם המכנה $${d}$:` }, ...toDen(arr, d), { t: `המונה הגדול ביותר הוא $${max[1].n * (d / max[1].d)}$, ולכן השבר הכי גדול הוא $${max[0]}$.` }],
     });
   }
   if (t === 'order') {
@@ -441,20 +452,20 @@ function compare(level, ctx = {}) {
     const perms = [[0, 2, 1], [1, 0, 2], [2, 1, 0], [1, 2, 0], [2, 0, 1]].map(pp => pp.map(i => arr[i][0]).join(' < '));
     const { choices, correct } = choose(right, shuffle(perms));
     return cho({
-      prompt: 'איזה סדר נכון, מהשבר הקטן לגדול?', choices, correct, choiceMath: true, check: { stmt: true },
-      hints: [`מביאים את כל השברים למכנה משותף: $${d}$.`, 'כשהמכנים שווים, השבר עם המונה הקטן הוא הקטן.'],
-      solution: [{ t: `נביא למכנה $${d}$:` }, ...arr.map(([s, v]) => ({ m: `${s} = ${fr(v.n * (d / v.d), d)}` })), { t: 'משווים את המונים:' }, { m: right }],
+      prompt: (([x, y, z]) => `איך מסדרים את השברים $${x}$, $${y}$ ו־$${z}$ מהקטן אל הגדול?`)(shuffle(arr.map(e => e[0]))), choices, correct, choiceMath: true, check: { stmt: true },
+      hints: [`כותבים את כל השברים עם אותו מכנה: $${d}$.`, 'כשהמכנים שווים, השבר עם המונה הקטן ביותר הוא הקטן ביותר.'],
+      solution: [{ t: `כותבים את כל השברים עם המכנה $${d}$:` }, ...toDen(arr, d), { t: 'עכשיו משווים את המונים:' }, { m: arr.map(([, v]) => v.n * (d / v.d)).join(' < ') }, { t: 'ולכן:' }, { m: right }],
     });
   }
   let A, B, sol;
   if (t === 'sameDen') {
     const d = rnd(3, 12); let a, b; do { a = rnd(1, d - 1); b = rnd(1, d - 1); } while (a === b);
     A = [a, d]; B = [b, d];
-    sol = [{ t: `למכנים יש אותו מספר, $${d}$, אז החלקים באותו גודל. משווים את המונים: $${a} ${cmpWord(a, b)} ${b}$.` }];
+    sol = [{ t: `לשני השברים יש אותו מכנה, $${d}$, ולכן כל החלקים באותו גודל. משווים רק את המונים:` }, { m: `${a} ${cmpWord(a, b)} ${b}` }, { t: 'ולכן:' }];
   } else if (t === 'sameNum') {
     const a = level === 1 ? 1 : rnd(1, 5); let b, c; do { b = rnd(a + 1, 12); c = rnd(a + 1, 12); } while (b === c);
     A = [a, b]; B = [a, c];
-    sol = [{ t: `המונים שווים ($${a}$). כשמחלקים לחלקים רבים יותר, כל חלק קטן יותר: $${fr(1, Math.max(b, c))}$ קטן מ־$${fr(1, Math.min(b, c))}$.` }, { t: `לכן השבר עם המכנה הגדול יותר ($${Math.max(b, c)}$) הוא הקטן יותר.` }];
+    sol = [{ t: `המונים שווים ($${a}$). כשמחלקים לחלקים רבים יותר, כל חלק קטן יותר: $${fr(1, Math.max(b, c))}$ קטן מ־$${fr(1, Math.min(b, c))}$.` }, { t: `לכן השבר עם המכנה הגדול יותר ($${Math.max(b, c)}$) הוא הקטן יותר:` }];
   } else {
     let b, c, a, e;
     if (t === 'multiple') { do { b = rnd(2, 6); c = b * rnd(2, 3); a = coprimeTo(b); e = coprimeTo(c); } while (F(a, b).eq(F(e, c))); }
@@ -466,18 +477,18 @@ function compare(level, ctx = {}) {
       const rA = F(...A), rB = F(...B), L = lcm(rA.d, rB.d);
       sol = [{ t: 'קודם מצמצמים את שני השברים:' }, { m: `${fr(...A)} = ${M(rA)}` }, { m: `${fr(...B)} = ${M(rB)}` },
         ...(rA.d === rB.d ? [] : [{ t: `מכנה משותף: $${L}$.` }, { m: `${M(rA)} = ${fr(rA.n * (L / rA.d), L)}` }, { m: `${M(rB)} = ${fr(rB.n * (L / rB.d), L)}` }]),
-        { t: `ולכן $${fr(...A)} ${cmpWord(rA, rB)} ${fr(...B)}$.` }];
+        { t: 'ולכן:' }];
     }
     if (!A) {
       A = [a, b]; B = [e, c];
       const L = lcm(b, c);
-      sol = [{ t: `המכנים שונים. נביא אותם למכנה משותף: המספר הקטן ביותר ששניהם נכנסים בו הוא $${L}$.${b === L || c === L ? ` (המכנה $${L}$ כבר מתאים.)` : ''}` }, ...[expandLine(a, b, L), expandLine(e, c, L)].filter(Boolean), { t: `עכשיו משווים את המונים: $${a * (L / b)} ${cmpWord(a * (L / b), e * (L / c))} ${e * (L / c)}$.` }];
+      sol = [{ t: `המכנים שונים, ולכן כותבים את השברים עם אותו מכנה (מכנה משותף). ${b === L || c === L ? `$${Math.min(b, c)}$ נכנס ב־$${L}$, ולכן מספיק לשנות שבר אחד:` : `המספר הקטן ביותר שגם $${b}$ וגם $${c}$ נכנסים בו הוא $${L}$:`}` }, ...[expandLine(a, b, L), expandLine(e, c, L)].filter(Boolean), { t: 'עכשיו משווים את המונים:' }, { m: `${a * (L / b)} ${cmpWord(a * (L / b), e * (L / c))} ${e * (L / c)}` }, { t: 'ולכן:' }];
     }
   }
   const { choices, correct } = cmpChoice(A, B);
   return cho({
-    prompt: `מה נכון?`, choices, correct, choiceMath: true, check: { stmt: true },
-    hints: [t === 'sameDen' ? 'כשהמכנים שווים, משווים את המונים.' : t === 'sameNum' ? 'כשהמונים שווים: מה גדול יותר, חלק אחד מתוך 3 או חלק אחד מתוך 8?' : 'מביאים את שני השברים למכנה משותף, ואז משווים את המונים.', 'הסימן > אומר "גדול מ־", והחוד שלו פונה אל המספר הקטן.'],
+    prompt: `איזה סימן מתאים בין $${fr(...A)}$ ל־$${fr(...B)}$?`, choices, correct, choiceMath: true, check: { stmt: true },
+    hints: [t === 'sameDen' ? 'כשהמכנים שווים, משווים את המונים.' : t === 'sameNum' ? 'כשהמונים שווים: מה גדול יותר, חלק אחד מתוך 3 או חלק אחד מתוך 8?' : 'מביאים את שני השברים למכנה משותף, ואז משווים את המונים.', 'הצד הפתוח של הסימן פונה אל המספר הגדול יותר, והחוד אל המספר הקטן יותר.'],
     solution: [...sol, { m: choices[correct] }],
   });
 }
@@ -485,7 +496,7 @@ function compare(level, ctx = {}) {
 /* ---------- שלב 7 · ממספר מעורב לשבר מדומה   (סרטון: 2½ = 5/2, 4⅔ = 14/3, 2¼ = 9/4) ---------- */
 function toImproper(level, ctx = {}) {
   const t = kind(ctx, 'ti', level === 1 ? ['count', 'convert', 'which'] : level === 2 ? ['convert', 'num', 'convert', 'which'] : ['convert', 'story', 'convert']);
-  const make3 = () => { const d = level === 1 ? rnd(2, 5) : level === 2 ? rnd(2, 9) : rnd(5, 12), w = level === 1 ? rnd(1, 3) : level === 2 ? rnd(2, 6) : rnd(3, 9); return [w, coprimeTo(d), d]; };
+  const make3 = () => { const d = t === 'story' ? pick([6, 8, 10, 12]) : level === 1 ? rnd(2, 5) : level === 2 ? rnd(2, 9) : rnd(5, 12), w = t === 'story' ? rnd(2, 6) : level === 1 ? rnd(1, 3) : level === 2 ? rnd(2, 6) : rnd(3, 9); return [w, coprimeTo(d), d]; };
   if (t === 'which') {
     const improperQ = Math.random() < 0.5;
     if (improperQ) {
@@ -541,7 +552,7 @@ function toImproper(level, ctx = {}) {
 /* ---------- שלב 8 · משבר מדומה למספר מעורב   (סרטון: 23/5 = 4⅗, 17/8 = 2⅛, 5/2 = 2½) ---------- */
 function toMixed(level, ctx = {}) {
   const t = kind(ctx, 'tm', level === 1 ? ['pic', 'convert', 'pic'] : level === 2 ? ['convert', 'whole', 'convert', 'between'] : ['convert', 'story', 'between', 'convert']);
-  const d = t === 'story' ? rnd(3, 8) : level === 1 ? rnd(2, 5) : level === 2 ? rnd(2, 9) : rnd(4, 12), w = level === 1 ? rnd(1, 2) : level === 2 ? rnd(1, 5) : rnd(3, 9), r = coprimeTo(d), N = w * d + r;
+  const d = t === 'story' ? pick([4, 6, 8]) : level === 1 ? rnd(2, 5) : level === 2 ? rnd(2, 9) : rnd(4, 12), w = t === 'story' ? rnd(2, 6) : level === 1 ? rnd(1, 2) : level === 2 ? rnd(1, 5) : rnd(3, 9), r = coprimeTo(d), N = w * d + r;
   const sol = [{ t: `כמה פעמים $${d}$ נכנס ב־$${N}$? $${w}$ פעמים:` }, { m: `${w} * ${d} = ${w * d}` }, { t: 'השארית:' }, { m: `${N} - ${w * d} = ${r}` }, { t: `כלומר יש $${w}$ שלמים, ועוד $${r}$ חלקים של $${fr(1, d)}$:` }, { m: `${fr(N, d)} = ${mixed(w, r, d)}` }];
   if (t === 'whole') {
     const W = rnd(2, 9), D = rnd(2, 9);
@@ -561,15 +572,15 @@ function toMixed(level, ctx = {}) {
     });
   }
   if (t === 'story') {
-    const words = DEN_WORDS[d] ? DEN_WORDS[d][1] : 'חלקים', p = who();
+    const p = who();
     return inp({
-      prompt: `ל${p.n} יש $${N}$ ${d === 2 ? 'חצאים' : words} של פיצה (כל ${DEN_WORDS[d][2] ? 'אחת' : 'אחד'} $${fr(1, d)}$ פיצה). כמה פיצות זה? כתבו כמספר מעורב.`, label: 'פיצות:', answer: F(N, d), note: NOTE_MIXED, want: { form: 'mixed' }, check: { val: `${N}/${d}` },
-      hints: [`$${d}$ חלקים כאלה הם פיצה שלמה. כמה פיצות שלמות אפשר להרכיב מ־$${N}$ חלקים?`, `$${w} * ${d} = ${w * d}$\nונשארים $${r}$ חלקים.`],
+      prompt: `ל${p.n} יש $${N}$ משולשים של פיצה, וכל משולש הוא $${fr(1, d)}$ פיצה. כמה פיצות יש ל${p.n} בסך הכול? כתבו כמספר מעורב.`, label: 'פיצות:', answer: F(N, d), note: NOTE_MIXED, want: { form: 'mixed' }, check: { val: `${N}/${d}` },
+      hints: [`$${d}$ משולשים כאלה הם פיצה שלמה. כמה פיצות שלמות אפשר להרכיב מ־$${N}$ משולשים?`, `$${w} * ${d} = ${w * d}$\nכמה משולשים נשארו?\n$${N} - ${w * d} = ${r}$`],
       solution: sol,
     });
   }
   return inp({
-    prompt: t === 'pic' ? `בציור יש $${fr(N, d)}$ עוגה. כתבו את זה כמספר מעורב.` : `כתבו את $${fr(N, d)}$ כמספר מעורב.`, label: 'מספר מעורב:',
+    prompt: t === 'pic' ? `כל עיגול הוא עוגה שלמה, והחלקים הצבועים הם ביחד $${fr(N, d)}$ עוגה. כתבו את השבר כמספר מעורב.` : `כתבו את $${fr(N, d)}$ כמספר מעורב.`, label: 'מספר מעורב:',
     ...(t === 'pic' ? { visual: wholes(N, d) } : {}), answer: F(N, d), note: NOTE_MIXED, want: { form: 'mixed' }, check: { val: `${N}/${d}` },
     hints: [`כמה פעמים $${d}$ נכנס ב־$${N}$? זה מספר השלמים.`, `$${w} * ${d} = ${w * d}$\nמה נשאר?`, `נשארים:\n$${N} - ${w * d} = ${r}$\nכלומר $${fr(r, d)}$.`],
     solution: sol,
@@ -583,12 +594,12 @@ function ofQty(level, ctx = {}) {
     const [what, total, unit, opts] = pick([['שעה', 60, 'דקות', [2, 3, 4, 5, 6, 10, 12]], ['יום', 24, 'שעות', [2, 3, 4, 6, 8, 12]], ['שנה', 12, 'חודשים', [2, 3, 4, 6]], ['מטר', 100, 'סנטימטרים', [2, 4, 5, 10]]]);
     const b = pick(opts), a = level === 2 ? coprimeTo(b) : coprimeTo(b, 1), s = total / b;
     return inp({
-      prompt: `כמה ${unit} הם $${fr(a, b)}$ ${what}?`, label: `${unit}:`, answer: a * s, check: { val: `${a}/${b}*${total}` },
+      prompt: `כמה ${unit} יש ב־$${fr(a, b)}$ ${what}?`, label: `${unit}:`, answer: a * s, check: { val: `${a}/${b}*${total}` },
       hints: [`ב${what} יש $${total}$ ${unit}.`, `$${fr(1, b)}$ ${what} הם $${s}$ ${unit}:\n$${total} : ${b} = ${s}$`],
       solution: [{ t: `ב${what} יש $${total}$ ${unit}. מחלקים ל־$${b}$ חלקים שווים:` }, { m: `${total} : ${b} = ${s}` }, ...(a > 1 ? [{ t: `לוקחים $${a}$ חלקים כאלה:` }, { m: `${a} * ${s} = ${a * s}` }] : []), { t: `כלומר $${fr(a, b)}$ ${what} הם $${a * s}$ ${unit}.` }],
     });
   }
-  const b = level === 1 ? rnd(2, 5) : rnd(2, 8), s = level === 1 ? rnd(2, 5) : t === 'rest' ? rnd(Math.max(2, Math.ceil(16 / b)), Math.floor(40 / b)) : rnd(2, 12), T = b * s; // בכיתה עד 40 תלמידים
+  const b = level === 1 ? rnd(2, 5) : rnd(2, 8), s = level === 1 ? rnd(2, 5) : t === 'rest' ? rnd(Math.max(2, Math.ceil(16 / b)), Math.floor(40 / b)) : t === 'inverse' ? rnd(Math.max(2, Math.ceil(12 / b)), Math.floor(40 / b)) : t === 'story' ? rnd(Math.max(3, Math.ceil(20 / b)), Math.floor(120 / b)) : rnd(2, 12), T = b * s; // בכיתה עד 40 תלמידים, ובחוג עד 40 ילדים
   const a = t === 'unit' ? 1 : coprimeTo(b), part = a * s;
   const core = [{ t: `מחלקים את $${T}$ ל־$${b}$ חלקים שווים:` }, { m: `${T} : ${b} = ${s}` }, ...(a > 1 ? [{ t: `$${fr(a, b)}$ זה $${a}$ חלקים כאלה:` }, { m: `${a} * ${s} = ${part}` }] : [])];
   if (t === 'unit' || t === 'nonunit') {
@@ -617,9 +628,9 @@ function ofQty(level, ctx = {}) {
   // inverse: חלק ידוע, מוצאים את השלם
   const A = level === 3 ? coprimeTo(b) : 1, P = A * s;
   return inp({
-    prompt: `$${fr(A, b)}$ מהתלמידים בבית הספר הם $${P}$ תלמידים. כמה תלמידים יש בבית הספר?`, label: 'תלמידים:', answer: T, check: { val: `${P}/${A}*${b}` },
-    hints: [A > 1 ? `$${A}$ חלקים הם $${P}$ תלמידים. כמה תלמידים בחלק אחד?` : `חלק אחד מתוך $${b}$ הוא $${P}$ תלמידים.`, A > 1 ? `$${P} : ${A} = ${s}$\nובכל בית הספר יש $${b}$ חלקים כאלה.` : `בכל בית הספר יש $${b}$ חלקים כאלה: $${b} * ${s}$.`],
-    solution: [...(A > 1 ? [{ t: `$${A}$ חלקים (מתוך $${b}$) הם $${P}$ תלמידים, אז בחלק אחד יש:` }, { m: `${P} : ${A} = ${s}` }] : [{ t: `חלק אחד מתוך $${b}$ הוא $${s}$ תלמידים.` }]), { t: `בבית הספר יש $${b}$ חלקים כאלה:` }, { m: `${b} * ${s} = ${T}` }, { ok: `בדיקה: $${fr(A, b)}$ מ־$${T}$ זה $${P}$ ✓` }],
+    prompt: `היום הגיעו לחוג $${P}$ ילדים, והם $${fr(A, b)}$ מכל הילדים שבחוג. כמה ילדים יש בחוג בסך הכול?`, label: 'ילדים:', answer: T, check: { val: `${P}/${A}*${b}` },
+    hints: [A > 1 ? `מחלקים את החוג ל־$${b}$ חלקים שווים. $${A}$ חלקים כאלה הם $${P}$ ילדים. כמה ילדים בחלק אחד?` : `מחלקים את החוג ל־$${b}$ חלקים שווים. חלק אחד הוא $${P}$ ילדים.`, A > 1 ? `$${P} : ${A} = ${s}$\nובכל החוג יש $${b}$ חלקים כאלה.` : `בכל החוג יש $${b}$ חלקים כאלה: $${b} * ${s}$.`],
+    solution: [...(A > 1 ? [{ t: `$${P}$ הילדים שהגיעו הם $${A}$ חלקים מתוך $${b}$. לכן בחלק אחד יש:` }, { m: `${P} : ${A} = ${s}` }] : [{ t: `$${P}$ הילדים שהגיעו הם חלק אחד מתוך $${b}$.` }]), { t: `בכל החוג יש $${b}$ חלקים כאלה:` }, { m: `${b} * ${s} = ${T}` }, { ok: `בדיקה: $${fr(A, b)}$ מ־$${T}$ זה $${P}$ ✓` }],
   });
 }
 
@@ -641,9 +652,9 @@ const range = (a, b) => new Set(Array.from({ length: Math.max(0, b - a) }, (_, i
 /* ---------- שלב 1 · חיבור וחיסור כשהמכנה שווה   (סרטון: 1/4 + 1/4, 2/5 + 1/5, 3/7 − 2/7) ---------- */
 function sameDen(level, ctx = {}) {
   const t = kind(ctx, 'sd', level === 1 ? ['add', 'sub', 'add'] : level === 2 ? ['three', 'storyAdd', 'sub', 'add'] : ['oneMinus', 'storyLeft', 'three', 'sub']);
-  const d = level === 1 ? rnd(3, 9) : rnd(4, 12);
+  const d = /^story/.test(t) ? pick([6, 8, 10, 12]) : level === 1 ? rnd(3, 9) : rnd(4, 12); // פיצה חותכים ל־6 עד 12 משולשים
   const opSol = (terms, ops, r) => [
-    { t: `למכנים יש אותו מספר, $${d}$, אז המכנה נשאר $${d}$ ו${ops.every(o => o === '+') ? 'מחברים' : ops.every(o => o === '-') ? 'מחסרים' : 'מחשבים'} רק את המונים:` },
+    { t: `ל${terms.length > 2 ? 'כל' : 'שני'} השברים יש אותו מכנה, $${d}$. לכן המכנה נשאר $${d}$, ו${ops.every(o => o === '+') ? 'מחברים' : ops.every(o => o === '-') ? 'מחסרים' : 'מחשבים'} רק את המונים:` },
     { m: `${terms.map((a, i) => (i ? ` ${ops[i - 1]} ` : '') + fr(a, d)).join('')} = ${fr(terms.map((a, i) => (i ? ` ${ops[i - 1]} ` : '') + a).join(''), d)} = ${fr(r, d)}` },
     ...tidy(r, d),
   ];
@@ -675,7 +686,7 @@ function sameDen(level, ctx = {}) {
     return inp({
       prompt: `חשבו:\n$1 - ${fr(a, d)}$`, answer: F(d - a, d), want: { simplest: 'nudge' }, check: { val: `1-${a}/${d}` },
       hints: [`שלם אחד הוא $${fr(d, d)}$: כל $${d}$ החלקים.`, `$${fr(d, d)} - ${fr(a, d)}$`],
-      solution: [{ t: `שלם אחד הוא $${fr(d, d)}$. עכשיו למכנים יש אותו מספר:` }, { m: `1 - ${fr(a, d)} = ${fr(d, d)} - ${fr(a, d)} = ${fr(d - a, d)}` }, ...tidy(d - a, d)],
+      solution: [{ t: `שלם אחד הוא $${fr(d, d)}$. עכשיו המכנים שווים:` }, { m: `1 - ${fr(a, d)} = ${fr(d, d)} - ${fr(a, d)} = ${fr(d - a, d)}` }, ...tidy(d - a, d)],
     });
   }
   // סיפור: פיצה
@@ -686,9 +697,9 @@ function sameDen(level, ctx = {}) {
     prompt: `${p1.n} ${g(p1, 'אכל', 'אכלה')} $${fr(a, d)}$ מהפיצה, ו${p2.n} ${g(p2, 'אכל', 'אכלה')} $${fr(b, d)}$ מהפיצה. ${left ? 'איזה חלק מהפיצה נשאר?' : 'איזה חלק מהפיצה נאכל בסך הכול?'}`,
     answer: F(r, d), want: { simplest: 'nudge' }, check: { val: left ? `1-${a}/${d}-${b}/${d}` : `${a}/${d}+${b}/${d}` },
     known: left ? [{ v: F(a + b, d), msg: 'זה החלק שנאכל. השאלה היא כמה מהפיצה נשאר.' }] : [{ v: F(a + b, 2 * d), msg: SAME_DEN_MSG }],
-    hints: [`יחד הם אכלו $${fr(a, d)} + ${fr(b, d)} = ${fr(a + b, d)}$.`, ...(left ? [`הפיצה כולה היא $${fr(d, d)}$. כמה נשאר?`] : [])],
+    hints: [`כמה נאכל בסך הכול?\n$${fr(a, d)} + ${fr(b, d)} = ${fr(a + b, d)}$`, ...(left ? [`הפיצה כולה היא $${fr(d, d)}$. כמה נשאר?`] : [])],
     solution: left
-      ? [{ m: `${fr(a, d)} + ${fr(b, d)} = ${fr(a + b, d)}` }, { t: `הפיצה כולה היא $${fr(d, d)}$, ולכן נשאר:` }, { m: `${fr(d, d)} - ${fr(a + b, d)} = ${fr(r, d)}` }, ...tidy(r, d)]
+      ? [{ t: 'קודם מחשבים כמה נאכל:' }, { m: `${fr(a, d)} + ${fr(b, d)} = ${fr(a + b, d)}` }, { t: `הפיצה כולה היא $${fr(d, d)}$, ולכן נשאר:` }, { m: `${fr(d, d)} - ${fr(a + b, d)} = ${fr(r, d)}` }, ...tidy(r, d)]
       : opSol([a, b], ['+'], r),
   });
 }
@@ -703,6 +714,7 @@ function multiplesLine(dens, L) {
   const D = Math.max(...dens), mult = [];
   for (let m = D; m <= L; m += D) mult.push(m);
   const others = dens.filter(x => x !== D);
+  if (L === D) return [{ t: `המכנה הגדול הוא $${D}$, והוא מתחלק גם ב־$${others.join('$ וגם ב־$')}$. לכן הוא עצמו המכנה המשותף הקטן ביותר: $${L}$.` }];
   return [{ t: `רושמים את הכפולות של המכנה הגדול, $${D}$: $${mult.join(', ')}$.` }, { t: `הכפולה הראשונה שמתחלקת גם ב־$${others.join('$ וגם ב־$')}$ היא $${L}$. זה המכנה המשותף הקטן ביותר.` }];
 }
 function lcd(level, ctx = {}) {
@@ -716,7 +728,7 @@ function lcd(level, ctx = {}) {
       prompt: `מהו המכנה המשותף הקטן ביותר של השברים ${dens.map((b, i) => `$${fr(nums[i], b)}$`).join(dens.length === 3 ? ', ' : ' ו־').replace(/, (\$[^$]*\$)$/, ' ו־$1')}?`,
       label: 'המכנה המשותף:', answer: L, check: { val: String(dens.reduce(lcm)) },
       known: wrongs.map(v => ({ v: F(v), msg: 'זה מכנה משותף, אבל לא הקטן ביותר. חפשו מספר קטן יותר שכל המכנים נכנסים בו.' })),
-      hints: [`מחפשים את המספר הקטן ביותר ש־$${dens.join('$, $')}$ נכנסים בו בלי שארית.`, `רושמים את הכפולות של $${Math.max(...dens)}$ ובודקים כל אחת.`],
+      hints: [`מחפשים את המספר הקטן ביותר ש־$${dens.slice(0, -1).join('$, $')}$ ו־$${dens[dens.length - 1]}$ נכנסים בו בלי שארית.`, `רושמים את הכפולות של $${Math.max(...dens)}$ ובודקים כל אחת.`],
       solution: multiplesLine(dens, L),
     });
   }
@@ -752,10 +764,10 @@ function addSteps(a, b, c, d, op) {
   const L = lcm(b, d), A = a * (L / b), C = c * (L / d), R = op === '+' ? A + C : A - C;
   const S = [];
   if (b !== d) {
-    S.push({ t: `המכנים שונים. המכנה המשותף הקטן ביותר של $${b}$ ו־$${d}$ הוא $${L}$.${b === L || d === L ? ` (המכנה $${L}$ כבר מתאים.)` : ''}` });
+    S.push({ t: b === L || d === L ? `המכנים שונים. $${Math.min(b, d)}$ נכנס ב־$${L}$, ולכן המכנה המשותף הוא $${L}$, ומשנים רק את אחד השברים:` : `המכנים שונים. המכנה המשותף הקטן ביותר של $${b}$ ו־$${d}$ הוא $${L}$:` });
     [expandLine(a, b, L), expandLine(c, d, L)].filter(Boolean).forEach(x => S.push(x));
-    S.push({ t: `עכשיו המכנים שווים, אז ${op === '+' ? 'מחברים' : 'מחסרים'} את המונים:` });
-  } else S.push({ t: `המכנים שווים, אז ${op === '+' ? 'מחברים' : 'מחסרים'} את המונים:` });
+    S.push({ t: `עכשיו המכנים שווים, ולכן ${op === '+' ? 'מחברים' : 'מחסרים'} רק את המונים:` });
+  } else S.push({ t: `המכנים שווים, ולכן ${op === '+' ? 'מחברים' : 'מחסרים'} רק את המונים:` });
   S.push({ m: `${fr(a, b)} ${op} ${fr(c, d)} = ${fr(A, L)} ${op} ${fr(C, L)} = ${fr(R, L)}`.replace(`${fr(a, b)} ${op} ${fr(c, d)} = ${fr(a, b)} ${op} ${fr(c, d)} = `, `${fr(a, b)} ${op} ${fr(c, d)} = `) });
   return { L, A, C, R, steps: [...S, ...tidy(R, L)] };
 }
@@ -765,7 +777,8 @@ function diffDen(level, ctx = {}) {
   const type = t === 'story' ? (level === 3 ? 'lcm' : 'coprime') : t.replace('Sub', '');
   let b, d, a, c;
   for (;;) {
-    [b, d] = twoDens(type); a = coprimeTo(b); c = coprimeTo(d);
+    [b, d] = t === 'story' ? shuffle(pick(level === 3 ? [[4, 10], [3, 4], [4, 5], [5, 8]] : [[2, 3], [3, 4], [2, 5], [4, 5]])) : twoDens(type); // מידות של ליטר וקילומטר
+    a = coprimeTo(b); c = coprimeTo(d);
     const v = sub ? F(a, b).sub(F(c, d)) : F(a, b).add(F(c, d));
     if (sub ? v.valueOf() > 0 : v.valueOf() < 1) break;
   }
@@ -774,7 +787,7 @@ function diffDen(level, ctx = {}) {
   if (t === 'story') {
     const p = who();
     const prompt = sub
-      ? `בבקבוק היו $${fr(a, b)}$ ליטר מיץ. ${p.n} ${g(p, 'שתה', 'שתתה')} $${fr(c, d)}$ ליטר. כמה מיץ נשאר בבקבוק?`
+      ? `פתחו בקבוק שיש בו $${fr(a, b)}$ ליטר מיץ, ו${p.n} ${g(p, 'שתה', 'שתתה')} ממנו $${fr(c, d)}$ ליטר. כמה ליטר מיץ נשאר בבקבוק?`
       : `${p.n} ${g(p, 'הלך', 'הלכה')} $${fr(a, b)}$ ק״מ, ואחר כך עוד $${fr(c, d)}$ ק״מ. כמה ק״מ ${g(p, 'הלך', 'הלכה')} בסך הכול?`;
     return inp({
       prompt, label: sub ? 'ליטר:' : 'ק״מ:', answer: ans, want: { simplest: 'nudge' }, check: { val: `${a}/${b}${op}${c}/${d}` }, known,
@@ -784,7 +797,7 @@ function diffDen(level, ctx = {}) {
   }
   return inp({
     prompt: `חשבו:\n$${fr(a, b)} ${op} ${fr(c, d)}$`, answer: ans, want: { simplest: 'nudge' }, check: { val: `${a}/${b}${op}${c}/${d}` }, known,
-    hints: ['קודם מביאים את שני השברים למכנה משותף.', `המכנה המשותף הקטן ביותר של $${b}$ ו־$${d}$ הוא $${L}$.`, [b !== L ? `$${fr(a, b)} = ${fr(a * (L / b), L)}$` : '', d !== L ? `$${fr(c, d)} = ${fr(c * (L / d), L)}$` : ''].filter(Boolean).join('\n')],
+    hints: ['קודם כותבים את שני השברים עם אותו מכנה (מכנה משותף).', `המכנה המשותף הקטן ביותר של $${b}$ ו־$${d}$ הוא $${L}$.`, [b !== L ? `$${fr(a, b)} = ${fr(a * (L / b), L)}$` : '', d !== L ? `$${fr(c, d)} = ${fr(c * (L / d), L)}$` : ''].filter(Boolean).join('\n')],
     solution: steps,
   });
 }
@@ -818,11 +831,11 @@ function mixedOps(level, ctx = {}) {
   let b, d, a, c, w1, w2, ok;
   do {
     const type = /Same|carry|borrow|story/.test(t) ? (level === 3 && Math.random() < 0.4 && t !== 'story' ? 'contained' : 'same') : Math.random() < 0.5 ? 'contained' : 'coprime';
-    [b, d] = twoDens(type); a = coprimeTo(b); c = coprimeTo(d);
+    [b, d] = t === 'story' ? pick([[3, 3], [4, 4], [5, 5], [8, 8], [10, 10]]) : twoDens(type); a = coprimeTo(b); c = coprimeTo(d); // בסיפור: מידות של ליטר וקילומטר
     w1 = rnd(isSub ? 2 : 1, level === 1 ? 6 : 9); w2 = rnd(1, isSub ? w1 - 1 : (level === 1 ? 6 : 9));
     const fa = F(a, b), fc = F(c, d), sumF = fa.add(fc), res = isSub ? F(w1).add(fa).sub(F(w2).add(fc)) : F(w1).add(fa).add(F(w2).add(fc));
     const carry = sumF.valueOf() > 1, borrow = fa.valueOf() < fc.valueOf();
-    ok = !res.isInt() && res.valueOf() > 0 && (isSub ? (t === 'borrow' || t === 'story' ? borrow : !borrow) : (t === 'carry' ? carry : t === 'story' ? true : !carry));
+    ok = !res.isInt() && res.valueOf() > 1 && (isSub ? (t === 'borrow' || t === 'story' ? borrow : !borrow) : (t === 'carry' ? carry : t === 'story' ? true : !carry));
   } while (!ok);
   const fa = F(a, b), fc = F(c, d), ans = isSub ? F(w1).add(fa).sub(F(w2).add(fc)) : F(w1).add(fa).add(F(w2).add(fc));
   const A = mixed(w1, a, b), C = mixed(w2, c, d), op = isSub ? '-' : '+', L = lcm(b, d);
@@ -830,23 +843,23 @@ function mixedOps(level, ctx = {}) {
   const borrowNeeded = isSub && fa.valueOf() < fc.valueOf();
   if (borrowNeeded) {
     const N1 = w1 * b + a, N2 = w2 * d + c;
-    sol = [{ t: `$${fr(a, b)}$ קטן מ־$${fr(c, d)}$, אז נהפוך את שני המספרים לשברים מדומים:` }, { m: `${A} = ${fr(N1, b)}` }, { m: `${C} = ${fr(N2, d)}` }, ...addSteps(N1, b, N2, d, '-').steps];
+    sol = [{ t: `$${fr(a, b)}$ קטן מ־$${fr(c, d)}$, ולכן אי אפשר לחסר את השברים לחוד. הופכים את שני המספרים לשברים מדומים:` }, { m: `${A} = ${fr(N1, b)}` }, { m: `${C} = ${fr(N2, d)}` }, ...addSteps(N1, b, N2, d, '-').steps];
   } else {
     const W = isSub ? w1 - w2 : w1 + w2, part = addSteps(a, b, c, d, op), fracPart = F(part.R, part.L);
     sol = [{ t: `${isSub ? 'מחסרים' : 'מחברים'} את השלמים לחוד ואת השברים לחוד.` }, { m: `${w1} ${op} ${w2} = ${W}` }, ...part.steps.filter(s => !(s.t && /גדול מ־1/.test(s.t)) && !(s.m && s.m.startsWith(`${M(fracPart)} = ${MX(fracPart)}`)))];
     if (fracPart.valueOf() > 1) {
       const extra = fracPart.sub(1);
-      sol.push({ t: 'השברים יחד יוצאים יותר משלם:' }, { m: `${M(fracPart)} = ${MX(fracPart)}` }, { t: 'אז מעבירים שלם אחד לשלמים:' }, { m: `${W} + ${MX(fracPart)} = ${W + 1}${M(extra)}` });
+      sol.push({ t: 'השברים יחד הם יותר משלם אחד:' }, { m: `${M(fracPart)} = ${MX(fracPart)}` }, { t: `מוסיפים את זה ל־$${W}$ השלמים:` }, { m: `${W} + ${MX(fracPart)} = ${W + 1}${M(extra)}` });
     } else sol.push({ m: `${A} ${op} ${C} = ${MX(ans)}` });
   }
   const base = { answer: ans, note: NOTE_MIXED, want: { simplest: 'nudge', mixedNudge: true }, check: { val: `(${w1}+${a}/${b})${op}(${w2}+${c}/${d})` } };
   const hints = borrowNeeded
-    ? [`$${fr(a, b)}$ קטן מ־$${fr(c, d)}$, אז אי אפשר לחסר את השברים לחוד. כדאי להפוך את שני המספרים לשברים מדומים.`, `$${A} = ${fr(w1 * b + a, b)}$\n$${C} = ${fr(w2 * d + c, d)}$`]
+    ? [`$${fr(a, b)}$ קטן מ־$${fr(c, d)}$, ולכן אי אפשר לחסר את השברים לחוד. כדאי להפוך את שני המספרים לשברים מדומים.`, `$${A} = ${fr(w1 * b + a, b)}$\n$${C} = ${fr(w2 * d + c, d)}$`]
     : [`${isSub ? 'מחסרים' : 'מחברים'} את השלמים לחוד ואת השברים לחוד.`, b === d ? `השברים: $${fr(a, b)} ${op} ${fr(c, d)}$` : `לשברים צריך מכנה משותף: $${L}$.`];
   if (t === 'story') {
     const p = who(), q = who(p);
     const prompt = isSub
-      ? `בבקבוק גדול היו $${A}$ ליטר מים. בטיול שתו $${C}$ ליטר. כמה ליטר מים נשארו?`
+      ? `לטיול לקחו מכל עם $${A}$ ליטר מים, ושתו ממנו $${C}$ ליטר. כמה ליטר מים נשארו במכל?`
       : `${p.n} ${g(p, 'רכב', 'רכבה')} על אופניים $${A}$ ק״מ לבית הספר, ואחר כך $${C}$ ק״מ לבית של ${q.n}. כמה ק״מ ${g(p, 'רכב', 'רכבה')} בסך הכול?`;
     return inp({ ...base, prompt, label: isSub ? 'ליטר:' : 'ק״מ:', hints, solution: [{ m: `${A} ${op} ${C}` }, ...sol] });
   }
@@ -881,7 +894,7 @@ function wholeTimes(level, ctx = {}) {
   else { d = pick([2, 3, 4, 8]); a = coprimeTo(d); k = rnd(2, 6); } // סיפור: כוסות במתכון
   if (t === 'story') {
     return inp({
-      prompt: `לכל עוגה צריך $${fr(a, d)}$ כוס קמח. כמה כוסות קמח צריך ל־$${k}$ עוגות?`, label: 'כוסות:', answer: F(k * a, d), want: { simplest: 'nudge' }, check: { val: `${k}*${a}/${d}` }, known: known(k, a, d),
+      prompt: `לכל עוגה צריך $${fr(a, d)}$ כוס שמן. כמה כוסות שמן צריך ל־$${k}$ עוגות?`, label: 'כוסות:', answer: F(k * a, d), want: { simplest: 'nudge' }, check: { val: `${k}*${a}/${d}` }, known: known(k, a, d),
       hints: [`זה התרגיל $${k} * ${fr(a, d)}$.`, `$${k}$ פעמים $${fr(a, d)}$ זה $${fr(k * a, d)}$.`],
       solution: [{ m: `${k} * ${fr(a, d)}` }, ...timesSol(k, a, d)],
     });
@@ -911,7 +924,7 @@ function fracTimes(level, ctx = {}) {
     const k = pick([2, 2, 3, 4]), b = rnd(2, 9), a = coprimeTo(b), word = { 2: 'חצי', 3: 'שליש', 4: 'רבע' }[k];
     return inp({
       prompt: `כמה זה ${word} מ־$${fr(a, b)}$?`, answer: F(a, k * b), want: { simplest: 'nudge' }, check: { val: `${a}/${b}/${k}` },
-      hints: [`${word} מ־משהו זה $${fr(1, k)}$ כפול המשהו.`, `$${fr(1, k)} * ${fr(a, b)}$`],
+      hints: [`כדי למצוא ${word} ממספר, כופלים אותו ב־$${fr(1, k)}$.`, `$${fr(1, k)} * ${fr(a, b)}$`],
       solution: [{ t: `${word} מ־$${fr(a, b)}$ זה:` }, ...mulSol(1, k, a, b)],
     });
   }
@@ -924,8 +937,9 @@ function fracTimes(level, ctx = {}) {
     });
   }
   let a, b, c, d;
+  const cake = t === 'story' && Math.random() < 0.5;
   if (t === 'basic' || t === 'story') {
-    do { b = rnd(2, 9); d = rnd(2, 9); a = coprimeTo(b); c = coprimeTo(d); } while (gcd(a, d) > 1 || gcd(c, b) > 1 || (t === 'story' && Math.random() < 0.5 && gcd(c, b) === 1 && level === 3));
+    do { b = cake ? pick([2, 3, 4, 6, 8]) : rnd(2, 9); d = cake ? pick([2, 3, 4]) : rnd(2, 9); a = coprimeTo(b); c = coprimeTo(d); } while ((t === 'basic' || level === 2) && (gcd(a, d) > 1 || gcd(c, b) > 1));
   } else if (t === 'cancel') {
     do { b = rnd(2, 9); d = rnd(2, 9); a = coprimeTo(b); c = coprimeTo(d); } while (gcd(a, d) === 1 && gcd(c, b) === 1);
   } else { // bigCancel
@@ -936,10 +950,14 @@ function fracTimes(level, ctx = {}) {
     }
   }
   if (t === 'story') {
+    const p = who(), of = `$${fr(c, d)}$ מתוך $${fr(a, b)}$`;
     return inp({
-      prompt: `$${fr(a, b)}$ מהגינה מכוסה בפרחים, ו־$${fr(c, d)}$ מהפרחים אדומים. איזה חלק מכל הגינה מכוסה בפרחים אדומים?`, answer: F(a * c, b * d), want: { simplest: 'nudge' }, check: { val: `${a}/${b}*${c}/${d}` },
-      hints: [`$${fr(c, d)}$ מתוך $${fr(a, b)}$ זה $${fr(c, d)} * ${fr(a, b)}$.`],
-      solution: [{ t: `החלק של הפרחים האדומים: $${fr(c, d)}$ מתוך $${fr(a, b)}$ מהגינה.` }, ...mulSol(a, b, c, d)],
+      prompt: cake
+        ? `בקופסה יש $${fr(a, b)}$ עוגה. ${p.n} ${g(p, 'אכל', 'אכלה')} $${fr(c, d)}$ ממה שיש בקופסה. איזה חלק מעוגה שלמה ${g(p, 'הוא אכל', 'היא אכלה')}?`
+        : `ב־$${fr(a, b)}$ מהגינה יש פרחים, וב־$${fr(c, d)}$ מהחלק הזה הפרחים אדומים. באיזה חלק מכל הגינה יש פרחים אדומים?`,
+      answer: F(a * c, b * d), want: { simplest: 'nudge' }, check: { val: `${a}/${b}*${c}/${d}` },
+      hints: [`מחפשים כמה זה ${of}.`, `כמה זה ${of}? כופלים:\n$${fr(c, d)} * ${fr(a, b)}$`],
+      solution: [{ t: `${cake ? `${p.n} ${g(p, 'אכל', 'אכלה')} ${of} עוגה.` : `הפרחים האדומים הם ב־${of} מהגינה.`} כדי לחשב כמה זה, כופלים.` }, ...mulSol(c, d, a, b)],
     });
   }
   return inp({
@@ -952,21 +970,21 @@ function fracTimes(level, ctx = {}) {
 /* ---------- שלב 8 · חילוק שברים   (סרטון: לחלק בשבר זה לכפול בהופכי; 7/8 : 1/4 = 7/2; 2 : 1/3 = 6) ---------- */
 function fracDiv(level, ctx = {}) {
   const t = kind(ctx, 'dv', level === 1 ? ['recip', 'wholeByUnit', 'recip'] : level === 2 ? ['fracByFrac', 'fracByWhole', 'wholeByFrac', 'wholeByUnit'] : ['mixed', 'story', 'fracByFrac', 'wholeByFrac']);
-  const RECIP = 'לחלק בשבר זה לכפול בהופכי שלו: הופכים את השבר השני (המונה והמכנה מתחלפים), וכופלים.';
-  const divSol = (a, b, c, d) => [{ t: `לחלק בשבר זה לכפול בהופכי שלו. ההופכי של $${fr(c, d)}$ הוא $${fr(d, c)}$:` }, { m: `${fr(a, b)} : ${fr(c, d)} = ${fr(a, b)} * ${fr(d, c)} = ${fr(`${a} * ${d}`, `${b} * ${c}`)} = ${fr(a * d, b * c)}` }, ...tidy(a * d, b * c), ...crossSteps(a, b, d, c)];
-  const noFlip = (a, b, c, d) => [{ v: F(a * c, b * d), msg: 'בחילוק לא כופלים בשבר עצמו, אלא בהופכי שלו (המונה והמכנה מתחלפים).' }];
+  const RECIP = 'במקום לחלק בשבר, כופלים בהופכי שלו. ההופכי הוא השבר שמקבלים כשמחליפים בין המונה למכנה.';
+  const divSol = (a, b, c, d) => [{ t: `במקום לחלק ב־$${fr(c, d)}$, כופלים בהופכי שלו. מחליפים בין המונה למכנה, וההופכי הוא $${fr(d, c)}$:` }, { m: `${fr(a, b)} : ${fr(c, d)} = ${fr(a, b)} * ${fr(d, c)} = ${fr(`${a} * ${d}`, `${b} * ${c}`)} = ${fr(a * d, b * c)}` }, ...tidy(a * d, b * c), ...crossSteps(a, b, d, c)];
+  const noFlip = (a, b, c, d) => [{ v: F(a * c, b * d), msg: 'בחילוק לא כופלים בשבר עצמו, אלא בהופכי שלו: קודם מחליפים בו בין המונה למכנה.' }];
   if (t === 'recip') {
     const form = level === 1 ? pick(['frac', 'frac', 'whole']) : pick(['frac', 'mixed']);
     if (form === 'whole') {
       const k = rnd(2, 12);
-      return inp({ prompt: `מה ההופכי של $${k}$?`, answer: F(1, k), note: NOTE_FRAC, check: { val: `1/${k}` }, hints: [`$${k}$ זה כמו $${fr(k, 1)}$.`, 'הופכים את השבר: המונה והמכנה מתחלפים.'], solution: [{ m: `${k} = ${fr(k, 1)}` }, { t: 'הופכים את המונה והמכנה:' }, { m: fr(1, k) }, { ok: `בדיקה: $${k} * ${fr(1, k)} = 1$ ✓` }] });
+      return inp({ prompt: `מה ההופכי של $${k}$?`, answer: F(1, k), note: NOTE_FRAC, check: { val: `1/${k}` }, hints: [`כותבים את $${k}$ כשבר: $${fr(k, 1)}$.`, 'כדי למצוא את ההופכי, מחליפים בין המונה למכנה.'], solution: [{ t: 'כותבים את המספר השלם כשבר שהמכנה שלו הוא $1$:' }, { m: `${k} = ${fr(k, 1)}` }, { t: 'מחליפים בין המונה למכנה, וזה ההופכי:' }, { m: fr(1, k) }, { ok: `בדיקה: $${k} * ${fr(1, k)} = 1$ ✓` }] });
     }
     if (form === 'mixed') {
       const d = rnd(2, 7), n = coprimeTo(d), w = rnd(1, 4), N = w * d + n;
-      return inp({ prompt: `מה ההופכי של $${mixed(w, n, d)}$?`, answer: F(d, N), note: NOTE_FRAC, check: { val: `1/(${w}+${n}/${d})` }, hints: ['קודם כותבים את המספר המעורב כשבר מדומה.', `$${mixed(w, n, d)} = ${fr(N, d)}$. עכשיו הופכים.`], solution: [{ m: `${mixed(w, n, d)} = ${fr(N, d)}` }, { t: 'הופכים את המונה והמכנה:' }, { m: fr(d, N) }] });
+      return inp({ prompt: `מה ההופכי של $${mixed(w, n, d)}$?`, answer: F(d, N), note: NOTE_FRAC, check: { val: `1/(${w}+${n}/${d})` }, hints: ['קודם כותבים את המספר המעורב כשבר מדומה.', `$${mixed(w, n, d)} = ${fr(N, d)}$\nעכשיו מחליפים בין המונה למכנה.`], solution: [{ t: 'כותבים את המספר המעורב כשבר מדומה:' }, { m: `${mixed(w, n, d)} = ${fr(N, d)}` }, { t: 'מחליפים בין המונה למכנה, וזה ההופכי:' }, { m: fr(d, N) }] });
     }
     const b = rnd(2, 12), a = coprimeTo(b);
-    return inp({ prompt: `מה ההופכי של $${fr(a, b)}$?`, answer: F(b, a), check: { val: `${b}/${a}` }, hints: ['כדי למצוא הופכי, מחליפים בין המונה למכנה.'], solution: [{ t: 'מחליפים בין המונה למכנה:' }, { m: `${fr(a, b)} \u2192 ${fr(b, a)}` }, ...(a > 1 && b > a ? [{ t: `אפשר לכתוב את זה גם כמספר מעורב: $${MX(F(b, a))}$.` }] : []), { ok: `בדיקה: $${fr(a, b)} * ${fr(b, a)} = 1$ ✓` }] });
+    return inp({ prompt: `מה ההופכי של $${fr(a, b)}$?`, answer: F(b, a), check: { val: `${b}/${a}` }, hints: ['כדי למצוא את ההופכי של שבר, מחליפים בין המונה למכנה.'], solution: [{ t: 'מחליפים בין המונה למכנה, וזה ההופכי:' }, { m: `${fr(a, b)} \u2192 ${fr(b, a)}` }, ...(a > 1 && b > a ? [{ t: `אפשר לכתוב את זה גם כמספר מעורב: $${MX(F(b, a))}$.` }] : []), { ok: `בדיקה: $${fr(a, b)} * ${fr(b, a)} = 1$ ✓` }] });
   }
   if (t === 'wholeByUnit') {
     const d = rnd(2, level === 1 ? 4 : 8), k = rnd(2, level === 1 ? 3 : 6);
@@ -986,16 +1004,16 @@ function fracDiv(level, ctx = {}) {
     });
   }
   if (t === 'wholeByFrac' || t === 'story') {
-    d = rnd(2, 9); c = coprimeTo(d, 2 <= d - 1 ? 2 : 1); const k = c * rnd(1, 4) * (t === 'story' ? 1 : pick([1, 1, 2]));
-    const wholeK = t === 'story' ? c * rnd(1, 4) : k;
+    if (t === 'story') [c, d] = pick([[1, 2], [1, 4], [3, 4], [2, 3], [2, 5], [3, 5], [3, 10]]); // מידות של ליטר ומטר
+    else { d = rnd(2, 9); c = coprimeTo(d, 2 <= d - 1 ? 2 : 1); }
+    const k = c * rnd(1, 4) * pick([1, 1, 2]);
     if (t === 'story') {
-      const [what, unit] = pick([['ליטר מיץ', 'בקבוקים של'], ['מטר של חבל', 'חתיכות של']]);
-      const K = wholeK, ansS = F(K * d, c);
+      const juice = Math.random() < 0.5, K = c * rnd(1, 4), ansS = F(K * d, c);
       return inp({
-        prompt: what === 'ליטר מיץ' ? `יש $${K}$ ליטר מיץ. כמה בקבוקים של $${fr(c, d)}$ ליטר אפשר למלא?` : `חבל באורך $${K}$ מטר חותכים לחתיכות של $${fr(c, d)}$ מטר. כמה חתיכות יוצאות?`,
-        label: what === 'ליטר מיץ' ? 'בקבוקים:' : 'חתיכות:', answer: ansS, want: { simplest: 'nudge' }, check: { val: `${K}/(${c}/${d})` }, known: noFlip(K, 1, c, d),
+        prompt: juice ? `בסיר יש $${K}$ ליטר מיץ. ממלאים ממנו בקבוקים של $${fr(c, d)}$ ליטר. כמה בקבוקים אפשר למלא?` : `חבל באורך $${K}$ מטר חותכים לחתיכות של $${fr(c, d)}$ מטר. כמה חתיכות יוצאות?`,
+        label: juice ? 'בקבוקים:' : 'חתיכות:', answer: ansS, want: { simplest: 'nudge' }, check: { val: `${K}/(${c}/${d})` }, known: noFlip(K, 1, c, d),
         hints: [`זה התרגיל $${K} : ${fr(c, d)}$: כמה פעמים $${fr(c, d)}$ נכנס ב־$${K}$?`, `$${K} : ${fr(c, d)} = ${K} * ${fr(d, c)}$`],
-        solution: [{ m: `${K} : ${fr(c, d)}` }, ...divSol(K, 1, c, d).map(s => (s.m ? { m: s.m.replaceAll(fr(K, 1), String(K)) } : s))],
+        solution: [{ t: `בודקים כמה פעמים $${fr(c, d)}$ נכנס ב־$${K}$:` }, { m: `${K} : ${fr(c, d)}` }, ...divSol(K, 1, c, d).map(s => (s.m ? { m: s.m.replaceAll(fr(K, 1), String(K)) } : s))],
       });
     }
     return inp({
@@ -1027,6 +1045,8 @@ function fracDiv(level, ctx = {}) {
 // "1 חלקים" ← "חלק אחד", וכדומה
 const FRAC_ONE = { חצאים: 'חצי אחד', שלישים: 'שליש אחד', רבעים: 'רבע אחד', חמישיות: 'חמישית אחת', שישיות: 'שישית אחת', שביעיות: 'שביעית אחת', שמיניות: 'שמינית אחת', תשיעיות: 'תשיעית אחת', עשיריות: 'עשירית אחת' };
 const ONE = [
+  [/נשארו \$1\$ משולשים/g, 'נשאר משולש אחד'], [/נשארו \$1\$ (חתיכות|קוביות|פרוסות)/g, (_, w) => `נשארה ${{ חתיכות: 'חתיכה', קוביות: 'קובייה', פרוסות: 'פרוסה' }[w]} אחת`],
+  [/\$1\$ ליטר/g, 'ליטר אחד'], [/\$1\$ מטר/g, 'מטר אחד'],
   [/ו־\$1\$ מהם צבועים/g, 'ואחד מהם צבוע'], [/ו־\$1\$ מהם לא צבועים/g, 'ואחד מהם לא צבוע'], [/ו־\$1\$ מהן צבועות/g, 'ואחת מהן צבועה'],
   [/ו־\$1\$ מהם/g, 'ואחד מהם'], [/ו־\$1\$ מהן/g, 'ואחת מהן'], [/\$1\$ מהם/g, 'אחד מהם'], [/\$1\$ מהן/g, 'אחת מהן'],
   [/נאכלו \$1\$ חתיכות/g, 'נאכלה חתיכה אחת'], [/\$1\$ פעמים/g, 'פעם אחת'], [/\$1\$ שלמים הם/g, 'שלם אחד הוא'], [/\$1\$ שלמים/g, 'שלם אחד'],
@@ -1048,21 +1068,232 @@ export const TEST_PLAN_A = [['numDen', 2], ['parts', 3], ['equiv', 2], ['simplif
 export const GEN_B = wrapAll({ sameDen, lcd, diffDen, sumOver1, mixedOps, wholeTimes, fracTimes, fracDiv });
 export const TEST_PLAN_B = [['sameDen', 2], ['lcd', 2], ['diffDen', 3], ['sumOver1', 2], ['mixedOps', 3], ['wholeTimes', 2], ['fracTimes', 3], ['fracDiv', 2], ['diffDen', 2], ['fracDiv', 3]];
 
+/* ======================================================================
+   הסברים קצרים מתחת לסרטונים: מה שצריך לתרגול, ומה שהסרטון לא אומר או אומר בדרך ארוכה.
+   בשלבים שהסרטון ומשפט הפתיחה כבר אומרים הכול אין הסבר (א׳ 5, ב׳ 4).
+   ====================================================================== */
+const LESSON_A = {
+  numDen: [
+    { svg: shape(4, 3, { type: 'pie', aria: 'עוגה שחולקה ל־4 חתיכות שוות, ו־3 מהן צבועות' }) },
+    { t: 'העוגה חולקה ל־$4$ חתיכות שוות, ולכן המכנה הוא $4$. נאכלו $3$ חתיכות, ולכן המונה הוא $3$:' },
+    { m: '{3/4}' },
+    { t: 'אפשר לזכור את זה כך: "למנות" זה לספור, והמונה סופר כמה חלקים לקחו.' },
+    { h: 'איך קוראים שבר?' },
+    { t: 'לכל חלק יש שם, לפי מספר החלקים השווים שחילקו אליהם:' },
+    { table: { head: ['מספר החלקים', 'השם של כל חלק', 'כותבים'], rows: [['$2$', 'חצי', '${1/2}$'], ['$3$', 'שליש', '${1/3}$'], ['$4$', 'רבע', '${1/4}$'], ['$5$', 'חמישית', '${1/5}$'], ['$6$', 'שישית', '${1/6}$'], ['$7$', 'שביעית', '${1/7}$'], ['$8$', 'שמינית', '${1/8}$'], ['$9$', 'תשיעית', '${1/9}$'], ['$10$', 'עשירית', '${1/10}$']] } },
+    { t: 'קודם אומרים כמה חלקים לקחו, ואחר כך את השם של החלק. למשל, לשבר הזה קוראים "שתי חמישיות":' },
+    { m: '{2/5}' },
+  ],
+  parts: [
+    { svg: shape(5, 3, { type: 'poly', aria: 'מחומש שמחולק ל־5 חתיכות שוות, ו־3 מהן צבועות' }) },
+    { t: 'סופרים את **כל** החלקים השווים, גם את אלה שלא צבועים: יש $5$, וזה המכנה. אחר כך סופרים את החלקים הצבועים: יש $3$, וזה המונה.' },
+    { m: '{3/5}' },
+    { h: 'גם קבוצה יכולה להיות השלם' },
+    { t: 'בשקית יש $7$ סוכריות, ו־$2$ מהן אדומות. השלם הוא כל הסוכריות שבשקית, ולכן המכנה הוא $7$. החלק של הסוכריות האדומות הוא:' },
+    { m: '{2/7}' },
+    { h: 'שבר על ישר המספרים' },
+    { svg: fracLine(4, 1, F(3, 4), { aria: 'ישר מספרים מ־0 עד 1, מחולק ל־4 חלקים שווים, ונקודה אחרי 3 חלקים' }) },
+    { t: 'כאן השלם הוא הקטע מ־$0$ עד $1$, והוא מחולק ל־$4$ חלקים שווים. מ־$0$ עד הנקודה יש $3$ חלקים, ולכן הנקודה מסמנת את השבר:' },
+    { m: '{3/4}' },
+  ],
+  equiv: [
+    { svg: bars([{ d: 2, on: 1, lab: '1/2' }, { d: 4, on: 2, lab: '2/4' }, { d: 8, on: 4, lab: '4/8' }], { labels: true, aria: 'חצי, שני רבעים וארבע שמיניות: אותה כמות' }) },
+    { t: 'בכל הפסים צבועה אותה כמות. בכל פעם חתכנו כל חלק לשניים, ולכן יש פי $2$ חלקים בסך הכול, וגם פי $2$ חלקים צבועים:' },
+    { m: '{1/2} = {1 * 2/2 * 2} = {2/4}' },
+    { h: 'איך מוצאים מספר חסר?' },
+    { m: '{5/12} = {?/36}' },
+    { t: 'קודם בודקים במה כפלו את המכנה: כפלו את $12$ ב־$3$ וקיבלו $36$. כדי שהשבר יישאר שווה, כופלים גם את המונה ב־$3$:' },
+    { m: '5 * 3 = 15' },
+    { t: 'לכן המספר החסר הוא $15$:' },
+    { m: '{5/12} = {15/36}' },
+    { h: 'כופלים, ולא מחברים' },
+    { t: 'אם מוסיפים את אותו מספר למונה ולמכנה, מקבלים שבר אחר. למשל, אם מוסיפים $1$ למונה ולמכנה של ${1/2}$ מקבלים ${2/3}$, וזה יותר מחצי.' },
+  ],
+  simplify: [
+    { t: 'לא חייבים למצוא מיד את המספר הגדול ביותר שאפשר לחלק בו. אפשר גם לצמצם בכמה צעדים קטנים. כאן מחלקים בכל צעד ב־$2$:' },
+    { m: '{48/64} = {24/32} = {12/16} = {6/8} = {3/4}' },
+    { t: 'את $3$ ואת $4$ כבר אי אפשר לחלק באותו מספר (חוץ מ־$1$), ולכן השבר **מצומצם עד הסוף**.' },
+    { h: 'איך יודעים במה אפשר לחלק?' },
+    { t: 'אם שני המספרים זוגיים, אפשר לחלק את שניהם ב־$2$.' },
+    { t: 'אם שניהם נגמרים ב־$0$ או ב־$5$, אפשר לחלק את שניהם ב־$5$.' },
+    { t: 'בכל מקרה אחר מנסים לחלק ב־$3$, ואחר כך ב־$7$.' },
+    { h: 'מילים ששומעים בסרטון' },
+    { t: '**לפשט** שבר זה לצמצם אותו. **גורם** של מספר הוא מספר שנכנס בו בלי שארית. למשל, $16$ הוא גורם של $48$, כי הוא נכנס בו בדיוק $3$ פעמים.' },
+  ],
+  compare: [
+    { h: 'הסימנים' },
+    { t: 'הצד הפתוח של הסימן פונה אל המספר הגדול יותר, והחוד אל המספר הקטן יותר. כך כותבים ש־$5$ גדול מ־$3$, או ש־$3$ קטן מ־$5$:' },
+    { m: '5 > 3' },
+    { m: '3 < 5' },
+    { h: 'כשהמכנים שווים' },
+    { t: 'כל החלקים באותו גודל, ולכן השבר עם המונה הגדול יותר הוא הגדול יותר:' },
+    { m: '{5/8} > {3/8}' },
+    { h: 'כשהמונים שווים' },
+    { svg: bars([{ d: 4, on: 1, lab: '1/4' }, { d: 8, on: 1, lab: '1/8' }], { labels: true, aria: 'רבע גדול משמינית' }) },
+    { t: 'כשמחלקים ליותר חלקים, כל חלק קטן יותר. לכן השבר עם המכנה **הגדול** יותר הוא דווקא הקטן יותר:' },
+    { m: '{1/4} > {1/8}' },
+    { h: 'כשגם המונים וגם המכנים שונים' },
+    { t: 'כותבים את שני השברים עם אותו מכנה. למכנה כזה קוראים **מכנה משותף**. למשל, כדי להשוות בין ${3/4}$ ל־${2/3}$ מחפשים את המספר הקטן ביותר שגם $4$ וגם $3$ נכנסים בו. זה $12$:' },
+    { m: '{3/4} = {3 * 3/4 * 3} = {9/12}' },
+    { m: '{2/3} = {2 * 4/3 * 4} = {8/12}' },
+    { t: '$9$ גדול מ־$8$, ולכן:' },
+    { m: '{3/4} > {2/3}' },
+    { t: 'אם אפשר לצמצם את השברים, כדאי לצמצם אותם קודם, כדי לחשב עם מספרים קטנים. בהמשך הסרטון מראים גם דרך ארוכה יותר למצוא מכנה משותף, ולא חייבים להשתמש בה.' },
+  ],
+  toImproper: [
+    { svg: wholes(9, 4, { aria: 'שתי עוגות שלמות ועוד רבע עוגה: 9 רבעים' }) },
+    { t: 'כמה רבעים יש בשתי העוגות השלמות? בכל עוגה יש $4$ רבעים:' },
+    { m: '2 * 4 = 8' },
+    { t: 'מוסיפים את הרבע שיש בעוגה השלישית:' },
+    { m: '8 + 1 = 9' },
+    { t: 'ביחד יש $9$ רבעים. המכנה לא משתנה, כי כל חלק הוא עדיין רבע:' },
+    { m: '2{1/4} = {9/4}' },
+    { h: 'ובלי ציור' },
+    { t: 'כופלים את המספר השלם במכנה, ומוסיפים את המונה. זה המונה של השבר המדומה, והמכנה נשאר כמו שהוא. למשל:' },
+    { m: '4{2/3} = {4 * 3 + 2/3} = {14/3}' },
+  ],
+  toMixed: [
+    { svg: wholes(11, 4, { aria: '11 רבעים: שתי עוגות שלמות ועוד שלושה רבעים' }) },
+    { t: 'בציור יש $11$ רבעים. כמה עוגות שלמות יש בהם? $4$ נכנס ב־$11$ פעמיים:' },
+    { m: '2 * 4 = 8' },
+    { t: 'כמה רבעים נשארו?' },
+    { m: '11 - 8 = 3' },
+    { t: 'כלומר, יש $2$ עוגות שלמות ועוד ${3/4}$ עוגה:' },
+    { m: '{11/4} = 2{3/4}' },
+    { h: 'כשלא נשאר כלום' },
+    { t: 'אם המכנה נכנס במונה בדיוק, התשובה היא מספר שלם. למשל, $12$ רבעים הם $3$ עוגות שלמות:' },
+    { m: '{12/4} = 3' },
+  ],
+  ofQty: [
+    { svg: dotGroups(12, 3, 2) },
+    { t: 'כמה הם ${2/3}$ מ־$12$ עיגולים? המכנה הוא $3$, ולכן מחלקים אותם ל־$3$ קבוצות שוות:' },
+    { m: '12 : 3 = 4' },
+    { t: 'המונה הוא $2$, ולכן לוקחים $2$ קבוצות:' },
+    { m: '2 * 4 = 8' },
+    { h: 'הדוגמה שבסרטון, בדרך קצרה' },
+    { t: 'בסרטון מחפשים כמה הם ${1/3}$ מ־$48$ דולר, ובשביל זה מוצאים שבר שווה שהמכנה שלו הוא $48$. אפשר גם פשוט לחלק את $48$ ל־$3$ חלקים שווים:' },
+    { m: '48 : 3 = 16' },
+    { h: 'כשיודעים את החלק ומחפשים את הכול' },
+    { t: 'היום הגיעו לחוג $12$ ילדים, והם ${3/5}$ מכל הילדים שבחוג. כמה ילדים יש בחוג? $12$ הילדים הם $3$ חלקים מתוך $5$, ולכן בחלק אחד יש:' },
+    { m: '12 : 3 = 4' },
+    { t: 'בכל החוג יש $5$ חלקים כאלה:' },
+    { m: '5 * 4 = 20' },
+  ],
+};
+const LESSON_B = {
+  sameDen: [
+    { svg: bars([{ d: 5, on: 2, on2: range(2, 3) }], { aria: 'שתי חמישיות ועוד חמישית אחת הן שלוש חמישיות' }) },
+    { t: 'שתי חמישיות ועוד חמישית אחת הן שלוש חמישיות:' },
+    { m: '{2/5} + {1/5} = {2 + 1/5} = {3/5}' },
+    { t: 'וכך מחסרים:' },
+    { m: '{3/7} - {2/7} = {3 - 2/7} = {1/7}' },
+    { h: 'כשמחסרים משלם אחד' },
+    { t: 'כמה נשאר מפיצה שלמה אחרי שאכלו ממנה ${3/8}$? כותבים את הפיצה השלמה כשבר עם אותו מכנה, $8$ שמיניות, ואז מחסרים:' },
+    { m: '1 - {3/8} = {8/8} - {3/8} = {5/8}' },
+    { h: 'בסוף בודקים אם אפשר לצמצם' },
+    { m: '{1/4} + {1/4} = {2/4} = {1/2}' },
+  ],
+  lcd: [
+    { h: 'איך מוצאים את המכנה המשותף?' },
+    { t: 'כותבים את הכפולות של המכנה הגדול, כלומר את המספרים שמקבלים כשכופלים אותו ב־$1$, ב־$2$, ב־$3$ וכן הלאה. עוצרים בכפולה הראשונה שגם המכנה הקטן נכנס בה. למשל, המכנים הם $8$ ו־$6$, ואלה הכפולות של $8$:' },
+    { m: '8, 16, 24' },
+    { t: '$6$ לא נכנס ב־$8$ וגם לא ב־$16$, אבל הוא נכנס ב־$24$. לכן המכנה המשותף הוא $24$.' },
+    { h: 'איך כותבים את השברים עם המכנה החדש?' },
+    { t: 'בודקים במה כפלו את המכנה, וכופלים גם את המונה באותו מספר:' },
+    { m: '{2/8} = {2 * 3/8 * 3} = {6/24}' },
+    { m: '{5/6} = {5 * 4/6 * 4} = {20/24}' },
+    { h: 'לפעמים המכנה הגדול כבר מתאים' },
+    { t: 'המכנים של ${1/3}$ ושל ${5/6}$ הם $3$ ו־$6$. גם $3$ נכנס ב־$6$, ולכן $6$ הוא המכנה המשותף, ומשנים רק את השבר הראשון:' },
+    { m: '{1/3} = {1 * 2/3 * 2} = {2/6}' },
+    { t: 'בסרטון מראים גם דרך אחרת, עם "גורמים ראשוניים". לא חייבים אותה: אפשר תמיד להשתמש בכפולות.' },
+  ],
+  diffDen: [
+    { svg: bars([{ d: 2, on: 1, lab: '1/2' }, { d: 3, on: 0, on2: 1, lab: '1/3' }, { d: 6, on: 3, on2: range(3, 5), lab: '5/6' }], { labels: true, aria: 'חצי ועוד שליש הם חמש שישיות' }) },
+    { t: 'חצי הוא $3$ שישיות, ושליש הוא $2$ שישיות. עכשיו כל החלקים באותו גודל, ואפשר לחבר:' },
+    { m: '{1/2} + {1/3} = {3/6} + {2/6} = {5/6}' },
+    { t: 'וכך מחסרים:' },
+    { m: '{1/2} - {1/3} = {3/6} - {2/6} = {1/6}' },
+    { h: 'לא מחברים את המכנים' },
+    { t: 'מי שמחבר מונה עם מונה ומכנה עם מכנה מקבל ${2/5}$. זה פחות מחצי, וזה לא ייתכן: התחלנו מחצי, והוספנו לו עוד שליש.' },
+  ],
+  mixedOps: [
+    { h: 'חיבור' },
+    { t: 'כמה הם $2{1/4} + 1{5/8}$? קודם מחברים את השלמים:' },
+    { m: '2 + 1 = 3' },
+    { t: 'אחר כך מחברים את השברים, עם מכנה משותף:' },
+    { m: '{1/4} + {5/8} = {2/8} + {5/8} = {7/8}' },
+    { t: 'וביחד:' },
+    { m: '2{1/4} + 1{5/8} = 3{7/8}' },
+    { h: 'כשהשברים ביחד הם יותר משלם אחד' },
+    { t: 'כמה הם $1{5/8} + 2{1/2}$? השלמים ביחד הם $3$, והשברים ביחד הם:' },
+    { m: '{5/8} + {4/8} = {9/8} = 1{1/8}' },
+    { t: 'מוסיפים את זה ל־$3$ השלמים:' },
+    { m: '3 + 1{1/8} = 4{1/8}' },
+    { h: 'חיסור' },
+    { t: 'גם כאן עובדים עם השלמים לחוד ועם השברים לחוד. למשל:' },
+    { m: '5{3/4} - 2{1/4} = 3{2/4} = 3{1/2}' },
+    { h: 'כשאי אפשר לחסר את השברים לחוד' },
+    { t: 'כמה הם $4{1/5} - 1{3/5}$? אי אפשר לחסר ${3/5}$ מ־${1/5}$. לכן הופכים את שני המספרים לשברים מדומים, ואז מחסרים:' },
+    { m: '4{1/5} - 1{3/5} = {21/5} - {8/5} = {13/5} = 2{3/5}' },
+  ],
+  wholeTimes: [
+    { t: 'שלוש פעמים ${2/7}$ הן $6$ שביעיות. כופלים במספר השלם רק את המונה. המכנה לא משתנה, כי החלקים נשארים באותו גודל:' },
+    { m: '3 * {2/7} = {3 * 2/7} = {6/7}' },
+    { h: 'שבר כפול מספר שלם' },
+    { t: 'התרגיל ${3/4} * 12$ שואל כמה הם ${3/4}$ מ־$12$. מחלקים את $12$ ל־$4$ חלקים שווים:' },
+    { m: '12 : 4 = 3' },
+    { t: 'ולוקחים $3$ חלקים כאלה:' },
+    { m: '3 * 3 = 9' },
+    { t: 'לכן:' },
+    { m: '{3/4} * 12 = 9' },
+    { h: 'כשאחד המספרים מעורב' },
+    { t: 'קודם הופכים אותו לשבר מדומה, ואז כופלים:' },
+    { m: '2 * 1{2/3} = 2 * {5/3} = {10/3} = 3{1/3}' },
+  ],
+  fracTimes: [
+    { svg: shape(8, 3, { type: 'grid', on2: range(4, 7), aria: 'מלבן שמחולק ל־8 חלקים שווים, בשתי שורות. בכל שורה צבועים 3 חלקים מתוך 4' }) },
+    { t: 'כמה זה חצי מתוך ${3/4}$? בציור צבועים ${3/4}$ מהמלבן, בשתי שורות. חצי מהם הוא שורה אחת: $3$ חלקים מתוך $8$. ובחישוב:' },
+    { m: '{1/2} * {3/4} = {1 * 3/2 * 4} = {3/8}' },
+    { h: 'אפשר לצמצם לפני שכופלים' },
+    { t: 'אם מונה אחד ומכנה אחד מתחלקים באותו מספר, אפשר לחלק את שניהם לפני שכופלים, ואז המספרים קטנים יותר. כאן מחלקים את $15$ ואת $5$ ב־$5$, ואת $14$ ואת $21$ ב־$7$:' },
+    { m: '{15/21} * {14/5} = {3/3} * {2/1} = 2' },
+    { h: 'כשאחד המספרים מעורב' },
+    { t: 'קודם הופכים אותו לשבר מדומה, ואז כופלים:' },
+    { m: '1{1/2} * {3/5} = {3/2} * {3/5} = {9/10}' },
+  ],
+  fracDiv: [
+    { h: 'מה זה הופכי?' },
+    { t: 'מחליפים בין המונה למכנה. למשל, ההופכי של ${2/5}$ הוא ${5/2}$. כשכופלים מספר בהופכי שלו, מקבלים תמיד $1$:' },
+    { m: '{2/5} * {5/2} = {10/10} = 1' },
+    { t: 'מספר שלם כותבים קודם כשבר. $4$ הוא ${4/1}$, ולכן ההופכי שלו הוא ${1/4}$.' },
+    { h: 'למה כופלים בהופכי?' },
+    { svg: wholes(6, 3, { aria: 'שתי פיצות, וכל אחת מחולקת ל־3 חלקים שווים' }) },
+    { t: 'השאלה $2 : {1/3}$ היא כמה שלישים יש בשתי פיצות. בכל פיצה יש $3$ שלישים, ולכן כופלים ב־$3$, שהוא ההופכי של ${1/3}$:' },
+    { m: '2 : {1/3} = 2 * 3 = 6' },
+    { h: 'איך מחלקים שבר בשבר?' },
+    { t: 'את השבר הראשון לא משנים. במקום חילוק כותבים כפל, ובמקום השבר השני כותבים את ההופכי שלו:' },
+    { m: '{2/3} : {5/6} = {2/3} * {6/5} = {12/15} = {4/5}' },
+    { t: 'כך עושים גם כשמחלקים במספר שלם. ההופכי של $3$ הוא ${1/3}$:' },
+    { m: '{1/2} : 3 = {1/2} * {1/3} = {1/6}' },
+    { t: 'אם יש מספר מעורב, קודם הופכים אותו לשבר מדומה.' },
+  ],
+};
+
 export const UNIT_A = {
   id: 'fractions-1',
   title: 'היכרות עם שברים',
   grade: 'כיתות ד׳–ה׳',
   blurb: 'מונה ומכנה, שברים שווים, צמצום, השוואה, מספרים מעורבים ושבר מכמות.',
   steps: [
-    { title: 'מונה ומכנה', gen: 'numDen', about: 'בשבר ${3/4}$ המכנה (המספר שמתחת לקו) אומר לכמה חלקים שווים חילקו את השלם, והמונה (המספר שמעל הקו) אומר כמה חלקים לקחו: שלושה רבעים מהעוגה.', video: { id: 'qtQjIQUO9ic', title: 'מונה ומכנה של שבר', dur: '2:31' } },
-    { title: 'איזה חלק מהשלם?', gen: 'parts', about: 'חותכים מחומש ל־5 חתיכות שוות ומורידים 2: נשארו 3 חתיכות מתוך 5, כלומר ${3/5}$ מהמחומש. סופרים כמה חלקים שווים יש בסך הכול, וכמה מהם לוקחים.', video: { id: '95YB5MB5duw', title: 'זיהוי חלקי שברים', dur: '2:47' } },
-    { title: 'שברים שווים', gen: 'equiv', about: '${1/2}$, ${2/4}$ ו־${4/8}$ הם אותה כמות של עוגה. כשכופלים את המונה ואת המכנה באותו מספר, מקבלים שבר שווה: ${5/12} = {15/36}$.', video: { id: '4pa-wTaBDGQ', title: 'שברים שווים', dur: '5:50' } },
-    { title: 'צמצום שברים', gen: 'simplify', about: 'מחלקים את המונה ואת המכנה באותו מספר, עד שאין מספר (חוץ מ־1) שנכנס בשניהם: ${48/64} = {3/4}$.', video: { id: 'M6Ko-s2gfcg', title: 'צמצום שברים לערכים קטנים ביותר', dur: '5:42' } },
-    { title: 'האם השברים שווים?', gen: 'sameValue', about: 'כדי לבדוק אם ${30/45}$ ו־${54/81}$ שווים, מצמצמים את שניהם עד הסוף. שניהם יוצאים ${2/3}$, ולכן הם שווים.', video: { id: 'aPCob8MLXg0', title: 'השוואת שברים', dur: '2:30' } },
-    { title: 'גדול, קטן או שווה?', gen: 'compare', about: 'כשהמכנים שווים, משווים את המונים. כשהם שונים, מביאים למכנה משותף. למשל:\n${3/4} = {9/12}$\n${2/3} = {8/12}$\nולכן ${3/4} > {2/3}$.', video: { id: '0i0ld0FjD4k', title: 'השוואת שברים - 2', dur: '7:08' } },
-    { title: 'ממספר מעורב לשבר מדומה', gen: 'toImproper', about: 'בשתיים ורבע עוגות יש 9 רבעים:\n$2{1/4} = {9/4}$\nכופלים את השלם במכנה ומוסיפים את המונה:\n$2 * 4 + 1 = 9$', video: { id: '5j7el8W5TPc', title: 'המרת מספרים מעורבים לשברים מדומים ולהיפך', part: 'החלק הראשון', dur: '5:35', end: 335 } },
-    { title: 'משבר מדומה למספר מעורב', gen: 'toMixed', about: 'כמה פעמים 5 נכנס ב־23? 4 פעמים, ונשארים 3. כלומר ארבעה שלמים ועוד שלוש חמישיות:\n${23/5} = 4{3/5}$', video: { id: '5j7el8W5TPc', title: 'המרת מספרים מעורבים לשברים מדומים ולהיפך', part: 'ההמשך, מ־5:35', dur: '3:39', start: 335 } },
-    { title: 'שבר מכמות', gen: 'ofQty', about: 'שליש מ־48: מחלקים את 48 לשלושה חלקים שווים, וכל חלק הוא 16. ושני שלישים? שני חלקים כאלה: 32.', video: { id: 'k8BTCjOhoBA', title: 'שברים שווים - דוגמא', dur: '4:51' } },
+    { title: 'מונה ומכנה', gen: 'numDen', about: 'חילקו עוגה ל־$4$ חתיכות שוות, ואכלו $3$ מהן. כותבים את זה כשבר: ${3/4}$. המספר שמתחת לקו הוא **המכנה**, והוא אומר לכמה חלקים שווים חילקו. המספר שמעל הקו הוא **המונה**, והוא אומר כמה חלקים לקחו.', video: { id: 'qtQjIQUO9ic', title: 'מונה ומכנה של שבר', dur: '2:31' }, lesson: LESSON_A.numDen },
+    { title: 'איזה חלק מהשלם?', gen: 'parts', about: 'סופרים שני דברים: לכמה חלקים שווים מחולק השלם (זה המכנה), ובכמה חלקים כאלה מדובר (זה המונה). למשל, חתכו מחומש (צורה עם $5$ צלעות) ל־$5$ חתיכות שוות, והורידו $2$ מהן. נשארו $3$ חתיכות מתוך $5$, כלומר ${3/5}$ מהמחומש.', video: { id: '95YB5MB5duw', title: 'זיהוי חלקי שברים', dur: '2:47' }, lesson: LESSON_A.parts },
+    { title: 'שברים שווים', gen: 'equiv', about: 'חצי עוגה, שני רבעים או $4$ שמיניות הם אותה כמות של עוגה. שברים שאומרים אותה כמות נקראים **שברים שווים**. כשכופלים את המונה ואת המכנה באותו מספר, מקבלים שבר שווה. למשל, כאן כפלו את שניהם ב־$3$:\n${5/12} = {15/36}$', video: { id: '4pa-wTaBDGQ', title: 'שברים שווים', dur: '5:50' }, lesson: LESSON_A.equiv },
+    { title: 'צמצום שברים', gen: 'simplify', about: 'הרבה פעמים אפשר לכתוב שבר שווה במספרים קטנים יותר. לזה קוראים **לצמצם**: מחלקים את המונה ואת המכנה באותו מספר, עד שאי אפשר יותר. למשל, כאן מחלקים את שניהם ב־$16$:\n${48/64} = {3/4}$', video: { id: 'M6Ko-s2gfcg', title: 'צמצום שברים לערכים קטנים ביותר', dur: '5:42' }, lesson: LESSON_A.simplify },
+    { title: 'האם השברים שווים?', gen: 'sameValue', about: 'איך יודעים אם ${30/45}$ ו־${54/81}$ שווים? מצמצמים את שניהם עד הסוף, ובודקים אם יצא אותו שבר. כאן שניהם יוצאים ${2/3}$, ולכן הם שווים.', video: { id: 'aPCob8MLXg0', title: 'השוואת שברים', dur: '2:30' } },
+    { title: 'גדול, קטן או שווה?', gen: 'compare', about: 'כשלשני שברים יש אותו מכנה, משווים רק את המונים. כשהמכנים שונים, קודם כותבים את שני השברים עם אותו מכנה. למשל:\n${3/4} = {9/12}$\n${2/3} = {8/12}$\nולכן:\n${3/4} > {2/3}$', video: { id: '0i0ld0FjD4k', title: 'השוואת שברים - 2', dur: '7:08' }, lesson: LESSON_A.compare },
+    { title: 'ממספר מעורב לשבר מדומה', gen: 'toImproper', about: 'שתיים ורבע עוגות הן מספר שלם ועוד שבר: $2{1/4}$. למספר כזה קוראים **מספר מעורב**. אפשר לכתוב אותו גם כשבר אחד. בכל עוגה שלמה יש $4$ רבעים, ולכן ביחד יש $9$ רבעים:\n$2{1/4} = {9/4}$\nלשבר כזה, שהמונה שלו גדול מהמכנה, קוראים **שבר מדומה**.', video: { id: '5j7el8W5TPc', title: 'המרת מספרים מעורבים לשברים מדומים ולהיפך', part: 'החלק הראשון', dur: '5:35', end: 335 }, lesson: LESSON_A.toImproper },
+    { title: 'משבר מדומה למספר מעורב', gen: 'toMixed', about: 'איך כותבים את ${23/5}$ כמספר מעורב? בכל שלם יש $5$ חמישיות, ולכן בודקים כמה פעמים $5$ נכנס ב־$23$: $4$ פעמים, ונשארות עוד $3$ חמישיות. כלומר:\n${23/5} = 4{3/5}$', video: { id: '5j7el8W5TPc', title: 'המרת מספרים מעורבים לשברים מדומים ולהיפך', part: 'ההמשך, מ־5:35', dur: '3:39', start: 335 }, lesson: LESSON_A.toMixed },
+    { title: 'שבר מכמות', gen: 'ofQty', about: 'כמה הם שני שלישים מ־$48$? קודם מחלקים את $48$ ל־$3$ חלקים שווים, וכל חלק הוא שליש:\n$48 : 3 = 16$\nאחר כך לוקחים $2$ חלקים כאלה:\n$2 * 16 = 32$', video: { id: 'k8BTCjOhoBA', title: 'שברים שווים - דוגמא', dur: '4:51' }, lesson: LESSON_A.ofQty },
   ],
   practice: { n: 10, pass: 7, quick: 5 },
   test: { title: 'מבחן סיכום', n: TEST_PLAN_A.length, pass: 8 },
@@ -1075,14 +1306,14 @@ export const UNIT_B = {
   blurb: 'חיבור וחיסור (גם עם מכנה משותף ומספרים מעורבים), כפל וחילוק של שברים.',
   prereq: { id: 'fractions-1', text: 'זו יחידת ההמשך. כדאי לעבור קודם על היחידה' },
   steps: [
-    { title: 'חיבור וחיסור, כשהמכנה שווה', gen: 'sameDen', about: 'כשהמכנים שווים, המכנה נשאר כמו שהוא, ורק מחברים (או מחסרים) את המונים: ${2/5} + {1/5} = {3/5}$.', video: { id: 'eZh3hIPjD_s', title: 'חיבור וחיסור שברים', part: 'החלק הראשון', dur: '3:11', end: 191 } },
-    { title: 'מכנה משותף', gen: 'lcd', about: 'המכנה המשותף הקטן ביותר של 8 ו־6 הוא המספר הקטן ביותר ששניהם נכנסים בו: 24. אז מרחיבים:\n${2/8} = {6/24}$\n${5/6} = {20/24}$', video: { id: 'WsYVrGTA2hY', title: 'מציאת המכנה המשותף הקטן ביותר', dur: '4:42' } },
-    { title: 'חיבור וחיסור, כשהמכנים שונים', gen: 'diffDen', about: 'קודם מביאים למכנה משותף, ואז מחברים את המונים: ${1/2} + {1/3} = {3/6} + {2/6} = {5/6}$.', video: { id: 'eZh3hIPjD_s', title: 'חיבור וחיסור שברים', part: 'ההמשך, מ־3:11', dur: '4:41', start: 191, end: 472 } },
-    { title: 'כשהתוצאה גדולה מ־1', gen: 'sumOver1', about: 'כשהמונה גדול מהמכנה, כותבים את התשובה כמספר מעורב. למשל:\n${4/9} + {11/12} = {16/36} + {33/36} = {49/36} = 1{13/36}$', video: { id: 'LZSb-1X1-BE', title: 'חיבור שברים כמספר מעורב', dur: '4:06' } },
-    { title: 'חיבור וחיסור מספרים מעורבים', gen: 'mixedOps', about: 'מחברים את השלמים לחוד ואת השברים לחוד. ואם השברים יחד יוצאים יותר משלם, מעבירים שלם אחד לשלמים. למשל:\n$2{1/4} + 1{5/8} = 3{7/8}$', video: { id: 'DZ0Yi_YtD4w', title: 'חיבור מספרים מעורבים - בעיות מילוליות', dur: '3:22' } },
-    { title: 'כפל שבר במספר שלם', gen: 'wholeTimes', about: 'כותבים את המספר השלם כשבר, וכופלים מונה במונה ומכנה במכנה. למשל, שש פעמים רבע הם שישה רבעים:\n$6 * {1/4} = {6/1} * {1/4} = {6/4} = 1{1/2}$', video: { id: 'yTrADz-xF4M', title: 'הכפלת שברים ומספרים מעורבים', dur: '4:03' } },
-    { title: 'כפל שברים', gen: 'fracTimes', about: 'כופלים מונה במונה ומכנה במכנה, ואפשר גם לצמצם לפני שכופלים. למשל:\n${2/3} * {1/2} = {2/6} = {1/3}$', video: { id: '-L-Dn1MI5tI', title: 'הכפלת שברים', dur: '8:26' } },
-    { title: 'חילוק שברים', gen: 'fracDiv', about: 'לחלק בשבר זה לכפול בהופכי שלו:\n${7/8} : {1/4} = {7/8} * {4/1} = {7/2}$\nובשתי פיצות יש שישה שלישים, ולכן:\n$2 : {1/3} = 6$', video: { id: 'QDHl_tA-Thc', title: 'חילוק שברים', dur: '8:59' } },
+    { title: 'חיבור וחיסור, כשהמכנה שווה', gen: 'sameDen', about: 'כמה הם ${2/5}$ ועוד ${1/5}$? לשני השברים יש אותו מכנה, ולכן כל החלקים באותו גודל. המכנה נשאר כמו שהוא, ומחברים רק את המונים:\n${2/5} + {1/5} = {3/5}$\nגם בחיסור המכנה נשאר כמו שהוא, ומחסרים רק את המונים.', video: { id: 'eZh3hIPjD_s', title: 'חיבור וחיסור שברים', part: 'החלק הראשון', dur: '3:11', end: 191 }, lesson: LESSON_B.sameDen },
+    { title: 'מכנה משותף', gen: 'lcd', about: 'כשהמכנים שונים, אפשר לכתוב את השברים מחדש עם אותו מכנה. למכנה כזה קוראים **מכנה משותף**. הכי נוח לבחור את המספר הקטן ביותר ששני המכנים נכנסים בו. למשל, המספר הקטן ביותר שגם $8$ וגם $6$ נכנסים בו הוא $24$:\n${2/8} = {6/24}$\n${5/6} = {20/24}$', video: { id: 'WsYVrGTA2hY', title: 'מציאת המכנה המשותף הקטן ביותר', dur: '4:42' }, lesson: LESSON_B.lcd },
+    { title: 'חיבור וחיסור, כשהמכנים שונים', gen: 'diffDen', about: 'חצי ושליש הם חלקים בגודל שונה, ולכן אי אפשר לחבר אותם מיד. קודם כותבים את שניהם עם אותו מכנה, ואז מחברים רק את המונים:\n${1/2} + {1/3} = {3/6} + {2/6} = {5/6}$', video: { id: 'eZh3hIPjD_s', title: 'חיבור וחיסור שברים', part: 'ההמשך, מ־3:11', dur: '4:41', start: 191, end: 472 }, lesson: LESSON_B.diffDen },
+    { title: 'כשהתוצאה גדולה מ־1', gen: 'sumOver1', about: 'לפעמים הסכום של שני שברים גדול מ־$1$. רואים את זה כשהמונה גדול מהמכנה, ואז כותבים את התשובה כמספר מעורב. למשל:\n${4/9} + {11/12} = {16/36} + {33/36} = {49/36} = 1{13/36}$\nכאן $36$ חלקים הם שלם אחד, ונשארים עוד $13$ חלקים.', video: { id: 'LZSb-1X1-BE', title: 'חיבור שברים כמספר מעורב', dur: '4:06' } },
+    { title: 'חיבור וחיסור מספרים מעורבים', gen: 'mixedOps', about: 'מחברים את השלמים לחוד ואת השברים לחוד. למשל:\n$2{1/4} + 1{5/8} = 3{7/8}$\nבסרטון רואים רק חיבור. איך מחסרים? זה מוסבר מתחת לסרטון.', video: { id: 'DZ0Yi_YtD4w', title: 'חיבור מספרים מעורבים - בעיות מילוליות', dur: '3:22' }, lesson: LESSON_B.mixedOps },
+    { title: 'כפל שבר במספר שלם', gen: 'wholeTimes', about: 'שש פעמים רבע הן שישה רבעים. כדי לחשב את זה בכפל, כותבים את המספר השלם כשבר, וכופלים מונה במונה ומכנה במכנה:\n$6 * {1/4} = {6/1} * {1/4} = {6/4} = 1{1/2}$', video: { id: 'yTrADz-xF4M', title: 'הכפלת שברים ומספרים מעורבים', dur: '4:03' }, lesson: LESSON_B.wholeTimes },
+    { title: 'כפל שברים', gen: 'fracTimes', about: 'כמה הם שני שלישים מתוך חצי? כדי לחשב את זה, כופלים מונה במונה ומכנה במכנה. בכפל לא צריך מכנה משותף:\n${2/3} * {1/2} = {2/6} = {1/3}$\nבסרטון יש גם כמה תרגילים עם סימן מינוס. על מספרים כאלה לומדים ביחידה אחרת, ואפשר לדלג עליהם.', video: { id: '-L-Dn1MI5tI', title: 'הכפלת שברים', dur: '8:26' }, lesson: LESSON_B.fracTimes },
+    { title: 'חילוק שברים', gen: 'fracDiv', about: 'כמה שלישים יש בשתי פיצות? בכל פיצה יש $3$ שלישים, ולכן ביחד יש $6$:\n$2 : {1/3} = 6$\nיש דרך שמתאימה לכל חילוק: במקום לחלק בשבר, כופלים ב**הופכי** שלו. ההופכי הוא השבר שמקבלים כשמחליפים בין המונה למכנה. למשל, ההופכי של ${1/4}$ הוא ${4/1}$:\n${7/8} : {1/4} = {7/8} * {4/1} = {28/8} = {7/2}$\nגם בסרטון הזה יש כמה תרגילים עם סימן מינוס, ואפשר לדלג עליהם.', video: { id: 'QDHl_tA-Thc', title: 'חילוק שברים', dur: '8:59' }, lesson: LESSON_B.fracDiv },
   ],
   practice: { n: 10, pass: 7, quick: 5 },
   test: { title: 'מבחן סיכום', n: TEST_PLAN_B.length, pass: 8 },
