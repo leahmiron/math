@@ -201,6 +201,7 @@ main.wrap { padding-top: 26px; padding-bottom: 40px; outline: none; }
 .key { min-width: 44px; min-height: 44px; border-radius: 10px; border: 2px solid var(--line); background: var(--card); color: var(--ink); font: inherit; font-size: 22px; cursor: pointer; }
 .key i { font-family: Georgia, "Times New Roman", serif; }
 .key[disabled] { opacity: .6; cursor: default; }
+@media (max-width: 430px) { .ans-row { column-gap: 7px; } .ans-row > .ans:not(.expr), .pbox > .ans { min-width: 6.2ch; } } /* בטלפון: תיבה קצרה יותר, כדי שהמקש יישאר לידה ולא ירד לשורה נפרדת */
 .signs, .nbox { display: inline-flex; gap: 6px; align-items: center; }
 .sign.sel { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); font-weight: 700; opacity: 1; }
 .nbox .ans { width: 6.5ch; }

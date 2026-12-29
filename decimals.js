@@ -105,12 +105,13 @@ function knownOf(list, a) {
   }
   return out;
 }
-// תשובה שהיא מספר (שלם או עשרוני), עם מקש נקודה.
+// תשובה שהיא מספר (שלם או עשרוני), עם מקש נקודה. מחיר: shekels(r), ואז גם בתיבה כתוב 22.10 ולא 22.1
 // strict: שבר במקום מספר עשרוני נחשב טעות (כשזה בדיוק מה שמתרגלים). אחרת רק מבקשים לכתוב עם נקודה.
 function num(o) {
   const a = Q.of(o.answer), { strict, ...rest } = o;
-  return make({ label: 'התשובה:', labelDir: 'rtl', noMinus: true, dot: true, note: NOTE_DEC, ...rest, answer: a, answerText: D(a), known: knownOf(o.known, a), want: { form: 'dec', ...(strict ? { strict: true } : {}) } });
+  return make({ label: 'התשובה:', labelDir: 'rtl', noMinus: true, dot: true, note: NOTE_DEC, ...rest, answer: a, answerText: o.answerText || D(a), known: knownOf(o.known, a), want: { form: 'dec', ...(strict ? { strict: true } : {}) } });
 }
+const shekels = r => ({ suffix: '₪', answer: r, answerText: fix(r, 2) });
 // תשובה שהיא שבר (משבר עשרוני לשבר פשוט). שבר שלא צומצם: רק מבקשים לצמצם
 function frac(o) {
   const a = Q.of(o.answer);
@@ -420,8 +421,8 @@ function simpSteps(n, d) {
   let a = n, b = d;
   while (gcd(a, b) > 1) { const k = a % 5 === 0 && b % 5 === 0 ? 5 : 2; a /= k; b /= k; by.push(k); chain.push(fr(a, b)); }
   if (by.length === 1) return [{ t: `מצמצמים: מחלקים את המונה ואת המכנה ב־$${c}$.` }, { m: `${fr(n, d)} = ${fr(`${n} : ${c}`, `${d} : ${c}`)} = ${fr(n / c, d / c)}` }];
-  const list = by.map(k => `$${k}$`), said = `${list.slice(0, -1).join(', ')} ושוב ב־${list[list.length - 1]}`;
-  return [{ t: `מצמצמים שלב אחרי שלב: מחלקים את המונה ואת המכנה ב־${said}, עד שאי אפשר יותר. (אפשר גם בבת אחת, ב־$${c}$.)` }, { m: chain.join(' = ') }];
+  const said = by.map((k, i) => `${i === 0 ? '' : k === by[i - 1] ? 'שוב ' : 'אחר כך '}ב־$${k}$`); // "ב־5, שוב ב־5 ואחר כך ב־2"
+  return [{ t: `מצמצמים שלב אחרי שלב, עד שאי אפשר יותר. מחלקים את המונה ואת המכנה ${said.slice(0, -1).join(', ')} ו${said[said.length - 1]}. (אפשר גם בבת אחת, ב־$${c}$.)` }, { m: chain.join(' = ') }];
 }
 function convert(level, ctx = {}) {
   const t = kind(ctx, 'cv', level === 1 ? ['den10', 'toFrac', 'eqDec'] : level === 2 ? ['den10', 'expand', 'toFrac', 'eqFrac'] : ['expand', 'toFrac', 'expand', 'den10']);
@@ -728,7 +729,7 @@ function addSub(level, ctx = {}) {
       const x = price(i1[1], i1[2]), y = price(i2[1], i2[2]), r = x.add(y);
       return num({
         prompt: `${p.n} ${g(p, 'קנה', 'קנתה')} ${i1[0]} ב־$${fix(x, 2)}$ ₪ ו${i2[0]} ב־$${fix(y, 2)}$ ₪. כמה ${g(p, 'הוא שילם', 'היא שילמה')} בסך הכול?`,
-        label: 'בסך הכול:', suffix: '₪', answer: r, check: { val: `${J(x)} + ${J(y)}` },
+        label: 'בסך הכול:', ...shekels(r), check: { val: `${J(x)} + ${J(y)}` },
         hints: ['מחברים את שני המחירים, נקודה מתחת לנקודה.', `התרגיל הוא:\n$${fix(x, 2)} + ${fix(y, 2)}$`],
         solution: addSubSol(x, y, '+', r, `${fix(x, 2)} + ${fix(y, 2)} = ${fix(r, 2)}`),
       });
@@ -736,7 +737,7 @@ function addSub(level, ctx = {}) {
     const bill = pick([20, 50, 100, 50]), x = price(Math.round(bill * 0.3), bill - 1), r = F(bill).sub(x);
     return num({
       prompt: `${p.n} ${g(p, 'קנה', 'קנתה')} בחנות דברים ב־$${fix(x, 2)}$ ₪, ו${g(p, 'שילם', 'שילמה')} בשטר של $${bill}$ ₪. כמה עודף ${g(p, 'הוא קיבל', 'היא קיבלה')}?`,
-      label: 'העודף:', suffix: '₪', answer: r, check: { val: `${bill} - ${J(x)}` },
+      label: 'העודף:', ...shekels(r), check: { val: `${bill} - ${J(x)}` },
       known: [{ v: F(bill - Math.floor(x.valueOf())).add(x.sub(Math.floor(x.valueOf()))), msg: `צריך לחסר גם את האגורות. בשביל זה כותבים ${bill}.00 במקום ${bill}.` }],
       hints: [`העודף הוא $${bill} - ${fix(x, 2)}$.`, `כתבו $${bill}$ כ־$${bill}.00$, ואז חסרו נקודה מתחת לנקודה.`],
       solution: addSubSol(F(bill), x, '-', r, `${bill} - ${fix(x, 2)} = ${fix(r, 2)}`),
@@ -887,7 +888,7 @@ function mul(level, ctx = {}) {
     const x = price(3, 12), w = level === 2 ? F(rnd(2, 5)) : pick([F(3, 2), F(5, 2), F(rnd(2, 5)), F(rnd(11, 29), 10)]), r = x.mul(w), p = kid();
     return num({
       prompt: `${it[0]} עולה $${fix(x, 2)}$ ₪. ${p.n} ${g(p, 'קנה', 'קנתה')} $${D(w)}$ ${it[1]}. כמה ${g(p, 'הוא שילם', 'היא שילמה')}?`,
-      label: 'המחיר:', suffix: '₪', answer: r, check: { val: `${J(x)} * ${J(w)}` },
+      label: 'המחיר:', ...shekels(r), check: { val: `${J(x)} * ${J(w)}` },
       known: mulKnown(x, w),
       hints: [`כופלים את המחיר בכמות:\n$${D(x)} * ${D(w)}$`, `מתעלמים מהנקודות וכופלים:\n$${intOf(x)} * ${intOf(w)}$\nאחר כך סופרים ספרות אחרי הנקודה.`],
       solution: mulSol(x, w, r, `${D(x)} * ${D(w)} = ${fix(r, 2)}`),
@@ -936,7 +937,7 @@ function divWhole(level, ctx = {}) {
     const [it, lo, hi, each] = pick(SHARED); let n, q, total; do { n = rnd(3, 6); q = price(each, 45); total = q.mul(n); } while (total.valueOf() < lo || total.valueOf() > hi);
     return num({
       prompt: `$${n}$ חברים קנו ${it} ב־$${fix(total, 2)}$ ₪, ושילמו שווה בשווה. כמה שילם כל אחד?`,
-      label: 'כל אחד שילם:', suffix: '₪', answer: q, check: { val: `${J(total)} / ${n}` }, known: divKnown(q),
+      label: 'כל אחד שילם:', ...shekels(q), check: { val: `${J(total)} / ${n}` }, known: divKnown(q),
       hints: [`מחלקים את המחיר ל־$${n}$: $${D(total)} : ${n}$.`, 'בחילוק ארוך מעלים את הנקודה לתשובה, מעל הנקודה של המספר שמחלקים.'],
       solution: divWholeSol(total, n, q, `${D(total)} : ${n} = ${fix(q, 2)}`),
     });

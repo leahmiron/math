@@ -45,11 +45,14 @@ const NOTE_MIXED = `כתבו מספר מעורב: מספר שלם, רווח וש
 const NOTE_IMPROPER = 'כתבו שבר מדומה (בלי שלמים), למשל 7/3.';
 
 // שאלה עם תיבת תשובה. בשתי היחידות האלה אין מספרים שליליים, ולכן אין מקש מינוס.
+// answerText: מה כתוב בתיבה אחרי "הצגת הפתרון". כשמבקשים מספר מעורב, כתוב שם מספר מעורב (1 2/3) ולא 5/3.
 function inp(o) {
-  const a = Q.of(o.answer);
+  const a = Q.of(o.answer), w = o.want || {};
   const note = o.note !== undefined ? o.note : a.isInt() ? undefined : NOTE_ANY;
-  return make({ label: 'התשובה:', labelDir: 'rtl', noMinus: true, ...o, answer: a, known: knownOf(o.known, a), ...(note ? { note } : {}) });
+  return make({ label: 'התשובה:', labelDir: 'rtl', noMinus: true, ...(w.form === 'mixed' || w.mixedNudge ? { answerText: a.toMixedText() } : {}), ...o, answer: a, known: knownOf(o.known, a), ...(note ? { note } : {}) });
 }
+// שבר שסופרים מתוך ציור או סיפור: בתיבה כתוב 6/8, כמו בפתרון, ולא 3/4 (צמצום לומדים רק אחר כך)
+const counted = (n, d) => ({ answer: F(n, d), answerText: `${n}/${d}` });
 // מה אומרים אחרי טעויות נפוצות בשאלה "איזה חלק": התשובה היא ans חלקים מתוך d
 const REV_MSG = 'המספרים התחלפו: למטה, במכנה, כותבים לכמה חלקים מחולק השלם. למעלה, במונה, כותבים כמה חלקים לקחו.';
 const partKnown = (ans, d, rest, all) => [{ v: F(d - ans, d), msg: rest }, { v: F(ans, d - ans), msg: all }, { v: F(d, ans), msg: REV_MSG }];
@@ -203,7 +206,7 @@ function numDen(level, ctx = {}) {
     const d = level === 1 ? rnd(2, 8) : rnd(3, 10), n = rnd(1, d - 1), type = pick(['pie', 'bar']);
     return inp({
       prompt: `${type === 'pie' ? 'העוגה העגולה' : 'העוגה המלבנית'} חולקה לחתיכות שוות, והחתיכות הצבועות נאכלו. איזה שבר מתאר את החלק שנאכל?`,
-      visual: shape(d, n, { type }), answer: F(n, d), note: NOTE_FRAC, check: { val: `${n}/${d}` },
+      visual: shape(d, n, { type }), ...counted(n, d), note: NOTE_FRAC, check: { val: `${n}/${d}` },
       known: partKnown(n, d, 'זה החלק שנשאר. השאלה היא איזה חלק נאכל.', 'המכנה הוא מספר כל החתיכות, גם אלה שנאכלו וגם אלה שנשארו.'),
       hints: ['כמה חתיכות שוות יש בסך הכול? זה המכנה, המספר שמתחת לקו השבר.', 'כמה חתיכות צבועות? זה המונה, המספר שמעל קו השבר.', `יש $${d}$ חתיכות, ו־$${n}$ מהן צבועות.`],
       solution: [{ t: `העוגה חולקה ל־$${d}$ חתיכות שוות: זה המכנה. נאכלו $${n}$ חתיכות: זה המונה.` }, { m: fr(n, d) }, { t: `קוראים לזה "${fracWords(n, d)}".` }],
@@ -220,7 +223,7 @@ function numDen(level, ctx = {}) {
     const ans = left ? d - n : n, ate = g(p, 'אכל', 'אכלה');
     return inp({
       prompt: `${it.a} ל־$${d}$ ${it.pcs} ${it.eq}, ו${p.n} ${ate} $${n}$ ${it.of}. איזה חלק ${it.the} ${left ? 'נשאר' : `${p.n} ${ate}`}?`,
-      answer: F(ans, d), note: NOTE_FRAC, check: { val: `${ans}/${d}` },
+      ...counted(ans, d), note: NOTE_FRAC, check: { val: `${ans}/${d}` },
       known: partKnown(ans, d, left ? 'זה החלק שנאכל. השאלה היא איזה חלק נשאר.' : 'זה החלק שנשאר. השאלה היא איזה חלק נאכל.', `המכנה הוא מספר כל ה${it.pcs}, גם מה שנאכל וגם מה שנשאר.`),
       hints: [`לכמה חלקים שווים חילקו? זה המכנה: $${d}$.`, left ? `כמה ${it.pcs} נשארו? $${d} - ${n}$.` : `כמה ${it.pcs} ${p.n} ${ate}? זה המונה.`],
       solution: [{ t: `המכנה הוא מספר החלקים השווים: $${d}$.${left ? ` המונה הוא מספר ה${it.pcs} שנשארו:` : ` המונה הוא מספר החלקים ש${p.n} ${ate}: $${n}$.`}` }, ...(left ? [{ m: `${d} - ${n} = ${d - n}` }] : []), { m: fr(ans, d) }],
@@ -229,7 +232,7 @@ function numDen(level, ctx = {}) {
   if (t === 'words') {
     const d = rnd(2, 10), n = rnd(1, Math.min(d - 1, 10));
     return inp({
-      prompt: `כתבו במספרים את השבר "${fracWords(n, d)}".`, answer: F(n, d), note: NOTE_FRAC, check: { val: `${n}/${d}` },
+      prompt: `כתבו במספרים את השבר "${fracWords(n, d)}".`, ...counted(n, d), note: NOTE_FRAC, check: { val: `${n}/${d}` },
       known: [{ v: F(d, n), msg: `המספרים התחלפו. המילה "${DEN_WORDS[d][n === 1 ? 0 : 1]}" אומרת מה המכנה, והמכנה נכתב למטה, מתחת לקו.` }],
       hints: [`המילה "${DEN_WORDS[d][n === 1 ? 0 : 1]}" אומרת לכמה חלקים שווים חילקו: ${d === 2 ? 'לשניים' : `ל־$${d}$`}. זה המכנה.`, `כמה חלקים כאלה? זה המונה: $${n}$.`],
       solution: [{ t: `"${fracWords(n, d)}": חילקו ל־$${d}$ חלקים שווים (המכנה), ולקחו $${n}$ מהם (המונה).` }, { m: fr(n, d) }],
@@ -266,7 +269,7 @@ function parts(level, ctx = {}) {
     if (type === 'grid') d = pick([4, 6, 8, 9, 10, 12]); else d = level === 1 ? rnd(2, 8) : rnd(3, 10);
     const n = rnd(1, d - 1), on = level === 1 ? n : scatter(n, d), un = t === 'unshaded', ans = un ? d - n : n;
     return inp({
-      prompt: `איזה חלק מהצורה ${un ? '**לא** צבוע' : 'צבוע'}?`, visual: shape(d, on, { type }), answer: F(ans, d), note: NOTE_FRAC, check: { val: `${ans}/${d}` },
+      prompt: `איזה חלק מהצורה ${un ? '**לא** צבוע' : 'צבוע'}?`, visual: shape(d, on, { type }), ...counted(ans, d), note: NOTE_FRAC, check: { val: `${ans}/${d}` },
       known: partKnown(ans, d, un ? 'זה החלק הצבוע. השאלה היא איזה חלק לא צבוע.' : 'זה החלק שלא צבוע. השאלה היא איזה חלק צבוע.', 'המכנה הוא מספר כל החלקים, גם הצבועים וגם אלה שלא צבועים.'),
       hints: [`סופרים את כל החלקים השווים: יש $${d}$. זה המכנה.`, un ? `סופרים את החלקים שלא צבועים: יש $${d - n}$. זה המונה.` : `סופרים את החלקים הצבועים: יש $${n}$. זה המונה.`],
       solution: [{ t: `בצורה יש $${d}$ חלקים שווים, ו־$${ans}$ מהם ${un ? 'לא צבועים' : 'צבועים'}:` }, { m: fr(ans, d) }],
@@ -284,7 +287,7 @@ function parts(level, ctx = {}) {
     return inp({
       prompt: `${it.a} ל־$${d}$ ${it.pcs} ${it.eq}, והורידו $${k}$ ${it.pcs}. איזה חלק ${it.the} נשאר?`,
       visual: shape(d, new Set(Array.from({ length: d }, (_, i) => i).filter(i => i >= k)), { gone, type: it.type }),
-      answer: F(d - k, d), note: NOTE_FRAC, check: { val: `${d - k}/${d}` },
+      ...counted(d - k, d), note: NOTE_FRAC, check: { val: `${d - k}/${d}` },
       known: partKnown(d - k, d, 'זה החלק שהורידו. השאלה היא איזה חלק נשאר.', `המכנה הוא מספר כל ה${it.pcs} שהיו בהתחלה, גם מה שהורידו.`),
       hints: [`בהתחלה היו $${d}$ ${it.pcs}: זה המכנה.`, `כמה נשארו?\n$${d} - ${k} = ${d - k}$\nזה המונה.`],
       solution: [{ t: `היו $${d}$ ${it.pcs} ${it.eq}, והורידו $${k}$. נשארו $${d - k}$ ${it.pcs} מתוך $${d}$:` }, { m: fr(d - k, d) }],
@@ -296,7 +299,7 @@ function parts(level, ctx = {}) {
     const askRest = Math.random() < 0.5, ans = askRest ? d - n : n, col = askRest ? c.b : c.a;
     return inp({
       prompt: `בשקית יש $${d}$ ${c.x}: $${n}$ ${c.a} והשאר ${c.b}. איזה חלק מה${c.x} ${col}?`,
-      answer: F(ans, d), note: NOTE_FRAC, check: { val: `${ans}/${d}` },
+      ...counted(ans, d), note: NOTE_FRAC, check: { val: `${ans}/${d}` },
       known: partKnown(ans, d, `זה החלק של ה${c.x} ה${askRest ? c.a : c.b}. השאלה היא על ה${col}.`, `המכנה הוא מספר כל ה${c.x} שבשקית, משני הצבעים.`),
       hints: [`השלם הוא כל ה${c.x}: יש $${d}$. זה המכנה.`, askRest ? `כמה ${c.b}? $${d} - ${n} = ${d - n}$.` : `כמה ${c.a}? $${n}$. זה המונה.`],
       solution: [{ t: `יש $${d}$ ${c.x} בסך הכול, ו־$${ans}$ ${c.of} ${col}:` }, { m: fr(ans, d) }],
@@ -305,7 +308,7 @@ function parts(level, ctx = {}) {
   // line: ישר מספרים
   const d = rnd(3, 10), n = rnd(1, d - 1);
   return inp({
-    prompt: 'איזה שבר מסומן בנקודה על ישר המספרים?', visual: fracLine(d, 1, F(n, d)), answer: F(n, d), note: NOTE_FRAC, check: { val: `${n}/${d}` },
+    prompt: 'איזה שבר מסומן בנקודה על ישר המספרים?', visual: fracLine(d, 1, F(n, d)), ...counted(n, d), note: NOTE_FRAC, check: { val: `${n}/${d}` },
     known: [{ v: F(n + 1, d), msg: 'סופרים כמה קטעים יש מ־0 עד הנקודה, ולא כמה קווים.' }, { v: F(d - n, d), msg: 'סופרים את הקטעים מ־0 עד הנקודה, ולא מהנקודה עד 1.' }, ...[F(n, d + 1), F(n, d - 1), F(n + 1, d + 1)].map(v => ({ v, msg: 'סופרים קטעים, ולא קווים. המכנה הוא מספר הקטעים שבין 0 ל־1, והמונה הוא מספר הקטעים מ־0 עד הנקודה.' }))],
     hints: [`בין $0$ ל־$1$ יש $${d}$ קטעים שווים, וכל קטע הוא $${fr(1, d)}$.`, `סופרים כמה קטעים יש מ־$0$ עד הנקודה: $${n}$.`],
     solution: [{ svg: fracLine(d, 1, F(n, d), { labelAll: true }) }, { t: `הקטע מ־$0$ עד $1$ מחולק ל־$${d}$ חלקים שווים. הנקודה נמצאת אחרי $${n}$ חלקים:` }, { m: fr(n, d) }],
@@ -968,7 +971,7 @@ function fracTimes(level, ctx = {}) {
       prompt: `כמה זה ${word} מ־$${fr(a, b)}$?`, answer: F(a, k * b), want: { simplest: 'nudge' }, check: { val: `${a}/${b}/${k}` },
       known: [{ v: F(a * k, b), msg: `כפלתם ב־${k}, ויצא מספר גדול יותר. ${word} מהמספר הוא פחות מהמספר עצמו.` }, F(a, b).valueOf() > 1 / k ? { v: F(a, b).sub(F(1, k)), msg: `חיסרתם ${word}. השאלה היא כמה זה ${word} מהמספר, וזה כפל.` } : null],
       hints: [`כדי למצוא ${word} ממספר, כופלים אותו ב־$${fr(1, k)}$.`, `התרגיל הוא:\n$${fr(1, k)} * ${fr(a, b)}$`],
-      solution: [{ t: `${word} מ־$${fr(a, b)}$ זה:` }, ...mulSol(1, k, a, b)],
+      solution: [{ t: `${word} מ־$${fr(a, b)}$ זה $${fr(1, k)} * ${fr(a, b)}$.` }, ...mulSol(1, k, a, b)],
     });
   }
   if (t === 'mixed') {
@@ -1028,7 +1031,7 @@ function fracDiv(level, ctx = {}) {
       return inp({ prompt: `מה ההופכי של $${mixed(w, n, d)}$?`, answer: F(d, N), note: NOTE_FRAC, check: { val: `1/(${w}+${n}/${d})` }, known: [{ v: F(N, d), msg: 'זה אותו מספר, כתוב כשבר מדומה. עכשיו מחליפים בו בין המונה למכנה.' }, { v: F(w).add(F(d, n)), msg: 'הפכתם רק את השבר. קודם כותבים את כל המספר כשבר מדומה, ואז מחליפים בין המונה למכנה.' }], hints: ['קודם כותבים את המספר המעורב כשבר מדומה.', `$${mixed(w, n, d)} = ${fr(N, d)}$\nעכשיו מחליפים בין המונה למכנה.`], solution: [{ t: 'כותבים את המספר המעורב כשבר מדומה:' }, { m: `${mixed(w, n, d)} = ${fr(N, d)}` }, { t: 'מחליפים בין המונה למכנה, וזה ההופכי:' }, { m: fr(d, N) }] });
     }
     const b = rnd(2, 12), a = coprimeTo(b);
-    return inp({ prompt: `מה ההופכי של $${fr(a, b)}$?`, answer: F(b, a), check: { val: `${b}/${a}` }, known: [{ v: F(a, b), msg: 'זה אותו שבר. בהופכי, המונה והמכנה מתחלפים.' }], hints: ['כדי למצוא את ההופכי של שבר, מחליפים בין המונה למכנה.', `המונה החדש הוא $${b}$. מה המכנה החדש?`], solution: [{ t: 'מחליפים בין המונה למכנה, וזה ההופכי:' }, { m: `${fr(a, b)} \u2192 ${fr(b, a)}` }, ...(a > 1 && b > a ? [{ t: `אפשר לכתוב את זה גם כמספר מעורב: $${MX(F(b, a))}$.` }] : []), { ok: `בדיקה: $${fr(a, b)} * ${fr(b, a)} = 1$ ✓` }] });
+    return inp({ prompt: `מה ההופכי של $${fr(a, b)}$?`, answer: F(b, a), check: { val: `${b}/${a}` }, known: [{ v: F(a, b), msg: 'זה אותו שבר. בהופכי, המונה והמכנה מתחלפים.' }], hints: ['כדי למצוא את ההופכי של שבר, מחליפים בין המונה למכנה.', `המונה החדש הוא $${b}$. מה המכנה החדש?`], solution: [{ t: 'מחליפים בין המונה למכנה, וזה ההופכי:' }, { m: `${fr(a, b)} \u2192 ${fr(b, a)}` }, ...(a === 1 ? [{ t: `$${fr(b, 1)}$ הוא המספר השלם $${b}$.` }] : b > a ? [{ t: `אפשר לכתוב את זה גם כמספר מעורב: $${MX(F(b, a))}$.` }] : []), { ok: `בדיקה: $${fr(a, b)} * ${fr(b, a)} = 1$ ✓` }] });
   }
   if (t === 'wholeByUnit') {
     const d = rnd(2, level === 1 ? 4 : 8), k = rnd(2, level === 1 ? 3 : 6);

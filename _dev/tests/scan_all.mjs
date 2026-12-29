@@ -1,7 +1,9 @@
 // סורק את כל היחידות: שורות עם תרגיל באמצע משפט, או עם כמה תרגילים בשורה אחת. בודק גם שלמספרים של נקודה קוראים "קואורדינטות" ולא "שיעורים",
-// שאותו קטע של סרטון לא מופיע פעמיים, שהתגובות אחרי טעות נפוצה (known) הן משפטים רגילים, ושליד כל תיבת תשובה כתוב משהו
+// שאותו קטע של סרטון לא מופיע פעמיים, שהתגובות אחרי טעות נפוצה (known) הן משפטים רגילים, שליד כל תיבת תשובה כתוב משהו,
+// ושמה שמופיע בתיבה אחרי "הצגת הפתרון" מתקבל באתר כתשובה נכונה (כשמבקשים מספר מעורב, 5/2 לא מתקבל)
 import { readFileSync } from 'node:fs';
 import { UNITS } from '../../units.js';
+import { checkAnswer } from '../../exercises.js';
 const only = process.argv[2] || '';
 const isEq = m => /[=<>≤≥]/.test(m) && !/^\s*[=<>≤≥]\s*$/.test(m); // סימן שעומד לבד הוא לא שורת חשבון
 const hits = new Map();
@@ -39,6 +41,7 @@ for (const u of UNITS) {
       const ex = fn(lv, { i: i % 10, bag });
       scan(`${u.id}/${g} prompt`, ex.prompt);
       if (ex.kind !== 'choice' && !ex.label && !ex.boxes && !ex.ineq && !ex.grid) hits.set(`${u.id}/${g} label | בלי תווית`, ex.prompt.slice(0, 150)); // תיבה בלי תווית עומדת לבד בצד שמאל
+      if (ex.answer && ex.kind !== 'choice' && !ex.boxes && !ex.ineq && !ex.grid) { const own = ex.answerText || ex.answer.toText(); if (checkAnswer(ex, own).status !== 'correct') hits.set(`${u.id}/${g} box | תשובה שמוצגת ולא מתקבלת`, `${own} :: ${ex.prompt.slice(0, 120)}`); }
       for (const h of ex.hints) scan(`${u.id}/${g} hint`, h);
       for (const k of ex.known || []) { word(`${u.id}/${g} known`, k.msg || ''); reply(`${u.id}/${g} known`, k.msg); }
       for (const st of ex.solution) { scan(`${u.id}/${g} sol`, st.t); scan(`${u.id}/${g} ok`, st.ok); }
