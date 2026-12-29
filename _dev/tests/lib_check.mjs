@@ -23,7 +23,7 @@ function powers(s) {
   return s;
 }
 // שורש נכתב R(...), אות גדולה, כדי שלא ייספר בתור נעלם
-export const js = s => powers(plainNum(s).replace(/\$/g, '').replace(/[\u2066\u2069\u200e]/g, '').replace(/\u2212/g, '-').replace(/·/g, '*')
+export const js = s => powers(plainNum(s).replace(/[$°]/g, '').replace(/[\u2066\u2069\u200e]/g, '').replace(/\u2212/g, '-').replace(/·/g, '*')
   .replace(/(\d)\{([^{}]*)\/([^{}]*)\}/g, '($1+($2)/($3))').replace(/\{([^{}]*)\/([^{}]*)\}/g, '(($1)/($2))').replace(/:/g, '/').replace(/\s+/g, '')
   .replace(/√(\d+(?:\.\d+)?)/g, 'R($1)').replace(/√(?=\()/g, 'R'))
   .replace(/(\d)(?=[a-z(])/g, '$1*').replace(/([a-z)])(?=[\d(])/g, '$1*').replace(/\)(?=[a-z])/g, ')*').replace(/([a-z])(?=[a-z])/g, '$1*');
