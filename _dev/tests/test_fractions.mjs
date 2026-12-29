@@ -22,6 +22,7 @@ const braceOk = m => !/[{}]/.test(m.replace(/\{[^{}]*\/[^{}]*\}/g, ''));
 const mathParts = str => String(str).split('$').filter((_, i) => i % 2);
 const strings = ex => [ex.prompt, ex.label, ex.note, ...(ex.hints || []), ...(ex.choices || []), ...(ex.solution || []).flatMap(st => [st.t, st.m, st.ok])].filter(v => v != null).map(String);
 
+const noReply = {}, inputs = {}; // כמה שאלות בכל שלב בלי הסבר אחרי טעות נפוצה
 function checkInput(g, lv, ex) {
   const a = ex.answer, w = ex.want || {};
   if (!a || typeof a.eq !== 'function') return fail(g, lv, 'no answer', ex);
@@ -51,7 +52,11 @@ function checkInput(g, lv, ex) {
   for (const k of ex.known || []) {
     if (k.v.eq(a)) fail(g, lv, 'known mistake equals the answer', ex);
     else if (checkAnswer(ex, k.v.toText()).status !== 'wrong' || !checkAnswer(ex, k.v.toText()).msg) fail(g, lv, 'known mistake not explained', ex);
+    if (/[${}*]|undefined|NaN/.test(k.msg)) fail(g, lv, `markup in the reply: ${k.msg}`, ex); // התגובה היא טקסט רגיל
+    if (/(^|[^\d.])1 (חלקים|חתיכות|משולשים|קוביות|פרוסות|ילדים|שקלים|שלמים)/.test(k.msg)) fail(g, lv, `"1" with a plural in the reply: ${k.msg}`, ex);
   }
+  if (!(ex.known || []).length) noReply[g] = (noReply[g] || 0) + 1;
+  inputs[g] = (inputs[g] || 0) + 1;
   if (!ex.check || ex.check.val == null) return fail(g, lv, 'no check', ex);
   const v = evalNum(ex.check.val);
   if (!close(v, a.valueOf())) fail(g, lv, `check ${ex.check.val} = ${v}, answer ${a.toText()}`, ex);
@@ -120,5 +125,7 @@ for (const [U, G, P] of [[UNIT_A, GEN_A, TEST_PLAN_A], [UNIT_B, GEN_B, TEST_PLAN
   for (let r = 0; r < 300; r++) for (const [g, lv] of P) G[g](lv, { bag });
   if (U.test.n !== P.length || U.steps.some(s => !G[s.gen]) || Object.keys(G).length !== U.steps.length) fail('unit ' + U.id, 0, 'unit definition');
 }
+for (const g of Object.keys(inputs)) if ((noReply[g] || 0) > inputs[g] * 0.6) fail(g, 0, `most questions have no reply after a typical mistake: ${noReply[g]} of ${inputs[g]}`);
+if (process.env.DEBUG) console.log('בלי תגובה לטעות נפוצה:', Object.keys(inputs).map(g => `${g} ${noReply[g] || 0}/${inputs[g]}`).join(', '));
 console.log(`${count} exercises, ${fails} failures`);
 process.exit(fails ? 1 : 0);
