@@ -65,12 +65,13 @@ exports.runUnitUI = async ({ id, title, steps, video, tips, final = 10, extra = 
       return mark(p, off, p.touch);
     },
   };
+  const worth = s => { const [a, b = 1] = s.replace(/,/g, '').split('/'); return a / b; }; // 50,000 ו־50000, 3.5 ו־7/2
   const typeOf = i => (i.kind === 'choice' ? 'choice' : i.ineq ? 'ineq' : i.grid ? 'grid' : i.boxes ? 'boxes' : 'input');
   // אחרי "הצגת הפתרון": התשובה הנכונה כתובה או מסומנת
   async function shown(p, i, where) {
     const t = typeOf(i);
     if (t === 'input' && (await p.inputValue('input.ans')) !== i.ans) err(`${where}: solution filled ${await p.inputValue('input.ans')}, expected ${i.ans}`);
-    if (t === 'boxes') { const v = await p.$$eval('input.cell', l => l.map(x => x.value)); if (v.join() !== i.boxes.join()) err(`${where}: solution filled ${v}, expected ${i.boxes}`); if (await p.$('input.cell:not([readonly])')) err(`${where}: a box stays open after the solution`); }
+    if (t === 'boxes') { const v = await p.$$eval('input.cell', l => l.map(x => x.value)); if (v.map(worth).join() !== i.boxes.map(worth).join()) err(`${where}: solution filled ${v}, expected ${i.boxes}`); if (await p.$('input.cell:not([readonly])')) err(`${where}: a box stays open after the solution`); }
     if (t === 'grid') { const m = await marked(p); if (m.join(' ') !== i.grid.pts.map(q => q.join()).sort().join(' ')) err(`${where}: solution marked ${m.join(' ')}, expected ${i.grid.pts.join(' ')}`); }
   }
   async function answer(correct = true, p = page) {

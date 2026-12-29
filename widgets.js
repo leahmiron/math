@@ -64,12 +64,14 @@ function gridWidget(ex) {
 /* ---------- כמה תיבות ביחד ----------
    ex.boxes: { layout: 'point' } קואורדינטות של נקודה, { layout: 'eqs', names: ['x', 'y'] } לכל אות תיבה,
    { layout: 'pow' } בסיס, ומעריך בתיבה קטנה שלמעלה, { layout: 'words', words: ['בין', 'ל־'], names } תיבה אחרי כל מילה,
-   { layout: 'table', head, rows } טבלה. תא שהוא null הוא תיבה.  dot, slash: מקשים נוספים.  noMinus: בלי מקש מינוס */
+   { layout: 'ratio' } יחס: שתי תיבות או שלוש, ונקודתיים ביניהן, { layout: 'table', head, rows } טבלה. תא שהוא null הוא תיבה.
+   dot, slash: מקשים נוספים.  noMinus: בלי מקש מינוס.  wide: תיבות רחבות, למספרים גדולים */
+const NTH = ['הראשון', 'השני', 'השלישי'], big = (v, dot) => (dot ? String(v.valueOf()) : v.toText()).replace(/^\d{5,}$/, n => n.replace(/\B(?=(\d{3})+$)/g, ',')); // 50000 ← "50,000", ועם מקש נקודה 7/2 ← "3.5"
 function boxesWidget(ex, rich) {
   const B = ex.boxes, KEY = { '-': ['−', 'מינוס'], '/': ['/', 'קו שבר'], '.': ['.', 'נקודה עשרונית'] };
   const names = B.names || (B.layout === 'table' ? null : ['x', 'y']);
   let i = 0;
-  const cell = name => `<input class="ans cell" data-i="${i++}" type="text" inputmode="${B.noMinus ? 'numeric' : 'text'}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" dir="ltr" aria-label="${name}">`;
+  const cell = name => `<input class="ans cell${B.wide ? ' wide' : ''}" data-i="${i++}" type="text" inputmode="${B.noMinus ? 'numeric' : 'text'}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" dir="ltr" aria-label="${name}">`;
   const lab = s => `<span class="lab">${rich(`$${s}$`)}</span>`;
   const ks = [B.noMinus ? '' : '-', B.slash ? '/' : '', B.dot ? '.' : ''].filter(Boolean), keys = ks.length ? `<span class="keys" dir="ltr">${ks.map(k => `<button type="button" class="key" data-k="${k}" aria-label="${KEY[k][1]}">${KEY[k][0]}</button>`).join('')}</span>` : '';
   const html = B.layout === 'point'
@@ -80,7 +82,9 @@ function boxesWidget(ex, rich) {
       ? `<div class="ans-row side" dir="ltr"><span class="nbox pow" dir="ltr">${cell('הבסיס')}${cell('המעריך')}</span>${keys}</div>`
       : B.layout === 'words'
       ? `<div class="ans-row" dir="rtl"><span class="nbox">${B.words.map((w, k) => `<span class="lab">${w}</span>${cell(names[k])}`).join('')}</span>${keys}</div>`
-      : `<div class="scroll"><table class="tbl xy fill" dir="ltr"><thead><tr>${B.head.map(h => `<th scope="col">${rich(h)}</th>`).join('')}</tr></thead><tbody>${B.rows.map(r => `<tr>${r.map((c, j) => (c == null ? `<td>${cell(`${B.head[j].replace(/\$/g, '')}, בשורה ${r.find(x => x != null)?.replace(/\$/g, '') ?? ''}`)}</td>` : `<td>${rich(c)}</td>`)).join('')}</tr>`).join('')}</tbody></table></div>${keys ? `<div class="ans-row" dir="rtl">${keys}</div>` : ''}`;
+      : B.layout === 'ratio'
+      ? `<div class="ans-row" dir="rtl"><span class="lab">${B.label || 'היחס:'}</span><span class="nbox" dir="ltr">${ex.answer.vals.map((_, k) => cell(`המספר ${NTH[k]} ביחס`)).join(lab(':'))}</span>${keys}</div>`
+      : `<div class="scroll"><table class="tbl xy fill" dir="ltr"><thead><tr>${B.head.map(h => `<th scope="col">${rich(h)}</th>`).join('')}</tr></thead><tbody>${B.rows.map(r => `<tr>${r.map((c, j) => (c == null ? `<td>${cell([B.head[j], r.find(x => x != null)].filter(Boolean).join(', בשורה ').replace(/\$/g, ''))}</td>` : `<td>${rich(c)}</td>`)).join('')}</tr>`).join('')}</tbody></table></div>${keys ? `<div class="ans-row" dir="rtl">${keys}</div>` : ''}`;
   let list = [], last = null;
   return {
     html,
@@ -88,7 +92,13 @@ function boxesWidget(ex, rich) {
       list = [...card.querySelectorAll('input.cell')]; last = list[0];
       list.forEach((x, k) => {
         x.addEventListener('focus', () => { last = x; });
-        x.addEventListener('input', () => x.classList.remove('bad'));
+        x.addEventListener('input', () => {
+          x.classList.remove('bad');
+          if (B.layout !== 'ratio' || !x.value.includes(':')) return;
+          const ps = x.value.split(':'); // כתבו נקודתיים: עוברים לתיבה הבאה
+          ps.forEach((s, j) => { const y = list[k + j]; if (y && (!j || s.trim())) y.value = s.trim(); });
+          list[Math.min(k + ps.length - 1, list.length - 1)].focus();
+        });
         x.addEventListener('keydown', e => { // Enter עובר לתיבה הריקה הבאה, ובסוף בודק
           if (e.key !== 'Enter') return;
           e.preventDefault();
@@ -106,7 +116,7 @@ function boxesWidget(ex, rich) {
     },
     focus() { list[0].focus({ preventScroll: true }); },
     value: () => list.map(x => x.value),
-    fill() { list.forEach((x, k) => { x.value = ex.answer.vals[k].toText(); x.classList.remove('bad'); }); },
+    fill() { list.forEach((x, k) => { x.value = big(ex.answer.vals[k], B.dot); x.classList.remove('bad'); }); },
     wrong(r) { list.forEach((x, k) => x.classList.toggle('bad', (r.bad || []).includes(k))); },
     lock() { list.forEach(x => { x.readOnly = true; }); },
   };

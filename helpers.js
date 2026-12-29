@@ -1,6 +1,6 @@
 // helpers.js · עזרים משותפים למחוללי התרגילים של יחידות האלגברה (אי־שוויונות והיחידות שאחריה):
 // סוגי שאלות, שמות, טעויות נפוצות, תשובות לבחירה, וטקסט ומספרים בתוך ציורים.
-import { rnd, pick, shuffle, term, expr, Q, Vals, Marks, make } from './exercises.js';
+import { rnd, pick, shuffle, term, expr, Q, Vals, Ratio, Marks, make } from './exercises.js';
 
 export const abs = Math.abs;
 export const r1 = v => +v.toFixed(1);
@@ -53,7 +53,7 @@ export function knownOf(list, a) {
   const out = [];
   for (const k of list || []) {
     if (!k) continue;
-    const v = a instanceof Q ? Q.of(k.v) : a instanceof Vals && Array.isArray(k.v) ? new Vals(k.v) : a instanceof Marks && Array.isArray(k.v) ? new Marks('point', [k.v]) : k.v;
+    const v = a instanceof Q ? Q.of(k.v) : a instanceof Vals && Array.isArray(k.v) ? new a.constructor(k.v) : a instanceof Marks && Array.isArray(k.v) ? new Marks('point', [k.v]) : k.v;
     if (!v.eq(a) && !out.some(o => o.v.eq(v))) out.push({ v, msg: k.msg });
   }
   return out;
@@ -73,6 +73,10 @@ export function pairQ({ boxes, ...o }) { // שתי תיבות: קואורדינ�
 export function tableQ({ head = ['$x$', '$y$'], rows, boxes, ...o }) { // טבלה למילוי: null בתוך rows הוא תיבה, ו־answer הם המספרים שחסרים, לפי הסדר
   const a = new Vals(o.answer);
   return make({ ...o, label: '', boxes: { layout: 'table', head, rows, ...boxes }, answer: a, known: knownOf(o.known, a) });
+}
+export function ratioQ({ boxes, ...o }) { // תשובה שהיא יחס: answer: [2, 3]. names: של מי כל מספר. lowest: מצומצם עד הסוף
+  const a = new Ratio(o.answer);
+  return make({ ...o, label: '', boxes: { layout: 'ratio', noMinus: true, ...boxes }, answer: a, known: knownOf(o.known, a) });
 }
 export function gridQ({ view, mode = 'point', pts, line, ...o }) { // מסמנים במערכת הצירים view: נקודה אחת, כל הנקודות pts, או שתי נקודות על הישר line
   const a = new Marks(mode, pts, line);

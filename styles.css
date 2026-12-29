@@ -518,6 +518,7 @@ main.wrap { padding-top: 26px; padding-bottom: 40px; outline: none; }
 .nbox.pow .ans { margin-top: 24px; }
 .nbox.pow .ans + .ans { margin-top: 0; font-size: 18px; width: 3.8ch; padding: 5px 4px; }
 .ans.cell { width: 4.6ch; padding-inline: 6px; }
+.ans.cell.wide { width: 7.4ch; }
 .ans.bad { border-color: var(--bad); background: var(--bad-soft); }
 .tbl.xy { font-size: 19px; }
 .tbl.xy th, .tbl.xy td { padding: 5px 20px; }

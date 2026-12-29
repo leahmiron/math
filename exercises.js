@@ -1135,11 +1135,36 @@ export class Vals {
   eq(o) { return o.vals.length === this.vals.length && this.vals.every((v, i) => v.eq(o.vals[i])); }
   toText() { return `(${this.vals.map(v => v.toText()).join(', ')})`; }
 }
+/* ---------- תשובה שהיא יחס של שני מספרים או שלושה ----------
+   2 : 3 ו־4 : 6 הם אותו יחס, ולכן eq משווה את היחס ולא את המספרים */
+export class Ratio extends Vals {
+  eq(o) { const [a, b] = [this.vals, o.vals]; return a.length === b.length && [...a, ...b].every(v => v.n > 0) && a.every((v, i) => v.mul(b[0]).eq(b[i].mul(a[0]))); }
+  get lowest() { return this.vals.every(v => v.isInt()) && this.vals.reduce((d, v) => gcd(d, v.n), 0) === 1; } // מצומצם עד הסוף
+  toText() { return this.vals.map(v => v.toText()).join(' : '); }
+}
+// ex.boxes: { names: של מי כל מספר, לפי הסדר, lowest: צריך לצמצם עד הסוף }
+function checkRatio(ex, u) {
+  const A = ex.answer.vals, r = new Ratio(u), { names, lowest } = ex.boxes, same = (p, q) => new Ratio(p).eq(new Ratio(q));
+  if (r.eq(ex.answer)) {
+    if (!lowest || r.lowest) return { status: 'correct' };
+    return { status: 'format', msg: u.every(v => v.isInt()) ? 'היחס שכתבתם נכון, אבל אפשר לצמצם אותו עוד. צמצמו עד הסוף ובדקו שוב.' : 'היחס שכתבתם נכון. עכשיו כתבו אותו במספרים שלמים, ובדקו שוב.' };
+  }
+  const bad = A.map((v, i) => i).filter(i => !u[i].eq(A[i])), wrong = msg => ({ status: 'wrong', msg, bad });
+  if (u.some(v => v.n <= 0)) return wrong('ביחס כותבים רק מספרים שגדולים מאפס.');
+  for (const k of ex.known || []) if (r.eq(k.v)) return wrong(k.msg); // טעות נפוצה: מסבירים מה קרה
+  const why = ex.explain && ex.explain(u.map(v => v.valueOf()));
+  if (why) return wrong(why);
+  if (A.length === 2) return same([u[1], u[0]], A) ? wrong(names ? `הסדר התהפך: המספר הראשון הוא של ${names[0]}, והשני של ${names[1]}.` : 'הסדר התהפך. כשמצמצמים יחס, הסדר של המספרים לא משתנה.') : wrong();
+  if ([[0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]].some(p => same(p.map(i => u[i]), A))) return wrong(`המספרים נכונים, אבל הסדר לא.${names ? ` קודם כותבים את המספר של ${names[0]}, אחר כך של ${names[1]}, ובסוף של ${names[2]}.` : ''}`);
+  return wrong();
+}
+
 // raws: מה שכתוב בכל תיבה. bad: אילו תיבות לא נכונות (מסמנים אותן באדום)
 function checkBoxes(ex, raws) {
   const A = ex.answer.vals, { layout, names = ['x', 'y'] } = ex.boxes, ps = raws.map(r => parseAnswer(r));
   if (ps.some(p => p.reason === 'empty')) return { status: 'format', msg: `${A.length === 1 ? 'כתבו מספר בתיבה' : `כתבו מספר ${A.length === 2 ? 'בשתי התיבות' : 'בכל התיבות'}`}, ואז לחצו על "בדיקה".` };
   if (ps.some(p => !p.ok)) return { status: 'format', msg: 'לא הצלחתי לקרוא את אחת התשובות. כתבו בכל תיבה מספר, למשל 4 או ‎-3.' };
+  if (layout === 'ratio') return checkRatio(ex, ps.map(p => p.value));
   const u = ps.map(p => p.value), bad = A.map((v, i) => i).filter(i => !u[i].eq(A[i])), one = bad.length === 1;
   if (!bad.length) return { status: 'correct' };
   const wrong = msg => ({ status: 'wrong', msg, bad });
