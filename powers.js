@@ -133,7 +133,7 @@ function fracPic(n, d) {
   const C = d <= 3 ? 44 : d <= 5 ? 30 : 24, L = 48, Y = 10, o = [], fraction = (x, y) => `${N(x, y - 5, n)}<path class="po-rt" d="M${x - 10},${y} h20"/>${N(x, y + 18, d)}`;
   for (let r = 0; r < d; r++) for (let c = 0; c < d; c++) o.push(`<rect class="po-tile${r < n && c < n ? '' : ' off'}" x="${L + c * C}" y="${Y + r * C}" width="${C}" height="${C}"/>`);
   o.push(`<path class="fa-brace" d="M${L - 6},${Y + 2} h-6 V${Y + n * C - 2} h6"/>`, `<path class="fa-brace" d="M${L + 2},${Y + d * C + 6} v6 H${L + n * C - 2} v-6"/>`, fraction(L - 28, Math.max(25, Y + (n * C) / 2 - 4)), fraction(L + (n * C) / 2, Y + d * C + 34));
-  return svgw(L * 2 + d * C, Y + d * C + 58, o.join(''), `ריבוע שמחולק ל־${d * d} חלקים שווים. צבועים ${n} מתוך ${d} לאורך, ו־${n} מתוך ${d} לרוחב, ביחד ${n * n} חלקים`, 1.1);
+  return svgw(L * 2 + d * C, Y + d * C + 58, o.join(''), `ריבוע שמחולק ל־${d * d} חלקים שווים. צבועים ${n} מתוך ${d} לאורך, ו־${n} מתוך ${d} לרוחב, ביחד ${n === 1 ? 'חלק אחד' : `${n * n} חלקים`}`, 1.1);
 }
 // הציור במסך של היחידה
 export const artW = () => tiles(5, 5, { aria: 'ריבוע של 5 שורות, ובכל שורה 5 משבצות' });
