@@ -7,7 +7,7 @@
 
 import { rnd, pick, shuffle, Q } from './exercises.js';
 import { r1, kind, kid, g, minus, tx, num, tableQ, cho, choT, choP, fixed, choose, txt, svgw, mh } from './helpers.js';
-import { sum, D, FEM, N, T, wide, frac, short, FRACNOTE, PCT_WAY, pctOf, pctPair, pollOf, tallTable, tableOf, showT, FQ, twoKids } from './data.js';
+import { sum, D, FEM, N, T, wide, frac, short, FRACNOTE, PCT_WAY, pctOf, pctPair, pollOf, tallTable, tableOf, showT, FQ, twoKids, orPct, orPctDec, orPart } from './data.js';
 
 /* ======================================================================
    עזרים
@@ -15,8 +15,8 @@ import { sum, D, FEM, N, T, wide, frac, short, FRACNOTE, PCT_WAY, pctOf, pctPair
 // תשובה שהיא שבר. לא צריך לצמצם: בסרטונים כותבים גם {2/6}
 const FR = { note: FRACNOTE.note, want: { form: 'frac' } };
 const f2 = (a, b) => tx(`${a}/${b}`); // שבר בתוך הודעה, בלי $
-const frQ = ({ prompt, ...o }) => num({ ...FR, ...o, prompt: `${prompt} כתבו שבר.` });
-const pcQ = ({ prompt, ...o }) => num({ pct: true, ...o, prompt: `${prompt} כתבו באחוזים.` });
+const frQ = ({ prompt, ...o }) => num({ ...FR, ...orPct(o.answer), ...o, prompt: `${prompt} כתבו שבר.` });
+const pcQ = ({ prompt, ...o }) => num({ pct: true, ...orPart(o.answer), ...o, prompt: `${prompt} כתבו באחוזים.` });
 const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 const andJoin = l => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} ו${/^\$/.test(l[l.length - 1]) ? '־' : ''}${l[l.length - 1]}`); // "א, ב וג", "$3$, $4$ ו־$5$"
 const nOf = (k, n) => (k === 0 ? `אף אחת מ־$${n}$ האפשרויות לא מתאימה` : k === n ? `כל $${n}$ האפשרויות מתאימות` : k === 1 ? `רק אפשרות אחת מתוך $${n}$ מתאימה` : `$${k}$ אפשרויות מתוך $${n}$ מתאימות`);
@@ -375,8 +375,8 @@ function statusQ() {
 function valueQ(edge) { // ההסתברות עצמה: 0, 1 או שבר
   const L = STATES[pick(['die', 'bag'])](), [say, ask, k, why, [a, n]] = pick(L.filter(e => (edge ? e[2] !== 1 : e[2] === 1)));
   return num({
-    ...FR, note: 'אפשר לכתוב מספר שלם, או שבר עם קו נטוי, למשל 3/4.', prompt: `${say} מה ההסתברות ${ask}?`, answer: new Q(a, n), check: { value: 1 },
-    known: k === 0 ? [{ v: 1, msg: 'הסתברות 1 פירושה שזה בטוח יקרה. האם זה יכול לקרות כאן?' }, { v: new Q(1, n), msg: 'זו ההסתברות כשאפשרות אחת מתאימה. האם יש כאן אפשרות שמתאימה?' }, { v: new Q(1, 2), msg: 'האם זה יכול לקרות? כמה אפשרויות מתאימות?' }] : k === 2 ? [{ v: 0, msg: 'הסתברות 0 פירושה שזה לא יכול לקרות. כאן כל האפשרויות מתאימות.' }, { v: n, msg: `זה מספר האפשרויות שמתאימות. איזה חלק הן מכל ${n} האפשרויות?` }, { v: 100, msg: 'נראה שהתכוונתם ל־100 אחוזים. איזה מספר זה, בלי אחוזים?' }] : [...numKnown(a, n), { v: 1, msg: 'הסתברות 1 פירושה שזה בטוח יקרה. האם כל האפשרויות מתאימות?' }],
+    ...FR, note: 'אפשר לכתוב מספר שלם, או שבר עם קו נטוי, למשל 3/4.', prompt: `${say} מה ההסתברות ${ask}?`, answer: new Q(a, n), ...(k === 2 ? { near: [{ v: 100, d: 0, msg: 'נראה שהתכוונתם ל־100 אחוזים. איזה מספר זה, בלי אחוזים?' }] } : orPct(new Q(a, n))), check: { value: 1 },
+    known: k === 0 ? [{ v: 1, msg: 'הסתברות 1 פירושה שזה בטוח יקרה. האם זה יכול לקרות כאן?' }, { v: new Q(1, n), msg: 'זו ההסתברות כשאפשרות אחת מתאימה. האם יש כאן אפשרות שמתאימה?' }, { v: new Q(1, 2), msg: 'האם זה יכול לקרות? כמה אפשרויות מתאימות?' }] : k === 2 ? [{ v: 0, msg: 'הסתברות 0 פירושה שזה לא יכול לקרות. כאן כל האפשרויות מתאימות.' }, { v: n, msg: `זה מספר האפשרויות שמתאימות. איזה חלק הן מכל ${n} האפשרויות?` }] : [...numKnown(a, n), { v: 1, msg: 'הסתברות 1 פירושה שזה בטוח יקרה. האם כל האפשרויות מתאימות?' }],
     hints: [COUNT, k === 1 ? `יש $${n}$ אפשרויות. לא כולן מתאימות. כמה כן?` : `יש $${n}$ אפשרויות. ${k ? 'האם יש ביניהן אפשרות שלא מתאימה?' : 'האם יש ביניהן אפשרות שמתאימה?'}`],
     solution: [{ t: why }, ...thus(a, n), ...(k === 1 ? [] : [{ t: k ? 'כשההסתברות היא $1$, זה בטוח יקרה.' : 'כשההסתברות היא $0$, זה לא יכול לקרות.' }])].slice(0, 3),
   });
@@ -617,8 +617,8 @@ function notPct() {
 function notDec() {
   const p = pick([...range(1, 9).map(x => x / 10), 0.05, 0.15, 0.25, 0.35, 0.45, 0.65, 0.75, 0.85, 0.95, 0.12, 0.37, 0.62, 0.88]), v = +(1 - p).toFixed(2), [say, ask] = RISK(); if (p === 0.5) return notDec();
   return num({
-    prompt: `${say} היא $${D(p)}$. מה ההסתברות ${ask}? כתבו מספר עשרוני.`, answer: new Q(Math.round(v * 100), 100), dot: true, want: { form: 'dec' }, answerText: D(v), check: { not: 'dec' },
-    known: [{ v: new Q(Math.round(p * 100), 100), msg: 'זו ההסתברות שזה כן יקרה. כמה נשאר עד 1?' }, { v: new Q(Math.round((10 - p) * 100), 100), msg: 'חיסרתם מ־10. אבל כל ההסתברויות ביחד הן 1.' }, { v: 100 - Math.round(p * 100), msg: 'אלה האחוזים. כתבו את התשובה כמספר עשרוני, בין 0 ל־1.' }],
+    prompt: `${say} היא $${D(p)}$. מה ההסתברות ${ask}? כתבו מספר עשרוני.`, answer: new Q(Math.round(v * 100), 100), dot: true, want: { form: 'dec' }, answerText: D(v), ...orPctDec(v), check: { not: 'dec' },
+    known: [{ v: new Q(Math.round(p * 100), 100), msg: 'זו ההסתברות שזה כן יקרה. כמה נשאר עד 1?' }, { v: new Q(Math.round((10 - p) * 100), 100), msg: 'חיסרתם מ־10. אבל כל ההסתברויות ביחד הן 1.' }],
     hints: ['כל ההסתברויות ביחד הן $1$. כמה נשאר?', `מחסרים $${D(p)}$ מ־$1$.`], solution: [{ t: `${ONE_ALL} $1$. מחסרים מ־$1$:` }, { m: `1 - ${D(p)} = ${D(v)}` }],
   });
 }
@@ -1007,7 +1007,7 @@ const qv = s => { const m = String(s).match(/^(\d+)\/(\d+)$/); return m ? new Q(
 const mm = s => (String(s).includes('/') ? `{${s}}` : String(s)); // בתוך $...$
 const times2 = (p, q) => { const a = String(p).split('/'), b = String(q).split('/'); return a.length > 1 && b.length > 1 ? `${a[0] * b[0]}/${a[1] * b[1]}` : D(+(p * q).toFixed(4)); }; // בלי צמצום, כמו על הלוח
 const plusAll = l => (String(l[0]).includes('/') ? `${sum(l.map(s => +s.split('/')[0]))}/${l[0].split('/')[1]}` : D(+sum(l.map(Number)).toFixed(4)));
-const num0 = s => ({ answer: qv(s), ...(String(s).includes('/') ? FR : { dot: true, want: { form: 'dec' }, answerText: String(s) }) });
+const num0 = s => ({ answer: qv(s), ...(String(s).includes('/') ? { ...FR, ...orPct(qv(s)) } : { dot: true, want: { form: 'dec' }, answerText: String(s), ...orPctDec(qv(s)) }) });
 const fin = s => { const m = String(s).match(/^(\d+)\/(\d+)$/); return m ? short(+m[1], +m[2]) : String(s); }; // התוצאה, וגם הצורה המצומצמת אם אפשר לצמצם
 const how = s => (String(s).includes('/') ? 'כתבו שבר.' : 'כתבו מספר עשרוני.');
 // ארבע הדרכים. say: הסיפור, A ו־B: הענפים, path[id]: מה קורה בדרך הזו, both/one/any…: ניסוחים של כמה דרכים ביחד, dec: האם ההסתברויות הן מספרים עשרוניים

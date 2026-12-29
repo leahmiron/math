@@ -1100,6 +1100,11 @@ export function squares(n, k, per = 10) {
 }
 export const frac = (a, b) => `{${a}/${b}}`, short = (a, b) => { const q = new Q(a, b); return q.d === b ? frac(a, b) : `${frac(a, b)} = ${q.toMath()}`; };
 const REL_IS = 'השכיחות היחסית היא החלק מתוך הכול: השכיחות של הנתון חלקי מספר כל הנתונים.';
+// תשובה נכונה שכתובה בצורה אחרת (אחוזים במקום שבר, או להפך): רק מבקשים לכתוב כמו שצריך, וזה לא נספר כטעות
+const same = (v, msg) => ({ near: [{ v: +v, d: 1e-9, msg }] });
+export const orPct = q => same(100 * q, 'אלה האחוזים, והם נכונים. כאן כותבים את אותה תשובה כשבר.');
+export const orPctDec = v => same(100 * v, 'אלה האחוזים, והם נכונים. כדי לכתוב מספר עשרוני, מחלקים ב־100.');
+export const orPart = p => same(p / 100, 'הערך נכון. כאן כותבים אותו באחוזים, ולכן כופלים ב־100.');
 export const FRACNOTE = { note: 'כותבים שבר עם קו נטוי, למשל 3/4.', want: { form: 'frac', simplest: 'nudge' } };
 // סיפורים: כמה מתוך כמה
 const PARTS = [
@@ -1113,7 +1118,7 @@ function relOne() { // שבר, מתוך סיפור
     const n = pick([12, 15, 16, 20, 24, 30]), k = rnd(3, n - 4), q = new Q(k, n); if (q.d === n || k > n * 0.7) continue;
     const S = pick(PARTS)(k, n);
     return num({
-      prompt: `${S.say} מה השכיחות היחסית ${S.of}? כתבו שבר.`, answer: q, ...FRACNOTE, check: { rel: [k, n] },
+      prompt: `${S.say} מה השכיחות היחסית ${S.of}? כתבו שבר.`, answer: q, ...FRACNOTE, ...orPct(q), check: { rel: [k, n] },
       known: [{ v: new Q(k, n - k), msg: `חילקתם במספר של כל השאר. צריך לחלק במספר של כולם, ${n}.` }, { v: k, msg: `זו השכיחות. השכיחות היחסית היא החלק שלה מתוך כל ${n}.` }],
       hints: [REL_IS, `השכיחות היא $${k}$, ומספר כל הנתונים הוא $${n}$. אפשר לצמצם את השבר?`], solution: [{ t: `$${k}$ מתוך $${n}$:` }, ...(n <= 30 ? [{ svg: squares(n, k) }] : []), { m: short(k, n) }],
     });
@@ -1124,7 +1129,7 @@ function relTable(part) { // מתוך טבלה. part: כמה עמודות ביח
   if (q.d === t.n && !part) return relTable(part);
   if (part && v[j] < 2) return relTable(part);
   return num({
-    prompt: part ? `${t.c.say} מה השכיחות היחסית של הנתונים $${v[j]}$ ומעלה? כתבו שבר.` : `${t.c.say} מה השכיחות היחסית של הנתון $${v[i]}$? כתבו שבר.`, visual: showT(t), answer: q, ...FRACNOTE, check: { relT: part ? 'ge' : 'one', x: v[j] },
+    prompt: part ? `${t.c.say} מה השכיחות היחסית של הנתונים $${v[j]}$ ומעלה? כתבו שבר.` : `${t.c.say} מה השכיחות היחסית של הנתון $${v[i]}$? כתבו שבר.`, visual: showT(t), answer: q, ...FRACNOTE, ...orPct(q), check: { relT: part ? 'ge' : 'one', x: v[j] },
     known: [{ v: k, msg: `זו השכיחות. השכיחות היחסית היא החלק שלה מתוך כל ${t.n} הנתונים.` }, { v: new Q(k, t.n - k), msg: `חילקתם במספר של כל השאר. צריך לחלק במספר של כולם, ${t.n}.` }, part && { v: new Q(t.f[j], t.n), msg: `זו השכיחות היחסית של ${v[j]} בלבד. "ומעלה" אומר גם את הנתונים הגדולים ממנו.` }],
     hints: [REL_IS, `כמה נתונים יש בסך הכול? מחברים את השורה "${t.c.f}".`],
     solution: [{ t: 'מספר כל הנתונים:' }, { m: `${plus(t.f)} = ${t.n}` }, ...(part ? [{ t: `כמה מהם $${v[j]}$ ומעלה?` }, { m: `${plus(on.map(q2 => t.f[q2]))} = ${k}` }] : [{ t: `השכיחות של $${v[i]}$ היא $${k}$.` }]), { t: 'השכיחות היחסית:' }, { m: short(k, t.n) }],
@@ -1135,16 +1140,16 @@ export const pctPair = (N, lo = 10, hi = 90) => { for (;;) { const n = pick(N), 
 function relPct() {
   const [k, n, p] = pctPair([10, 20, 25, 40, 50]), S = pick(PARTS)(k, n);
   return num({
-    prompt: `${S.say} מה השכיחות היחסית ${S.of}? כתבו באחוזים.`, answer: p, pct: true, check: { relPct: [k, n] },
-    known: pluses([{ v: k, msg: `זו השכיחות עצמה, ולא האחוזים. איזה חלק הם ${k} מתוך ${n}?` }, { v: new Q(k, n), msg: 'זה נכון בתור מספר עשרוני. כאן כותבים באחוזים, ולכן כופלים ב־100.' }, { v: 100 - p, msg: 'אלה האחוזים של כל השאר.' }]),
+    prompt: `${S.say} מה השכיחות היחסית ${S.of}? כתבו באחוזים.`, answer: p, pct: true, ...orPart(p), check: { relPct: [k, n] },
+    known: pluses([{ v: k, msg: `זו השכיחות עצמה, ולא האחוזים. איזה חלק הם ${k} מתוך ${n}?` }, { v: 100 - p, msg: 'אלה האחוזים של כל השאר.' }]),
     hints: [`השכיחות היחסית היא $${k}$ מתוך $${n}$. איך כותבים את זה כשבר?`, `כדי לעבור לאחוזים מרחיבים את השבר $${frac(k, n)}$, כך שהמכנה יהיה $100$.`], solution: [{ t: `$${k}$ מתוך $${n}$.` }, ...PCT_WAY(k, n)],
   });
 }
 function relDec() {
   const [k, n, p] = pctPair([10, 20, 25, 50], 6, 94), S = pick(PARTS)(k, n), v = new Q(p, 100);
   return num({
-    prompt: `${S.say} מה השכיחות היחסית ${S.of}? כתבו מספר עשרוני.`, answer: v, dot: true, want: { form: 'dec' }, answerText: D(p / 100), check: { rel: [k, n] },
-    known: [{ v: p, msg: 'אלה האחוזים. כדי לכתוב מספר עשרוני, מחלקים ב־100.' }, { v: k, msg: `זו השכיחות עצמה. איזה חלק הם ${k} מתוך ${n}?` }],
+    prompt: `${S.say} מה השכיחות היחסית ${S.of}? כתבו מספר עשרוני.`, answer: v, dot: true, want: { form: 'dec' }, answerText: D(p / 100), ...orPctDec(v), check: { rel: [k, n] },
+    known: [{ v: k, msg: `זו השכיחות עצמה. איזה חלק הם ${k} מתוך ${n}?` }],
     hints: [`השכיחות היחסית היא $${k}$ מתוך $${n}$. איך כותבים את זה כשבר?`, `אפשר להרחיב את השבר $${frac(k, n)}$, כך שהמכנה יהיה $${n === 10 ? 10 : 100}$, ואז לכתוב אותו עם נקודה.`],
     solution: [{ t: `$${k}$ מתוך $${n}$:` }, { m: n === 10 ? `${frac(k, n)} = ${D(p / 100)}` : `${frac(k, n)} = ${frac(p, 100)} = ${D(p / 100)}` }],
   });
@@ -1153,7 +1158,7 @@ const split100 = (n, step = 5, min = 10) => { for (;;) { const l = Array.from({ 
 function relMissing() { // כל האחוזים ביחד הם 100
   const P = pollOf(4), p = split100(4), i = rnd(0, 3), rest = p.filter((_, k) => k !== i);
   return num({
-    prompt: `${P.q} בטבלה כתוב איזה אחוז מהילדים בחר בכל תשובה. איזה אחוז חסר?`, visual: tallTable([P.v, 'שכיחות יחסית'], P.cats.map((c, k) => [c, k === i ? '?' : `${p[k]}%`]), { on: i, aria: 'טבלה של שכיחות יחסית באחוזים' }), answer: p[i], pct: true, check: { relMissing: 1 },
+    prompt: `${P.q} בטבלה כתוב איזה אחוז מהילדים בחר בכל תשובה. איזה אחוז חסר?`, visual: tallTable([P.v, 'שכיחות יחסית'], P.cats.map((c, k) => [c, k === i ? '?' : `${p[k]}%`]), { on: i, aria: 'טבלה של שכיחות יחסית באחוזים' }), answer: p[i], pct: true, ...orPart(p[i]), check: { relMissing: 1 },
     known: [{ v: sum(rest), msg: 'זה הסכום של האחוזים שכבר כתובים. כמה חסר כדי להגיע ל־100?' }], hints: ['כל האחוזים ביחד הם כל הילדים. כמה אחוזים זה?', `האחוזים שכבר כתובים הם ביחד $${sum(rest)}%$.`],
     solution: [{ t: 'מחברים את האחוזים שכבר כתובים:' }, { m: `${pct(rest)} = ${sum(rest)}%` }, { t: 'כל האחוזים ביחד הם $100%$, ולכן חסרים:' }, { m: `100% - ${sum(rest)}% = ${p[i]}%` }],
   });
@@ -1238,7 +1243,7 @@ function pieSee() { // חצי או רבע, לפי הציור בלבד
     const a = 5 * rnd(2, 12), b = 100 - first - a; if (b < 10 || a === b || a === first || b === first || (half ? false : a === 50 || b === 50)) continue;
     const c = half ? 0 : b > 30 ? 5 * rnd(2, 4) : 0, p = c && b - c >= 10 && b - c !== 25 && c !== 25 && b - c !== c && c !== a && b - c !== a ? [first, a, b - c, c] : [first, a, b], P = pieOf(p.length, p);
     return num({
-      prompt: `${P.q} איזה אחוז מהילדים בחר ב${P.cats[0]}? אפשר לדעת לפי הציור.`, visual: pie(P.parts, { pct: false }), answer: first, pct: true, check: { pieSee: P.cats[0] },
+      prompt: `${P.q} איזה אחוז מהילדים בחר ב${P.cats[0]}? אפשר לדעת לפי הציור.`, visual: pie(P.parts, { pct: false }), answer: first, pct: true, ...orPart(first), check: { pieSee: P.cats[0] },
       known: [{ v: half ? 2 : 4, msg: `נראה שמצאתם פי כמה העיגול גדול מהחלק הזה. עכשיו: כמה אחוזים הם ${half ? 'חצי' : 'רבע'} מתוך 100?` }, half ? { v: 25, msg: 'זה רבע מהעיגול. החלק הזה גדול יותר.' } : { v: 50, msg: 'זה חצי מהעיגול. החלק הזה קטן יותר.' }],
       hints: [WHOLE, `איזה חלק מהעיגול שייך ל"${P.cats[0]}": חצי, שליש או רבע?`], solution: [{ t: `החלק של "${P.cats[0]}" הוא בדיוק ${half ? 'חצי' : 'רבע'} מהעיגול:` }, { svg: pie(P.parts, { pct: false, on: 0 }) }, { t: `העיגול השלם הוא $100%$, ולכן מחלקים ב־$${half ? 2 : 4}$:` }, { m: `100% : ${half ? 2 : 4} = ${first}%` }],
     });
@@ -1247,7 +1252,7 @@ function pieSee() { // חצי או רבע, לפי הציור בלבד
 function pieMiss(n) {
   const P = pieOf(n, split100(n)), i = rnd(0, n - 1), rest = P.p.filter((_, k) => k !== i);
   return num({
-    prompt: `${P.q} איזה אחוז מהילדים בחר ב${P.cats[i]}?`, visual: pie(P.parts, { hide: i }), answer: P.p[i], pct: true, check: { pieMiss: 1 }, known: [{ v: sum(rest), msg: 'זה הסכום של האחוזים שכבר כתובים. כמה חסר כדי להגיע ל־100?' }],
+    prompt: `${P.q} איזה אחוז מהילדים בחר ב${P.cats[i]}?`, visual: pie(P.parts, { hide: i }), answer: P.p[i], pct: true, ...orPart(P.p[i]), check: { pieMiss: 1 }, known: [{ v: sum(rest), msg: 'זה הסכום של האחוזים שכבר כתובים. כמה חסר כדי להגיע ל־100?' }],
     hints: [WHOLE, `החלקים האחרים הם ביחד $${sum(rest)}%$. כמה נשאר?`], solution: [{ t: 'מחברים את האחוזים שכבר כתובים:' }, { m: `${pct(rest)} = ${sum(rest)}%` }, { t: 'העיגול השלם הוא $100%$, ולכן נשארים:' }, { m: `100% - ${sum(rest)}% = ${P.p[i]}%` }],
   });
 }
@@ -1268,7 +1273,7 @@ function pieMake() { // כמה מהעיגול צריך לתת לתשובה
     const n = pick([20, 25, 40, 50]), P = pollOf(4), f = P.cats.map(() => rnd(2, n / 2)); if (sum(f) !== n || new Set(f).size < 4 || f.some(k => (100 * k) % n)) continue;
     const i = rnd(0, 3), k = f[i], p = (100 * k) / n; if (p < 10) continue;
     return num({
-      prompt: `${P.q} מציירים דיאגרמת עיגול לפי הטבלה. כמה אחוזים מהעיגול צריך לתת לתשובה "${P.cats[i]}"?`, visual: tallTable([P.v, 'מספר הילדים'], P.cats.map((c, j) => [c, f[j]]), { on: i }), answer: p, pct: true, check: { pieMake: 1 },
+      prompt: `${P.q} מציירים דיאגרמת עיגול לפי הטבלה. כמה אחוזים מהעיגול צריך לתת לתשובה "${P.cats[i]}"?`, visual: tallTable([P.v, 'מספר הילדים'], P.cats.map((c, j) => [c, f[j]]), { on: i }), answer: p, pct: true, ...orPart(p), check: { pieMake: 1 },
       known: [{ v: k, msg: `זה מספר הילדים. איזה אחוז הם ${k} מתוך כל ${n} הילדים?` }], hints: ['קודם צריך לדעת כמה ילדים ענו בסך הכול.', `בסך הכול ענו $${n}$ ילדים. איזה אחוז הם $${k}$ מתוך $${n}$?`],
       solution: [{ t: 'כמה ילדים ענו בסך הכול?' }, { m: `${plus(f)} = ${n}` }, ...PCT_WAY(k, n)],
     });
@@ -1281,7 +1286,7 @@ function pieMatch() { // איזה עיגול מתאים לטבלה
     return choP({
       prompt: `${P.q} איזו דיאגרמת עיגול מתאימה לטבלה?`, visual: tallTable([P.v, 'מספר הילדים'], P.cats.map((c, j) => [c, f[j]])), choices: C.choices.map(k => pie(P.cats.map((c, j) => [c, o[k][j]]), { R: 50, pct: false, aria: `דיאגרמת עיגול. מהחלק הגדול לקטן: ${P.cats.map((c, j) => [c, o[k][j]]).sort((a, b) => b[1] - a[1]).map(q => q[0]).join(', ')}` })), correct: C.correct, check: { pieMatch: 1 },
       hints: ['ככל שיותר ילדים בחרו בתשובה, החלק שלה בעיגול גדול יותר.', `בסך הכול ענו $${n}$ ילדים. התשובה "${P.cats[p.indexOf(Math.max(...p))]}" צריכה לקבל את החלק הגדול ביותר.`],
-      solution: [{ t: `סך הכול ענו $${n}$ ילדים. מסדרים מהחלק הגדול לקטן: ${P.cats.map((c, j) => [c, f[j]]).sort((a, b) => b[1] - a[1]).map(([c, k]) => `"${c}" ($${k}$)`).join(', ')}. לכן זה העיגול המתאים:` }, { svg: pie(P.cats.map((c, j) => [c, p[j]])) }],
+      solution: [{ t: `בסך הכול ענו $${n}$ ילדים. מסדרים מהחלק הגדול לקטן: ${P.cats.map((c, j) => [c, f[j]]).sort((a, b) => b[1] - a[1]).map(([c, k]) => `"${c}" ($${k}$)`).join(', ')}. לכן זה העיגול המתאים:` }, { svg: pie(P.cats.map((c, j) => [c, p[j]])) }],
     });
   }
 }
