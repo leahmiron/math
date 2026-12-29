@@ -29,7 +29,16 @@ for (const [g, fn] of Object.entries(GEN)) {
         if (/--|\+ -|- -(?!\d)|\+ \+/.test(str)) { fail(g, lv, 'double sign: ' + str.slice(0, 140), ex); break; }
         if (/\u0020\{|\u200b|\u200e/.test(str.replace(/ \{/g, '')) && /\$\s\{/.test(str)) { fail(g, lv, 'space after $: ' + str.slice(0, 140), ex); break; }
       }
-      if (!ex.hints || !ex.hints.length || !ex.solution || !ex.solution.length) fail(g, lv, 'missing hints or solution', ex);
+      if (!ex.hints || ex.hints.length < 2 || !ex.solution || !ex.solution.length) fail(g, lv, 'missing hints or solution', ex);
+      for (const h of ex.hints) if (!/[א-ת]/.test(h.replace(/\$[^$]*\$/g, ''))) fail(g, lv, 'hint without words: ' + h, ex);
+      for (const [j, q] of (ex.known || []).entries()) { // תגובה אחרי טעות: טקסט פשוט, לא על התשובה הנכונה, וכל טעות פעם אחת
+        if (!(q.v instanceof Q)) { fail(g, lv, 'known value is not Q', ex); continue; }
+        if (/[$*{}]|undefined|NaN/.test(q.msg) || !/[א-ת]/.test(q.msg)) fail(g, lv, 'known text: ' + q.msg, ex);
+        if (/(^|[^\u2066])-\d/.test(q.msg)) fail(g, lv, 'negative number without tx: ' + q.msg, ex);
+        if (q.v.eq(ex.answer)) fail(g, lv, 'known is the right answer: ' + q.msg, ex);
+        if (ex.known.slice(0, j).some(o => o.v.eq(q.v))) fail(g, lv, 'known twice: ' + q.msg, ex);
+        if (checkAnswer(ex, q.v.toText()).msg !== q.msg) fail(g, lv, 'reply not shown: ' + q.msg, ex);
+      }
       if (ex.kind === 'choice') {
         if (!(ex.correct >= 0 && ex.correct < ex.choices.length) || new Set(ex.choices).size !== ex.choices.length) fail(g, lv, 'choices ' + ex.choices.join(' / '), ex);
         if (ex.check && ex.check.story) { // רק המשוואה הנכונה מתקיימת בתשובה של הסיפור

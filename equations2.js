@@ -1,19 +1,23 @@
-// equations2.js · היחידה "משוואות עם שברים ובעיות מילוליות": מבנה היחידה ומחוללי התרגילים.
+// equations2.js · היחידה "משוואות עם שברים ובעיות מילוליות": מבנה היחידה, ההסברים שמתחת לסרטונים ומחוללי התרגילים.
 // ההמשך של "משוואות עם נעלם אחד". התרגילים נכתבו במיוחד לאתר הזה, לפי מה שמוסבר בכל סרטון ובאותם מונחים.
 
-import { rnd, pick, rndNZ, shuffle, Q, make, solveLin } from './exercises.js';
+import { rnd, pick, rndNZ, Q, make, solveLin } from './exercises.js';
+import { kid, g, kind, other, choose, tx, knownOf } from './helpers.js';
 
 /* ---------- עזרים ---------- */
-const gcd = (a, b) => { a = Math.abs(a); b = Math.abs(b); while (b) [a, b] = [b, a % b]; return a || 1; };
-const lcm = (a, b) => Math.abs(a * b) / gcd(a, b);
+const abs = Math.abs;
+const gcd = (a, b) => { a = abs(a); b = abs(b); while (b) [a, b] = [b, a % b]; return a || 1; };
+const lcm = (a, b) => abs(a * b) / gcd(a, b);
 const F = (n, d = 1) => new Q(n, d);
 const M = v => Q.of(v).toMath(); // 5, -{3/4}
 const PM = v => (Q.of(v).valueOf() < 0 ? `(${M(v)})` : M(v)); // מספר שלילי באמצע תרגיל: בסוגריים
 const J = v => { const q = Q.of(v); return q.d === 1 ? `(${q.n})` : `(${q.n}/${q.d})`; }; // לבדיקה האוטומטית
 const NOTE = 'אפשר לכתוב שבר, למשל 5/3, או מספר מעורב, למשל \u20661 2/3\u2069.'; // בידוד משמאל לימין, אחרת מוצג "2/3 1"
 const absQ = v => (Q.of(v).valueOf() < 0 ? Q.of(v).mul(-1) : Q.of(v));
+const fr = (a, b) => `{${a}/${b}}`; // קו שבר
 // k כפול x: x,  -x,  3x,  {3/4}x,  -{3/4}x
 function cx(k, v = 'x') { k = Q.of(k); if (k.eq(1)) return v; if (k.eq(-1)) return `-${v}`; return `${M(k)}${v}`; }
+const par = (k, s) => (k === 1 ? s : `${k}(${s})`); // 3(x + 5), וכשכופלים ב־1 פשוט x + 5
 // ביטוי לינארי עם מקדמים שיכולים להיות שברים: [[מקדם, 'x'], [מספר]]
 function lin(terms) {
   let s = '';
@@ -26,49 +30,63 @@ function lin(terms) {
   }
   return s || '0';
 }
-const ans = v => { const q = Q.of(v); return !q.isInt() && Math.abs(q.n) > q.d ? `${q.toMath()} = ${q.toMixed()}` : q.toMath(); };
-const eqQ = o => make({ label: 'x =', labelDir: 'ltr', ...o, ...(Q.of(o.answer).isInt() ? {} : { note: NOTE }) });
-function kind(ctx, key, list) {
-  const bag = ctx.bag || (ctx.bag = {});
-  bag.last ||= {};
-  const opts = list.length > 1 ? list.filter(t => t !== bag.last[key]) : list;
-  const t = pick(opts.length ? opts : list);
-  bag.last[key] = t;
-  return t;
-}
-function choose(correct, wrongs, max = 4) {
-  const out = [correct];
-  for (const w of wrongs) { if (out.length >= max) break; if (w != null && w !== '' && !out.includes(w)) out.push(w); }
-  const sh = shuffle(out);
-  return { choices: sh, correct: sh.indexOf(correct) };
-}
+const ans = v => { const q = Q.of(v); return !q.isInt() && abs(q.n) > q.d ? `${q.toMath()} = ${q.toMixed()}` : q.toMath(); };
+const eqQ = o => make({ label: 'x =', labelDir: 'ltr', ...o, known: knownOf(o.known, o.answer), ...(Q.of(o.answer).isInt() ? {} : { note: NOTE }) });
+// תשובה של סיפור: מספר חיובי, עם מילה לפני התיבה
+const wordQ = o => make({ labelDir: 'rtl', noKeys: true, ...o, answer: F(o.answer), known: knownOf(o.known, F(o.answer)) });
 function coprime(minA = 2, maxA = 7, minB = 2, maxB = 9) {
   for (;;) { const a = rnd(minA, maxA), b = rnd(minB, maxB); if (a !== b && gcd(a, b) === 1) return [a, b]; }
 }
+const PARTS = ['', '', 'חצי', 'שליש', 'רבע', 'חמישית', 'שישית', 'שביעית', 'שמינית', 'תשיעית'];
+const partIs = (n, of) => `${PARTS[n]} ${of} ${n > 4 ? 'היא' : 'הוא'}`; // "רבע ממנו הוא", "חמישית ממנו היא"
 // הכפלה בהופכי של המקדם: מ־k·x = r ל־x
 function recipSteps(k, r, lhs) {
-  const rec = F(1).div(k), x = Q.of(r).div(k);
+  const rec = F(1).div(k), q = Q.of(r), top = rec.n * q.n, bot = rec.d * q.d;
   return [
-    { t: `המקדם של $x$ הוא $${M(k)}$. נכפיל את שני האגפים בהופכי שלו, $${M(rec)}$:` },
+    { t: `המקדם של $x$ הוא $${M(k)}$. נכפול את שני האגפים בהופכי שלו, $${M(rec)}$:` },
     { m: `${PM(rec)} * ${Q.of(k).valueOf() < 0 ? `(${lhs})` : lhs} = ${PM(rec)} * ${PM(r)}` },
-    { m: `x = ${ans(x)}` },
+    { t: `$${M(rec)}$ כפול $${M(k)}$ זה $1$, ולכן באגף שמאל נשאר $x$:` },
+    ...(bot > 1 && gcd(top, bot) > 1 ? [{ m: `x = ${top < 0 ? '-' : ''}${fr(abs(top), bot)}` }] : []), // לפני הצמצום
+    { m: `x = ${ans(q.div(k))}` },
   ];
 }
-const KIDS = [['נועה', 1], ['מאיה', 1], ['תמר', 1], ['שירה', 1], ['יעל', 1], ['איתי', 0], ['עומר', 0], ['יונתן', 0], ['עידו', 0], ['רועי', 0]];
-const ADULTS = [['אמא', 1], ['אבא', 0], ['הדודה', 1], ['הדוד', 0]];
-const who = list => { const [n, f] = pick(list); return { n, f: !!f }; };
-const g = (p, m, f) => (p.f ? f : m);
-const yrs = t => (t === 1 ? 'שנה' : t === 2 ? 'שנתיים' : `${t} שנים`);
+const adult = () => { const [n, f] = pick([['אמא', 1], ['אבא', 0], ['הדודה', 1], ['הדוד', 0]]); return { n, f: !!f }; };
+const old = p => g(p, 'בן', 'בת'), was = p => g(p, 'היה בן', 'הייתה בת'), will = p => g(p, 'יהיה בן', 'תהיה בת');
+const yrs = t => (t === 1 ? 'שנה' : t === 2 ? 'שנתיים' : `$${t}$ שנים`);
+const byYrs = t => (t === 1 ? 'בשנה אחת' : t === 2 ? 'בשנתיים' : `ב־$${t}$ שנים`);
+
+/* ---------- תגובות אחרי טעות: טקסט פשוט, בלי $ ---------- */
+const plain = v => tx(Q.of(v).toText()); // מספר בתוך תגובה: 5, −3/4
+const signSlip = (v, why = 'חשבו שוב: התשובה חיובית או שלילית?') => ({ v: Q.of(v).mul(-1), msg: `המספר נכון, אבל הסימן לא. ${why}` });
+// הוסיפו מספר במקום לחסר אותו, או להפך. add: במשוואה המקורית מוסיפים אותו
+const undo = (add, n) => (add ? `כדי לבטל חיבור של ${n}, מחסרים ${n} משני האגפים ולא מוסיפים.` : `כדי לבטל חיסור של ${n}, מוסיפים ${n} לשני האגפים ולא מחסרים.`);
+const TIMES_COEF = k => (k.n === 1 ? `חילקתם ב־${k.d}. אבל x כבר מחולק ב־${k.d}, וכדי לבטל חילוק כופלים.` : 'כפלתם במקדם עצמו. כדי שיישאר x לבד, כופלים בהופכי שלו: מחליפים בין המונה למכנה.');
+const CROSS = 'את המונה של כל שבר במכנה של השבר השני';
+const LEVEL_CROSS = `כפלתם מונה במונה ומכנה במכנה. בהצלבה כופלים ${CROSS}.`;
 
 /* ======================================================================
    שלב 1 · מקדם שהוא שבר   (סרטון: 5x = 20,  −¾x = 10/13: מכפילים בהופכי של המקדם)
    ====================================================================== */
+const COEF_LESSON = [
+  { t: 'שבר כפול ההופכי שלו הוא תמיד $1$. לכן אחרי הכפל נשאר $x$ לבד:' },
+  { m: '{4/3} * {3/4} = 1' },
+  { h: 'כשיש מינוס' },
+  { t: 'המשוואה הזו מופיעה בסרטון. המקדם הוא $-{3/4}$, וההופכי שלו הוא $-{4/3}$: הופכים את השבר, והמינוס נשאר. כופלים בו את שני האגפים:' },
+  { m: '-{3/4}x = {10/13}' },
+  { m: 'x = -{4/3} * {10/13}' },
+  { m: 'x = -{40/39}' },
+  { h: 'כש־$x$ מחולק במספר' },
+  { t: '${x/5}$ הוא חמישית מ־$x$, כלומר ${1/5}x$. ההופכי של ${1/5}$ הוא $5$, ולכן כופלים ב־$5$:' },
+  { m: '{x/5} = 3' },
+  { m: 'x = 5 * 3' },
+  { m: 'x = 15' },
+];
 function fracCoef(level, ctx = {}) {
   const form = kind(ctx, 'fc', level === 1 ? ['div', 'coef', 'coef'] : level === 2 ? ['coef', 'neg', 'div'] : ['frac', 'frac', 'neg']);
   let k, r, x, lhs;
   if (form === 'div') {
     const b = rnd(2, 9), c = level === 1 ? rnd(2, 12) : rndNZ(-12, 12);
-    k = F(1, b); r = F(c); x = F(b * c); lhs = `{x/${b}}`;
+    k = F(1, b); r = F(c); x = F(b * c); lhs = fr('x', b);
   } else {
     const [a, b] = coprime(2, 7, 2, 9), s = form === 'neg' || (level === 3 && Math.random() < 0.5) ? -1 : 1;
     k = F(s * a, b); lhs = cx(k);
@@ -80,16 +98,22 @@ function fracCoef(level, ctx = {}) {
       x = F(b * m); r = k.mul(x);
     }
   }
-  const rec = F(1).div(k);
+  const rec = F(1).div(k), top = abs(k.n), bot = k.d;
   return eqQ({
     prompt: `פתרו את המשוואה:\n$${lhs} = ${M(r)}$`, answer: x, check: { lhs: `${J(k)}*x`, rhs: J(r) },
+    known: [
+      { v: r.mul(k), msg: TIMES_COEF(k) },
+      top > 1 && { v: x.mul(top), msg: `כפלתם ב־${bot}, אבל צריך גם לחלק ב־${top}.` },
+      top > 1 && { v: x.div(bot), msg: `חילקתם ב־${top}, אבל צריך גם לכפול ב־${bot}.` },
+      signSlip(x, k.n < 0 ? 'שימו לב: גם ההופכי של מספר שלילי הוא מספר שלילי.' : undefined),
+    ],
     hints: [
-      form === 'div' ? `$${lhs}$ זה כמו $${cx(k)}$: המקדם של $x$ הוא $${M(k)}$.` : `המספר שכופל את $x$ נקרא המקדם של $x$. כאן המקדם הוא $${M(k)}$.`,
-      `כדי לבודד את $x$ נכפיל את שני האגפים בהופכי של המקדם. ההופכי של $${M(k)}$ הוא $${M(rec)}$${form === 'div' ? '' : ' (הופכים את השבר)'}.`,
-      `$x = ${PM(r)} * ${PM(rec)}$`,
+      form === 'div' ? `$${lhs}$ הוא ${PARTS[k.d]} מ־$x$, כלומר $${cx(k)}$. המספר שכופל את $x$ נקרא המקדם, וכאן הוא $${M(k)}$.` : `המספר שכופל את $x$ נקרא המקדם של $x$. כאן המקדם הוא $${M(k)}$. מה ההופכי שלו?`,
+      `כדי שיישאר $x$ לבד, כופלים את שני האגפים בהופכי של המקדם. ההופכי של $${M(k)}$ הוא $${M(rec)}$${form === 'div' ? '' : k.n < 0 ? ': הופכים את השבר, והמינוס נשאר' : ': המונה והמכנה מתחלפים'}.`,
+      `באגף שמאל נשאר $x$. באגף ימין צריך לחשב:\n$${PM(rec)} * ${PM(r)}$`,
     ],
     solution: [
-      ...(form === 'div' ? [{ t: `$${lhs}$ זה כמו $${cx(k)}$.` }] : []),
+      ...(form === 'div' ? [{ t: `$${lhs}$ הוא ${PARTS[k.d]} מ־$x$, כלומר $${cx(k)}$.` }] : []),
       ...recipSteps(k, r, lhs),
       { ok: `בדיקה: $${M(k)} * ${PM(x)} = ${M(r)}$ ✓` },
     ],
@@ -99,6 +123,19 @@ function fracCoef(level, ctx = {}) {
 /* ======================================================================
    שלב 2 · שני שלבים עם שברים   (סרטון: 2x + 3 = −15,  −½x + ¾ = 5/6)
    ====================================================================== */
+const TWO_LESSON = [
+  { t: 'במשוואה הזו, מהסרטון, יש שברים בכל מקום. פותרים אותה באותו סדר:' },
+  { m: '-{1/2}x + {3/4} = {5/6}' },
+  { t: '**שלב 1:** מחסרים ${3/4}$ משני האגפים:' },
+  { m: '-{1/2}x = {5/6} - {3/4}' },
+  { t: 'כדי לחסר שברים, כותבים את שניהם עם אותו מכנה. כאן הוא $12$:' },
+  { m: '-{1/2}x = {10/12} - {9/12}' },
+  { m: '-{1/2}x = {1/12}' },
+  { t: '**שלב 2:** המקדם של $x$ הוא $-{1/2}$, וההופכי שלו הוא $-2$. כופלים בו את שני האגפים:' },
+  { m: 'x = -2 * {1/12}' },
+  { m: 'x = -{2/12}' },
+  { m: 'x = -{1/6}' },
+];
 function fracTwo(level, ctx = {}) {
   const form = kind(ctx, 'ft', level === 1 ? ['div', 'coef'] : level === 2 ? ['div', 'coef', 'neg'] : ['fracConst', 'fracConst', 'neg']);
   let k, c, d, x, lhsX;
@@ -108,30 +145,37 @@ function fracTwo(level, ctx = {}) {
     let p, q, u, w; do { q = pick([2, 3, 4, 5, 6]); p = rndNZ(-q * 2, q * 2); w = pick([2, 3, 4, 6, 8, 12]); u = rndNZ(-w * 2, w * 2); } while (gcd(p, q) !== 1 || gcd(u, w) !== 1 || F(p, q).eq(F(u, w)));
     c = F(p, q); d = F(u, w); x = d.sub(c).div(k);
   } else {
-    if (form === 'div') { const b = rnd(2, 9); k = F(1, b); lhsX = `{x/${b}}`; }
+    if (form === 'div') { const b = rnd(2, 9); k = F(1, b); lhsX = fr('x', b); }
     else { const [a, b] = coprime(2, 5, 2, 7); k = F(form === 'neg' ? -a : a, b); lhsX = cx(k); }
     x = F(k.d * (level === 1 ? rnd(1, 6) : rndNZ(-6, 7)));
     c = F(level === 1 ? rnd(1, 15) : rndNZ(-15, 15)); d = k.mul(x).add(c);
   }
-  const rhs1 = d.sub(c), cPos = c.valueOf() > 0;
-  const subLine = cPos ? `${lhsX} = ${M(d)} - ${M(c)}` : `${lhsX} = ${M(d)} + ${M(absQ(c))}`;
-  const frac = !c.isInt() || !d.isInt();
-  const lcdNote = frac ? [{ t: `כדי לחסר שברים, נמצא מכנה משותף (${lcm(c.d, d.d)}):` }] : [];
+  const rhs1 = d.sub(c), cPos = c.valueOf() > 0, cAbs = absQ(c), cP = plain(cAbs), den = lcm(c.d, d.d);
+  const first = cPos ? `$${M(c)}$ משני האגפים` : `$${M(cAbs)}$ לשני האגפים`;
+  const over = q => `${q.n < 0 ? '-' : ''}${fr(abs(q.n) * (den / q.d), den)}`; // אותו שבר עם המכנה המשותף
+  const line = f => `${lhsX} = ${f(d)} ${cPos ? '-' : '+'} ${f(cAbs)}`;
   return eqQ({
     prompt: `פתרו את המשוואה:\n$${lin([[k, 'x'], [c]]).replace(cx(k), lhsX)} = ${M(d)}$`, answer: x,
     check: { lhs: `${J(k)}*x + ${J(c)}`, rhs: J(d) },
+    known: [
+      { v: d.div(k), msg: `שכחתם ${cPos ? 'לחסר' : 'להוסיף'} ${cP}. קודם מבטלים את המספר שבלי x, ורק אחר כך כופלים בהופכי של המקדם.` },
+      { v: d.add(c).div(k), msg: undo(cPos, cP) },
+      { v: rhs1, msg: 'זה מה שנשאר באגף ימין אחרי הפעולה הראשונה. עכשיו צריך עוד לכפול בהופכי של המקדם.' },
+      { v: rhs1.mul(k), msg: TIMES_COEF(k) },
+      signSlip(x),
+    ],
     hints: [
-      'קודם נפטרים מהמספר שמחובר (או מחוסר) ל־$x$, ורק אחר כך מטפלים במקדם.',
-      `${cPos ? `נחסר $${M(c)}$ משני האגפים` : `נוסיף $${M(absQ(c))}$ לשני האגפים`}: $${lhsX} = ${M(rhs1)}$.`,
-      `עכשיו נכפיל את שני האגפים בהופכי של המקדם, $${M(F(1).div(k))}$.`,
+      `קודם מבטלים את המספר שבלי $x$. ${cPos ? `כאן מוסיפים אותו, ולכן צריך לחסר אותו` : 'כאן מחסרים אותו, ולכן צריך להוסיף אותו'} בשני האגפים.`,
+      `${cPos ? 'מחסרים' : 'מוסיפים'} ${first}, ונשאר:\n$${lhsX} = ${M(rhs1)}$`,
+      `עכשיו כופלים את שני האגפים בהופכי של המקדם. המקדם הוא $${M(k)}$, וההופכי שלו הוא $${M(F(1).div(k))}$.`,
     ],
     solution: [
-      { t: cPos ? `נחסר $${M(c)}$ משני האגפים:` : `נוסיף $${M(absQ(c))}$ לשני האגפים:` },
-      { m: subLine },
-      ...lcdNote,
+      { t: `${cPos ? 'נחסר' : 'נוסיף'} ${first}:` },
+      { m: line(M) },
+      ...(c.d !== d.d ? [{ t: `כדי ${cPos ? 'לחסר' : 'לחבר'} שברים, כותבים את שניהם עם אותו מכנה. המכנה המשותף הוא $${den}$:` }, { m: line(over) }] : []),
       { m: `${lhsX} = ${M(rhs1)}` },
       ...recipSteps(k, rhs1, lhsX),
-      { ok: `בדיקה: $${M(k)} * ${PM(x)} ${cPos ? '+' : '-'} ${M(absQ(c))} = ${M(d)}$ ✓` },
+      { ok: `בדיקה: $${M(k)} * ${PM(x)} ${cPos ? '+' : '-'} ${M(cAbs)} = ${M(d)}$ ✓` },
     ],
   });
 }
@@ -139,25 +183,47 @@ function fracTwo(level, ctx = {}) {
 /* ======================================================================
    שלב 3 · כופלים במכנה המשותף   (סרטון: ¾x + 2 = ⅜x − 4  →  כופלים ב־8)
    ====================================================================== */
+const LCD_LESSON = [
+  { t: 'כופלים ב־$8$ **כל איבר** במשוואה מהסרטון, גם את המספרים שאין בהם שבר:' },
+  { m: '{3/4}x + 2 = {3/8}x - 4' },
+  { table: { head: ['האיבר', 'אחרי הכפל ב־$8$'], rows: [['${3/4}x$', '$6x$'], ['$2$', '$16$'], ['${3/8}x$', '$3x$'], ['$-4$', '$-32$']] } },
+  { t: 'עכשיו אין שברים, ופותרים כרגיל:' },
+  { m: '6x + 16 = 3x - 32' },
+  { m: '3x + 16 = -32' },
+  { m: '3x = -48' },
+  { m: 'x = -16' },
+  { h: 'כשבמונה יש כמה איברים' },
+  { t: 'קו השבר מחלק את כל המונה, ולכן אחרי הכפל שמים את המונה בסוגריים. כאן כופלים ב־$6$. $6$ חלקי $2$ זה $3$, ו־$6$ חלקי $3$ זה $2$:' },
+  { m: '{x + 1/2} = {x + 3/3}' },
+  { m: '3(x + 1) = 2(x + 3)' },
+];
 function lcdEq(level, ctx = {}) {
   const form = kind(ctx, 'lcd', level === 1 ? ['sum', 'sum2'] : level === 2 ? ['video', 'sum', 'video'] : ['paren', 'video', 'paren']);
+  const find = (b, e) => `כדי שלא יישארו שברים, כופלים את שני האגפים במכנה המשותף: המספר הכי קטן שמתחלק גם ב־$${b}$ וגם ב־$${e}$.`;
   if (form === 'sum' || form === 'sum2') {
     let b, e; do { b = rnd(2, 6); e = rnd(2, 6); } while (b === e || lcm(b, e) > 20);
     const m = lcm(b, e), t = level === 1 ? rnd(1, 5) : rndNZ(-5, 6), x = m * t;
     const minus = form === 'sum2' && m / b !== m / e, sgn = minus ? -1 : 1, cval = x / b + sgn * x / e;
     if (cval === 0) return lcdEq(level, ctx);
-    const A = m / b, E = sgn * (m / e), S = A + E;
-    const eq = `{x/${b}} ${minus ? '-' : '+'} {x/${e}} = ${cval}`;
+    const A = m / b, E = sgn * (m / e), S = A + E, op = minus ? '-' : '+', both = lin([[A, 'x'], [E, 'x']]);
+    const eq = `{x/${b}} ${op} {x/${e}} = ${cval}`;
     return eqQ({
-      prompt: `פתרו את המשוואה:\n$${eq}$`, answer: F(x), check: { lhs: `x/${b} ${minus ? '-' : '+'} x/${e}`, rhs: `(${cval})` },
-      hints: ['כדי להיפטר מהשברים, נכפול את שני האגפים במכנה המשותף הקטן ביותר.', `המכנה המשותף הקטן ביותר של $${b}$ ו־$${e}$ הוא $${m}$.`, `אחרי הכפל ב־$${m}$: $${lin([[A, 'x'], [E, 'x']]).replace(/ \+ /, ' + ').replace(/x - /, 'x - ')} = ${m * cval}$`],
+      prompt: `פתרו את המשוואה:\n$${eq}$`, answer: F(x), check: { lhs: `x/${b} ${op} x/${e}`, rhs: `(${cval})` },
+      known: [
+        { v: F(cval, S), msg: `כפלתם את השברים ב־${m}, אבל לא את המספר שבאגף ימין. כופלים כל איבר בשני האגפים.` },
+        !minus && { v: cval * (b + e), msg: `נראה שחיברתם את המכנים ${b} ו־${e}. שברים מחברים רק אחרי שיש להם אותו מכנה.` },
+        abs(S) > 1 && { v: m * cval, msg: `זה מה שיש באגף ימין אחרי הכפל ב־${m}. עכשיו צריך עוד לחלק ב־${plain(S)}.` },
+        signSlip(x),
+      ],
+      hints: [find(b, e), `המספר הזה הוא $${m}$. כופלים בו כל איבר, גם את $${cval}$.`, `אחרי הכפל ב־$${m}$ לא נשארים שברים:\n$${both} = ${m * cval}$`],
       solution: [
-        { t: `המכנה המשותף הקטן ביותר של $${b}$ ו־$${e}$ הוא $${m}$. נכפול את שני האגפים ב־$${m}$, ונזכור לכפול כל איבר:` },
-        { m: `${m} * {x/${b}} ${minus ? '-' : '+'} ${m} * {x/${e}} = ${m} * ${PM(cval)}` },
-        { m: `${A}x ${minus ? '-' : '+'} ${Math.abs(E)}x = ${m * cval}` },
+        { t: `המכנה המשותף של $${b}$ ו־$${e}$ הוא $${m}$. נכפול בו כל איבר בשני האגפים:` },
+        { m: `${m} * {x/${b}} ${op} ${m} * {x/${e}} = ${m} * ${PM(cval)}` },
+        { m: `${both} = ${m * cval}` },
+        { t: 'נכנס את האיברים הדומים:' },
         { m: `${cx(S)} = ${m * cval}` },
         ...(S === 1 ? [] : [{ t: `נחלק את שני האגפים ב־$${PM(S)}$:` }, { m: `x = ${x}` }]),
-        { ok: `בדיקה:\n$${eq.replace(/x/g, PM(x)).replace(/\{\((-?\d+)\)\//g, '{$1/')}$\nכי $${x / b} ${minus ? '-' : '+'} ${PM(x / e)} = ${cval}$ ✓` },
+        { ok: `בדיקה: נציב $x = ${x}$\n$${eq.replace(/x/g, PM(x)).replace(/\{\((-?\d+)\)\//g, '{$1/')}$\n$${x / b} ${op} ${PM(x / e)} = ${cval}$ ✓` },
       ],
     });
   }
@@ -166,23 +232,32 @@ function lcdEq(level, ctx = {}) {
       const b = pick([2, 3, 4, 5, 6, 8]), e = pick([2, 3, 4, 6, 8]), m = lcm(b, e);
       if (b === e || m > (level === 2 ? 12 : 24)) continue;
       const a = rndNZ(-7, 7), dd = rndNZ(-7, 7), k1 = F(a, b), k2 = F(dd, e);
-      if (k1.eq(k2) || k1.isInt() || k2.isInt()) continue;
+      if (k1.eq(k2) || k1.d !== b || k2.d !== e) continue; // רק שברים מצומצמים: המכנים שבמשוואה הם b ו־e
       const A = k1.mul(m).valueOf(), D = k2.mul(m).valueOf();
-      if (level === 2 && Math.abs(A - D) > 12) continue;
+      if (level === 2 && abs(A - D) > 12) continue;
       const x = m * (level === 2 ? rndNZ(-3, 4) : rndNZ(-4, 4)), c = rndNZ(-9, 9);
       const f = c + ((A - D) * x) / m;
-      if (!Number.isInteger(f) || f === 0 || Math.abs(f) > 40) continue;
+      if (!Number.isInteger(f) || f === 0 || abs(f) > 40) continue;
       const L = lin([[k1, 'x'], [c]]), R = lin([[k2, 'x'], [f]]);
       const r = solveLin({ a: A, b: m * c, c: D, d: m * f });
+      const times = (k, n) => `${m} * ${k.n < 0 ? `(${cx(k)})` : cx(k)} ${n < 0 ? '-' : '+'} ${m} * ${abs(n)}`; // כל איבר כפול m
+      const flat = `${lin([[A, 'x'], [m * c]])} = ${lin([[D, 'x'], [m * f]])}`, dx = tx(cx(abs(D)));
       return eqQ({
         prompt: `פתרו את המשוואה:\n$${L} = ${R}$`, answer: F(x), check: { lhs: `${J(k1)}*x + (${c})`, rhs: `${J(k2)}*x + (${f})` },
-        hints: ['עם שברים פחות נוח לעבוד. קודם נכפול את שני האגפים במספר שייפטר מכל המכנים.', `המכנה המשותף הקטן ביותר של $${b}$ ו־$${e}$ הוא $${m}$. נכפול ב־$${m}$ כל איבר בשני האגפים.`, `אחרי הכפל: $${lin([[A, 'x'], [m * c]])} = ${lin([[D, 'x'], [m * f]])}$`],
+        known: [
+          { v: F(f - c, A - D), msg: `נראה שכפלתם ב־${m} רק את האיברים עם x. כופלים גם את המספרים שבלי x.` },
+          A + D !== 0 && { v: F(m * (f - c), A + D), msg: D > 0 ? `כדי לבטל את ${dx} באגף ימין, מחסרים אותו משני האגפים ולא מוסיפים.` : `באגף ימין כתוב ${tx(cx(D))}. כדי לבטל אותו מוסיפים ${dx} לשני האגפים.` },
+          { v: F(m * (f + c), A - D), msg: undo(c > 0, m * abs(c)) },
+          signSlip(x),
+        ],
+        hints: [find(b, e), `המספר הזה הוא $${m}$. כופלים בו כל איבר, גם את המספרים שאין בהם שבר.`, `אחרי הכפל ב־$${m}$ לא נשארים שברים, ופותרים כרגיל:\n$${flat}$`],
         solution: [
-          { t: `המכנה המשותף הקטן ביותר של $${b}$ ו־$${e}$ הוא $${m}$. נכפול את שני האגפים ב־$${m}$ (כל איבר!), וכך ניפטר מהשברים:` },
-          { m: `${lin([[A, 'x'], [m * c]])} = ${lin([[D, 'x'], [m * f]])}` },
-          { t: 'עכשיו זו משוואה רגילה:' },
+          { t: `המכנה המשותף של $${b}$ ו־$${e}$ הוא $${m}$. נכפול בו כל איבר בשני האגפים:` },
+          { m: `${times(k1, c)} = ${times(k2, f)}` },
+          { t: 'עכשיו לא נשארו שברים:' },
+          { m: flat },
           ...r.steps,
-          { ok: `בדיקה: מציבים במשוואה המקורית $x = ${x}$\nאגף שמאל: $${k1.mul(x).add(c).toMath()}$\nאגף ימין: $${k2.mul(x).add(f).toMath()}$ ✓` },
+          { ok: `בדיקה: במשוואה המקורית נציב $x = ${x}$\nאגף שמאל: $${k1.mul(x).add(c).toMath()}$\nאגף ימין: $${k2.mul(x).add(f).toMath()}$ ✓` },
         ],
       });
     }
@@ -194,62 +269,125 @@ function lcdEq(level, ctx = {}) {
     const m = lcm(b, e), B = m / b, E = m / e, p = rndNZ(-9, 9), q = rndNZ(-9, 9);
     if (p === q) continue;
     const x = F(E * q - B * p, B - E);
-    if (x.eq(0) || Math.abs(x.valueOf()) > 60 || (!x.isInt() && x.d > 6)) continue;
-    const nL = lin([[1, 'x'], [p]]), nR = lin([[1, 'x'], [q]]);
+    if (x.eq(0) || abs(x.valueOf()) > 60 || (!x.isInt() && x.d > 6)) continue;
+    const nL = lin([[1, 'x'], [p]]), nR = lin([[1, 'x'], [q]]), line1 = `${par(B, nL)} = ${par(E, nR)}`;
     const r = solveLin({ a: B, b: B * p, c: E, d: E * q }, { mixed: true });
+    const sub = n => fr(`${x.n} ${n < 0 ? '-' : '+'} ${abs(n)}`, n === p ? b : e);
     return eqQ({
-      prompt: `פתרו את המשוואה:\n${'$'}{${nL}/${b}} = {${nR}/${e}}${'$'}`, answer: x, check: { lhs: `(x + (${p}))/${b}`, rhs: `(x + (${q}))/${e}` },
-      hints: [`נכפול את שני האגפים במכנה המשותף, $${m}$.`, `$${m}$ חלקי $${b}$ הוא $${B}$, ו־$${m}$ חלקי $${e}$ הוא $${E}$: $${B === 1 ? '' : B}(${nL}) = ${E === 1 ? '' : E}(${nR})$`, 'פותחים סוגריים (כל איבר בסוגריים מוכפל), ופותרים כרגיל.'],
+      prompt: `פתרו את המשוואה:\n$${fr(nL, b)} = ${fr(nR, e)}$`, answer: x, check: { lhs: `(x + (${p}))/${b}`, rhs: `(x + (${q}))/${e}` },
+      known: [
+        { v: F(q - p, B - E), msg: 'המספר שלפני הסוגריים כופל את כל מה שבתוכם: גם את x וגם את המספר השני.' },
+        { v: F(B * q - E * p, E - B), msg: `נראה שהחלפתם בין המספרים. ${B > 1 ? `${m} חלקי ${b} זה ${B}, ולכן ב־${B} כופלים את ${tx(nL)}` : `${m} חלקי ${e} זה ${E}, ולכן ב־${E} כופלים את ${tx(nR)}`}.` },
+        signSlip(x),
+      ],
+      hints: [
+        find(b, e),
+        `המספר הזה הוא $${m}$. $${m}$ חלקי $${b}$ זה $${B}$, ו־$${m}$ חלקי $${e}$ זה $${E}$. כל המונה מוכפל, ולכן שמים אותו בסוגריים:\n$${line1}$`,
+        'פותחים את הסוגריים: המספר שלפניהם כופל כל איבר שבתוכם. אחר כך פותרים כרגיל.',
+      ],
       solution: [
-        { t: `המכנה המשותף הקטן ביותר של $${b}$ ו־$${e}$ הוא $${m}$. נכפול את שני האגפים ב־$${m}$:` },
-        { m: `${B === 1 ? '' : B}(${nL}) = ${E === 1 ? '' : E}(${nR})` },
-        { t: 'נפתח סוגריים:' },
+        { t: `המכנה המשותף של $${b}$ ו־$${e}$ הוא $${m}$. נכפול בו את שני האגפים. $${m}$ חלקי $${b}$ זה $${B}$, ו־$${m}$ חלקי $${e}$ זה $${E}$:` },
+        { m: line1 },
+        { t: 'נפתח את הסוגריים:' },
         { m: `${lin([[B, 'x'], [B * p]])} = ${lin([[E, 'x'], [E * q]])}` },
         ...r.steps,
+        ...(x.isInt() ? [{ ok: `בדיקה: נציב $x = ${x.n}$\nאגף שמאל: $${sub(p)} = ${M(F(x.n + p, b))}$\nאגף ימין: $${sub(q)} = ${M(F(x.n + q, e))}$ ✓` }] : []),
       ],
     });
   }
 }
 
 /* ======================================================================
-   שלב 4 · פרופורציה   (סרטון: 8/36 = 10/n: שברים שקולים, או כפל בהצלבה)
+   שלב 4 · פרופורציה   (סרטון: 8/36 = 10/n: כופלים את המונה והמכנה באותו מספר, או כפל בהצלבה)
    ====================================================================== */
+const PROP_LESSON = [
+  { h: 'דרך אחת: כופלים את המונה ואת המכנה באותו מספר' },
+  { m: '{3/4} = {15/x}' },
+  { t: 'כדי להגיע מ־$3$ ל־$15$ כופלים ב־$5$. כדי שהשברים יהיו שווים, כופלים ב־$5$ גם את המכנה:' },
+  { m: 'x = 4 * 5' },
+  { m: 'x = 20' },
+  { h: 'דרך שנייה: כופלים בהצלבה' },
+  { t: 'במשוואה מהסרטון קשה לראות במה כופלים את $8$ כדי לקבל $10$. לכן כופלים את המונה של כל שבר במכנה של השבר השני:' },
+  { m: '{8/36} = {10/n}' },
+  { m: '8n = 36 * 10' },
+  { m: '8n = 360' },
+  { m: 'n = 45' },
+  { h: 'למה מותר לכפול בהצלבה?' },
+  { t: 'כי זה כמו לכפול את שני האגפים בשני המכנים, ב־$36$ וב־$n$. אז שני המכנים מתבטלים.' },
+];
 function proportion(level, ctx = {}) {
   const form = kind(ctx, 'prop', level === 1 ? ['up', 'down'] : level === 2 ? ['video', 'up', 'video'] : ['cross', 'cross2', 'video']);
   if (form === 'up' || form === 'down' || form === 'video') {
-    // a/b = c/x  (או x/b = c/d): שני שברים שקולים
+    // a/b = c/x  (או x/n = a/b): שני שברים שווים
     let p, q; do { p = rnd(1, 9); q = rnd(2, 12); } while (gcd(p, q) !== 1 || p === q);
     let s, t; do { s = rnd(1, 6); t = rnd(1, 8); } while (s === t || (form !== 'video' && t % s !== 0 && s % t !== 0));
     const a = p * s, b = q * s, c = p * t, n = q * t; // a/b = c/n
-    const xTop = form === 'down'; // x במונה: x/b2 = c2/d2
+    const xTop = form === 'down'; // x במונה: x/n = a/b
     const eq = xTop ? `{x/${n}} = {${a}/${b}}` : `{${a}/${b}} = {${c}/x}`, x = xTop ? c : n;
-    const scale = xTop ? F(n, b) : F(c, a);
+    const from = xTop ? b : a, to = xTop ? n : c, base = xTop ? a : b; // from נהפך ל־to, ובאותה דרך base נהפך ל־x
+    const scale = F(to, from), grow = scale.isInt(), shrink = scale.n === 1; // כופלים במספר שלם, או מחלקים במספר שלם
+    const cross = `${cx(from)} = ${xTop ? `${n} * ${a}` : `${b} * ${c}`}`, prod = base * to;
+    const crossLines = [{ m: cross }, ...(from > 1 ? [{ m: `${from}x = ${prod}` }, { t: `נחלק את שני האגפים ב־$${from}$:` }] : []), { m: `x = ${x}` }];
     return eqQ({
       prompt: `מצאו את $x$:\n$${eq}$`, answer: F(x), check: xTop ? { lhs: `x/${n}`, rhs: `${a}/${b}` } : { lhs: `${a}/${b}`, rhs: `${c}/x` },
-      hints: [
-        'בשני שברים שקולים, מה שעושים למונה עושים גם למכנה.',
-        xTop ? `במה כופלים את $${b}$ כדי לקבל $${n}$? באותו מספר כופלים את $${a}$.` : `במה כופלים את $${a}$ כדי לקבל $${c}$? באותו מספר כופלים את $${b}$.`,
-        xTop ? `אפשר גם בהצלבה: $${b} * x = ${n} * ${a}$` : `אפשר גם בהצלבה: $${a} * x = ${b} * ${c}$`,
+      known: [
+        base + to - from > 0 && { v: base + to - from, msg: 'הוספתם את אותו מספר למונה ולמכנה. כדי שהשברים יהיו שווים, כופלים או מחלקים את שניהם באותו מספר.' },
+        { v: F(from * to, base), msg: LEVEL_CROSS },
+        from > 1 && { v: prod, msg: `זאת המכפלה. עכשיו צריך עוד לחלק ב־${from}.` },
+        grow && { v: scale, msg: `זה המספר שכופלים בו. עכשיו כופלים בו את ${base}.` },
+        shrink && { v: scale.d, msg: `זה המספר שמחלקים בו. עכשיו מחלקים בו את ${base}.` },
       ],
-      solution: xTop
-        ? [{ t: `מ־$${b}$ ל־$${n}$ כופלים ב־$${M(scale)}$. באותו מספר כופלים את המונה:` }, { m: `x = ${a} * ${PM(scale)} = ${x}` }, { t: 'או בכפל בהצלבה:' }, { m: `${b}x = ${n * a}` }, { m: `x = {${n * a}/${b}} = ${x}` }]
-        : [{ t: `מ־$${a}$ ל־$${c}$ כופלים ב־$${M(scale)}$. באותו מספר כופלים את המכנה:` }, { m: `x = ${b} * ${PM(scale)} = ${x}` }, { t: 'או בכפל בהצלבה (המונה של כל שבר כפול המכנה של השבר השני):' }, { m: `${a}x = ${b} * ${c} = ${b * c}` }, { m: `x = {${b * c}/${a}} = ${x}` }],
+      hints: grow || shrink ? [
+        'כשכופלים או מחלקים את המונה ואת המכנה באותו מספר, מקבלים שבר שווה.',
+        `במה ${grow ? 'כופלים' : 'מחלקים'} את $${from}$ כדי לקבל $${to}$? באותו מספר ${grow ? 'כופלים' : 'מחלקים'} גם את $${base}$.`,
+        `אפשר גם לכפול בהצלבה, ${CROSS}:\n$${cross}$`,
+      ] : [
+        `כאן קשה לראות במה כופלים את $${from}$ כדי לקבל $${to}$. נוח יותר לכפול בהצלבה.`,
+        `כופלים ${CROSS}:\n$${cross}$`,
+        `עכשיו מחשבים את המכפלה, ומחלקים את שני האגפים ב־$${from}$.`,
+      ],
+      solution: [
+        ...(grow || shrink ? [
+          { t: `כדי להגיע מ־$${from}$ ל־$${to}$ ${grow ? `כופלים ב־$${scale.n}$. כופלים ב־$${scale.n}$` : `מחלקים ב־$${scale.d}$. מחלקים ב־$${scale.d}$`} גם את $${base}$:` },
+          { m: `x = ${base} ${grow ? '*' : ':'} ${grow ? scale.n : scale.d}` },
+          { m: `x = ${x}` },
+          { t: `אפשר גם לכפול בהצלבה, ${CROSS}:` },
+        ] : [{ t: `נכפול בהצלבה, ${CROSS}:` }]),
+        ...crossLines,
+        { ok: `בדיקה: שני השברים שווים ל־$${fr(p, q)}$ ✓` },
+      ],
     });
   }
   // cross: (x + p)/a = b/c  או  a/(x + p) = b/c
   for (;;) {
     const a = rnd(2, 9), b = rnd(1, 9), c = rnd(2, 9), p = rndNZ(-8, 8), top = form === 'cross';
     if (gcd(b, c) !== 1 || b === c) continue;
-    const x = top ? F(a * b, c).sub(p) : F(a * c, b).sub(p);
-    if (x.eq(0) || (!x.isInt() && x.d > 9) || Math.abs(x.valueOf()) > 60) continue;
-    const num = lin([[1, 'x'], [p]]);
-    const eq = top ? `{${num}/${a}} = {${b}/${c}}` : `{${a}/${num}} = {${b}/${c}}`;
-    const line1 = top ? `${c}(${num}) = ${a} * ${b}` : `${b}(${num}) = ${a} * ${c}`;
-    const r = top ? solveLin({ a: c, b: c * p, c: 0, d: a * b }, { mixed: true }) : solveLin({ a: b, b: b * p, c: 0, d: a * c }, { mixed: true });
+    const k = top ? c : b, o = top ? b : c, all = a * o, x = F(all, k).sub(p); // k(x + p) = a * o
+    if (x.eq(0) || (!x.isInt() && x.d > 9) || abs(x.valueOf()) > 60) continue;
+    const num = lin([[1, 'x'], [p]]), line1 = `${par(k, num)} = ${a} * ${o}`;
+    const eq = top ? `${fr(num, a)} = ${fr(b, c)}` : `${fr(a, num)} = ${fr(b, c)}`;
+    const r = solveLin({ a: k, b: k * p, c: 0, d: all }, { mixed: true });
     return eqQ({
       prompt: `פתרו את המשוואה:\n$${eq}$`, answer: x, check: top ? { lhs: `(x + (${p}))/${a}`, rhs: `${b}/${c}` } : { lhs: `${a}/(x + (${p}))`, rhs: `${b}/${c}` },
-      hints: ['כפל בהצלבה: המונה של כל שבר כפול המכנה של השבר השני.', `$${line1}$`, 'פותחים סוגריים ופותרים כרגיל.'],
-      solution: [{ t: 'כפל בהצלבה:' }, { m: line1 }, { t: 'נפתח סוגריים:' }, { m: top ? `${lin([[c, 'x'], [c * p]])} = ${a * b}` : `${lin([[b, 'x'], [b * p]])} = ${a * c}` }, ...r.steps.slice(r.steps.findIndex(s => s.t))],
+      known: [
+        { v: F(all, k), msg: `זה הערך של ${tx(num)}. עכשיו צריך עוד ${p > 0 ? 'לחסר' : 'להוסיף'} ${abs(p)}.` },
+        { v: F(all, k).add(p), msg: undo(p > 0, abs(p)) },
+        k > 1 && { v: F(all - p, k), msg: `${k} כופל את כל מה שבסוגריים: גם את x וגם את ${abs(p)}.` },
+        { v: F(a * k, o).sub(p), msg: LEVEL_CROSS },
+        signSlip(x),
+      ],
+      hints: [
+        `כופלים בהצלבה: ${CROSS}.`,
+        k > 1 ? `כופלים את כל ה${top ? 'מונה' : 'מכנה'} $${num}$, ולכן שמים אותו בסוגריים:\n$${line1}$` : `כך מקבלים משוואה בלי שברים:\n$${line1}$`,
+        k > 1 ? `פותחים את הסוגריים: $${k}$ כופל גם את $x$ וגם את $${abs(p)}$. אחר כך פותרים כרגיל.` : 'עכשיו נשאר רק לבטל את המספר שליד $x$.',
+      ],
+      solution: [
+        { t: `נכפול בהצלבה, ${CROSS}:` },
+        { m: line1 },
+        ...(k > 1 ? [{ t: 'נפתח את הסוגריים:' }] : []),
+        { m: `${lin([[k, 'x'], [k * p]])} = ${all}` },
+        ...r.steps,
+      ],
     });
   }
 }
@@ -257,153 +395,247 @@ function proportion(level, ctx = {}) {
 /* ======================================================================
    שלב 5 · מסיפור לביטוי ולמשוואה   (סרטון: משתנה, ביטוי ומשוואה; x + 5 כש־x = 1 או x = −7)
    ====================================================================== */
+const WORDS_LESSON = [
+  { h: 'ביטוי או משוואה?' },
+  { t: 'ב**ביטוי** אין סימן שווה. התוצאה שלו תלויה במספר שכותבים במקום $x$:' },
+  { m: 'x + 5' },
+  { t: 'ב**משוואה** יש סימן שווה. היא אומרת ששני הצדדים שווים, ומחפשים את המספר שמתאים לה:' },
+  { m: 'x + 3 = 1' },
+  { h: 'איך כותבים את זה בחשבון?' },
+  { table: { head: ['במילים', 'בחשבון'], rows: [['גדול ב־$5$ מ־$x$', '$x + 5$'], ['קטן ב־$5$ מ־$x$', '$x - 5$'], ['גדול פי $5$ מ־$x$', '$5x$'], ['חצי מ־$x$', '${x/2}$'], ['$5$ פחות $x$', '$5 - x$']] } },
+  { h: 'מסיפור למשוואה' },
+  { t: 'חצי ממספר, ועוד $4$, שווה ל־$11$. כותבים $x$ במקום המספר. חצי ממנו הוא ${x/2}$, מוסיפים לו $4$, והתוצאה היא $11$:' },
+  { m: '{x/2} + 4 = 11' },
+];
 function words(level, ctx = {}) {
   const t = kind(ctx, 'words', level === 1 ? ['kind', 'phrase', 'eval'] : level === 2 ? ['phrase', 'story', 'eval', 'story'] : ['storySolve', 'phrase2', 'story', 'storySolve']);
   if (t === 'kind') {
     const isEq = Math.random() < 0.5, k = rnd(2, 9);
-    const item = isEq ? pick([`x + ${k} = ${k + rnd(1, 9)}`, `${k}a = ${k * rnd(2, 6)}`, `y - ${k} = -${rnd(1, 9)}`]) : pick([`x + ${k}`, `${k}y - ${rnd(1, 9)}`, `{x/${k}}`, `a + b`]);
-    const { choices, correct } = choose(isEq ? 'משוואה' : 'ביטוי', [isEq ? 'ביטוי' : 'משוואה'], 2);
+    const item = isEq ? pick([`x + ${k} = ${k + rnd(1, 9)}`, `${k}a = ${k * rnd(2, 6)}`, `y - ${k} = -${rnd(1, 9)}`]) : pick([`x + ${k}`, `${k}y - ${rnd(1, 9)}`, `{x/${k}}`, 'a + b']);
     return make({
-      kind: 'choice', choices, correct,
+      kind: 'choice', ...choose(isEq ? 'משוואה' : 'ביטוי', [isEq ? 'ביטוי' : 'משוואה'], 2),
       prompt: `מה זה, ביטוי או משוואה?\n$${item}$`,
-      hints: ['במשוואה יש סימן שוויון: משווים בין שני ביטויים.', 'הערך של ביטוי משתנה לפי הערך של המשתנה. במשוואה מחפשים ערך שמקיים את השוויון.'],
-      solution: [{ t: isEq ? 'יש כאן סימן שוויון, ולכן זו **משוואה**: היא משווה בין שני ביטויים.' : 'אין כאן סימן שוויון, ולכן זה **ביטוי**: הערך שלו תלוי בערך של המשתנה.' }],
+      hints: ['משוואה אומרת ששני דברים שווים. ביטוי הוא רק חישוב, והתוצאה שלו תלויה במספר שכותבים במקום האות.', 'חפשו את סימן השווה. הוא מופיע במשוואה, ולא מופיע בביטוי.'],
+      solution: [{ t: isEq ? 'יש כאן סימן שווה, ולכן זו **משוואה**: היא אומרת ששני הצדדים שווים.' : 'אין כאן סימן שווה, ולכן זה **ביטוי**: התוצאה שלו תלויה במספר שכותבים במקום האות.' }],
     });
   }
   if (t === 'phrase' || t === 'phrase2') {
-    const k = rnd(2, 9);
-    const P1 = [
-      [`מספר שגדול ב־${k} מ־$x$`, `x + ${k}`, [`x - ${k}`, `${k}x`, `${k} - x`]],
-      [`מספר שקטן ב־${k} מ־$x$`, `x - ${k}`, [`${k} - x`, `x + ${k}`, `{x/${k}}`]],
-      [`מספר שגדול פי ${k} מ־$x$`, `${k}x`, [`x + ${k}`, `{x/${k}}`, `{${k}/x}`]],
-      ['חצי מ־$x$', '{x/2}', ['2x', 'x - 2', '{2/x}']],
-      ['שליש מ־$x$', '{x/3}', ['3x', 'x - 3', '{3/x}']],
-      [`${k} פחות $x$`, `${k} - x`, [`x - ${k}`, `${k} + x`, `-${k} - x`]],
-    ];
-    const P2 = [
-      [`פי 2 מ־$x$, ועוד ${k}`, `2x + ${k}`, [`2(x + ${k})`, `${k}x + 2`, `x + ${k + 2}`]],
-      [`$x$ ועוד ${k}, וכל זה כפול 3`, `3(x + ${k})`, [`3x + ${k}`, `x + ${3 * k}`, `${k}(x + 3)`]],
-      ['הסכום של $x$ והמספר שבא אחריו', 'x + (x + 1)', ['x + 1', '2x', 'x(x + 1)']],
-      [`חצי מהסכום של $x$ ו־${k}`, `{x + ${k}/2}`, [`{x/2} + ${k}`, `2(x + ${k})`, `x + {${k}/2}`]],
-      [`גיל שהוא $x$ לפני ${k} שנים, בעוד ${k} שנים`, `x + ${2 * k}`, [`x + ${k}`, `x - ${k}`, `${2 * k}x`]],
-    ];
-    const [txt, right, wrong] = pick(t === 'phrase' ? P1 : P2);
-    const { choices, correct } = choose(right, wrong);
+    const P = (t === 'phrase' ? phrases : longPhrases)(ctx);
     return make({
-      kind: 'choice', choiceMath: true, choices, correct,
-      prompt: `איזה ביטוי מתאים ל: ${txt}?`,
-      hints: ['"גדול ב־" זה ועוד, "קטן ב־" זה פחות, "פי" זה כפל, "חצי מ־" זה חלקי 2.', 'נסו להציב מספר ולבדוק איזה ביטוי מתאים לסיפור. למשל $x = 10$.'],
-      solution: [{ t: `${txt}:` }, { m: right }, { t: 'אפשר לבדוק עם מספר, ולראות שהביטוי מתאים לתיאור. למשל מציבים $x = 10$.' }],
+      kind: 'choice', choiceMath: true, ...choose(P.right, P.wrong),
+      prompt: P.ask,
+      hints: [P.hint, `אפשר לבדוק עם מספר. למשל, אם $x$ הוא $${P.x}$, צריך לקבל $${P.v}$. איזה ביטוי נותן את זה?`],
+      solution: [{ t: `${P.why}:` }, { m: P.right }, { t: `אפשר לבדוק עם מספר. אם $x$ הוא $${P.x}$, מקבלים $${P.v}$, כמו שצריך.` }],
     });
   }
   if (t === 'eval') {
-    const x = Math.random() < 0.5 ? -rnd(1, 9) : rnd(1, 9), a = rnd(2, 5), b = rnd(1, 9), two = 2 * rnd(1, 4);
-    const forms = [
-      [`x + ${b}`, x + b, `${PM(x)} + ${b}`],
-      [`${a}x - ${b}`, a * x - b, `${a} * ${PM(x)} - ${b}`],
-      [`-${a}x + ${b}`, -a * x + b, `-${a} * ${PM(x)} + ${b}`],
-      [`{x/2} + ${b}`, null, null],
-    ];
-    let [e, v, sub] = pick(forms);
-    let xv = x;
-    if (v == null) { xv = two * (Math.random() < 0.5 ? -1 : 1); v = xv / 2 + b; sub = `{${xv}/2} + ${b}`; }
+    const x = Math.random() < 0.5 ? -rnd(1, 9) : rnd(1, 9), a = rnd(2, 5), b = rnd(1, 9), form = kind(ctx, 'ev', ['plus', 'times', 'minus', 'half']);
+    const xv = form === 'half' ? 2 * rnd(1, 4) * (x < 0 ? -1 : 1) : x, n = PM(xv);
+    const [e, v, sub, known, how] = {
+      plus: () => [`x + ${b}`, xv + b, `${xv} + ${b}`, [{ v: abs(xv) + b, msg: `המספר שכותבים במקום x הוא ${tx(xv)}, עם מינוס.` }, { v: xv - b, msg: 'בביטוי כתוב פלוס, ולכן מחברים.' }], 'מחברים'],
+      times: () => [`${a}x - ${b}`, a * xv - b, `${a} * ${n} - ${b}`, [{ v: -a * xv - b, msg: 'שימו לב לסימן של המכפלה: פלוס כפול מינוס נותן מינוס, ופלוס כפול פלוס נותן פלוס.' }, { v: a * (xv - b), msg: 'קודם כופלים, ורק אחר כך מחסרים.' }, xv > 0 && { v: +`${a}${xv}` - b, msg: `${tx(a + 'x')} הוא ${a} כפול x, ולא שתי ספרות זו ליד זו.` }], 'קודם כופלים, ואחר כך מחסרים'],
+      minus: () => [`-${a}x + ${b}`, -a * xv + b, `-${a} * ${n} + ${b}`, [{ v: a * xv + b, msg: 'שימו לב למינוס שלפני המספר: מינוס כפול מינוס נותן פלוס, ומינוס כפול פלוס נותן מינוס.' }, { v: -a * (xv + b), msg: 'קודם כופלים, ורק אחר כך מחברים.' }], 'קודם כופלים, ואחר כך מחברים'],
+      half: () => [`{x/2} + ${b}`, xv / 2 + b, `{${xv}/2} + ${b}`, [{ v: xv * 2 + b, msg: 'קו השבר אומר לחלק ב־2, ולא לכפול.' }, { v: F(xv + b, 2), msg: 'מחלקים ב־2 רק את x, ורק אחר כך מחברים.' }, { v: -xv / 2 + b, msg: 'שימו לב לסימן של המספר שכתבתם במקום x.' }], 'קודם מחלקים, ואחר כך מחברים'],
+    }[form]();
     return make({
-      label: '', answer: F(v), check: { lhs: `${v}`, rhs: `${v}` },
+      label: 'התשובה:', labelDir: 'rtl', answer: F(v), check: { lhs: `${v}`, rhs: `${v}` }, known: knownOf(known, F(v)),
       prompt: `מה הערך של הביטוי $${e}$ כאשר $x = ${xv}$?`,
-      hints: ['מציבים את המספר במקום $x$ (מספר שלילי בתוך סוגריים).', `$${sub}$`],
-      solution: [{ t: `נציב $x = ${xv}$:` }, { m: `${sub} = ${v}` }],
+      hints: [`כותבים $${xv}$ במקום $x$${xv < 0 && form !== 'plus' && form !== 'half' ? '. מספר שלילי אחרי סימן כפל כותבים בסוגריים' : ''}.`, `${how}:\n$${sub}$`],
+      solution: [{ t: `נכתוב $${xv}$ במקום $x$:` }, { m: `${sub} = ${v}` }],
     });
   }
   // story / storySolve: מסיפור למשוואה
-  const S = pickStory();
+  const S = pickStory(ctx);
   if (t === 'story') {
-    const { choices, correct } = choose(S.eq, S.wrong);
     return make({
-      kind: 'choice', choiceMath: true, choices, correct, check: { story: S },
-      prompt: `${S.text}\nאיזו משוואה מתאימה לסיפור?`,
-      hints: ['נסמן את מה שלא יודעים ב־$x$, ונתרגם את הסיפור משפט אחר משפט.', S.hint],
-      solution: [{ t: S.explain }, { m: S.eq }, { t: `ואם פותרים: $x = ${S.x}$.` }],
+      kind: 'choice', choiceMath: true, ...choose(S.eq, S.wrong), check: { story: S },
+      prompt: `${S.text}\nאם $x$ הוא ${S.what}, איזו משוואה מתאימה לסיפור?`,
+      hints: ['מתרגמים את הסיפור לחשבון חלק אחר חלק, לפי הסדר.', S.hint],
+      solution: [{ t: S.explain }, { m: S.eq }, { t: `אם פותרים את המשוואה, מקבלים $x = ${S.x}$.` }],
     });
   }
-  return make({
-    label: S.label, labelDir: 'rtl', noKeys: S.x > 0, answer: F(S.x), check: { story: S },
+  return wordQ({
+    label: S.label, answer: S.x, check: { story: S }, known: S.known,
     prompt: `${S.text}\n${S.ask}`,
-    hints: ['נסמן את מה שלא יודעים ב־$x$, ונתרגם את הסיפור למשוואה.', `$${S.eq}$`, 'עכשיו פותרים את המשוואה.'],
-    solution: [{ t: S.explain }, { m: S.eq }, ...S.steps, { ok: S.ok }],
+    hints: [`כתבו $x$ במקום ${S.what}, ותרגמו את הסיפור לחשבון חלק אחר חלק.`, S.hint, `כך נראית המשוואה. עכשיו פותרים אותה:\n$${S.eq}$`],
+    solution: [{ t: `נסמן ב־$x$ את ${S.what}. ${S.explain}` }, { m: S.eq }, ...S.steps, { ok: S.ok }],
   });
 }
-// סיפורים שהופכים למשוואה (התשובה תמיד מספר שלם)
-function pickStory() {
-  const k = pick(['A', 'B', 'C', 'D', 'E'])
-  const w = who(KIDS);
-  if (k === 'A') { // הכפלתי ב־a והוספתי b
-    const a = rnd(2, 6), x = rnd(2, 12), b = rnd(1, 15), c = a * x + b;
-    const r = solveLin({ a, b, c: 0, d: c });
-    return { text: `${w.n} ${g(w, 'חשב', 'חשבה')} על מספר. ${g(w, 'הוא הכפיל', 'היא הכפילה')} אותו ב־${a}, ${g(w, 'הוסיף', 'הוסיפה')} ${b}, ${g(w, 'וקיבל', 'וקיבלה')} ${c}.`, ask: 'על איזה מספר חשב?'.replace('חשב', g(w, 'חשב', 'חשבה')), label: 'המספר:', eq: `${a}x + ${b} = ${c}`, wrong: [`${a}(x + ${b}) = ${c}`, `${b}x + ${a} = ${c}`, `${a}x = ${c} + ${b}`], x, hint: `"הכפיל ב־${a}" זה $${a}x$, ו"הוסיף ${b}" זה $+ ${b}$.`, explain: `נסמן את המספר ב־$x$. כפול ${a}: $${a}x$. ועוד ${b}: $${a}x + ${b}$. וזה שווה ל־${c}:`, steps: r.steps, ok: `בדיקה: $${a} * ${x} + ${b} = ${c}$ ✓` };
+// תיאור במילים, והביטוי שמתאים לו. x ו־v: דוגמה עם מספר, כדי לבדוק את הביטוי
+function phrases(ctx) {
+  const k = rnd(2, 9);
+  return [
+    { ask: `איזה ביטוי מתאים למספר שגדול ב־$${k}$ מ־$x$?`, right: `x + ${k}`, wrong: [`x - ${k}`, `${k}x`, `${k} - x`], hint: `"גדול ב־" אומר שמוסיפים. "גדול פי" אומר שכופלים.`, why: `מתחילים ב־$x$, ומוסיפים לו $${k}$`, x: 10, v: 10 + k },
+    { ask: `איזה ביטוי מתאים למספר שקטן ב־$${k}$ מ־$x$?`, right: `x - ${k}`, wrong: [`${k} - x`, `x + ${k}`, `{x/${k}}`], hint: '"קטן ב־" אומר שמורידים. "קטן פי" אומר שמחלקים.', why: `מתחילים ב־$x$, ומורידים ממנו $${k}$`, x: 10, v: 10 - k },
+    { ask: `איזה ביטוי מתאים למספר שגדול פי $${k}$ מ־$x$?`, right: `${k}x`, wrong: [`x + ${k}`, `{x/${k}}`, `{${k}/x}`], hint: '"גדול ב־" אומר שמוסיפים. "גדול פי" אומר שכופלים.', why: `כופלים את $x$ ב־$${k}$`, x: 10, v: 10 * k },
+    { ask: 'איזה ביטוי מתאים לחצי מ־$x$?', right: '{x/2}', wrong: ['2x', 'x - 2', '{2/x}'], hint: 'כדי למצוא חצי של מספר, מחלקים אותו ב־$2$.', why: 'מחלקים את $x$ ב־$2$', x: 10, v: 5 },
+    { ask: 'איזה ביטוי מתאים לשליש מ־$x$?', right: '{x/3}', wrong: ['3x', 'x - 3', '{3/x}'], hint: 'כדי למצוא שליש של מספר, מחלקים אותו ב־$3$.', why: 'מחלקים את $x$ ב־$3$', x: 12, v: 4 },
+    { ask: `איזה ביטוי מתאים ל־$${k}$ פחות $x$?`, right: `${k} - x`, wrong: [`x - ${k}`, `${k} + x`, `-${k} - x`], hint: `מאיזה מספר מתחילים, מ־$${k}$ או מ־$x$?`, why: `מתחילים ב־$${k}$, ומורידים ממנו $x$`, x: 1, v: k - 1 },
+  ][kind(ctx, 'ph', [0, 1, 2, 3, 4, 5])];
+}
+function longPhrases(ctx) {
+  const k = rnd(4, 9), w = kid(), x = k % 2 ? 11 : 10; // הסכום עם k יוצא זוגי
+  return [
+    { ask: `כופלים את $x$ ב־$2$, ואז מוסיפים $${k}$. איזה ביטוי מתאים?`, right: `2x + ${k}`, wrong: [`2(x + ${k})`, `${k}x + 2`, `x + ${k + 2}`], hint: `קודם כופלים רק את $x$, ורק אחר כך מוסיפים. צריך כאן סוגריים?`, why: `כופלים ב־$2$ רק את $x$, ואז מוסיפים $${k}$`, x: 10, v: 20 + k },
+    { ask: `מוסיפים $${k}$ ל־$x$, ואת התוצאה כופלים ב־$3$. איזה ביטוי מתאים?`, right: `3(x + ${k})`, wrong: [`3x + ${k}`, `x + ${3 * k}`, `${k}(x + 3)`], hint: 'כופלים את כל התוצאה, ולא רק את $x$. איך כותבים את זה?', why: `כופלים ב־$3$ את כל התוצאה, ולכן שמים את $x + ${k}$ בסוגריים`, x: 10, v: 3 * (10 + k) },
+    { ask: 'איזה ביטוי מתאים לסכום של $x$ ושל המספר שבא אחריו?', right: 'x + (x + 1)', wrong: ['x + 1', '2x', 'x(x + 1)'], hint: 'המספר שבא אחרי $x$ גדול ממנו ב־$1$. סכום הוא תוצאה של חיבור.', why: 'המספר שבא אחרי $x$ הוא $x + 1$, ומחברים את שניהם', x: 10, v: 21 },
+    { ask: `איזה ביטוי מתאים לחצי מהסכום של $x$ ו־$${k}$?`, right: `{x + ${k}/2}`, wrong: [`{x/2} + ${k}`, `2(x + ${k})`, `x + {${k}/2}`], hint: `קודם מחברים את $x$ ואת $${k}$, ואז מחלקים את כל הסכום ב־$2$.`, why: `מחלקים ב־$2$ את כל הסכום $x + ${k}$`, x, v: (x + k) / 2 },
+    { ask: `לפני $${k}$ שנים ${w.n} ${was(w)} $x$. איזה ביטוי מתאים לגיל ${g(w, 'שלו', 'שלה')} בעוד $${k}$ שנים?`, right: `x + ${2 * k}`, wrong: [`x + ${k}`, `x - ${k}`, `${2 * k}x`], hint: `${g(w, 'בן', 'בת')} כמה ${w.n} היום? ובעוד $${k}$ שנים?`, why: `היום ${w.n} ${old(w)} $x + ${k}$, ובעוד $${k}$ שנים מוסיפים עוד $${k}$`, x: 10, v: 10 + 2 * k },
+  ][kind(ctx, 'lph', [0, 1, 2, 3, 4])];
+}
+// סיפורים שהופכים למשוואה (התשובה תמיד מספר שלם). what: מה זה x
+function pickStory(ctx) {
+  const t = kind(ctx, 'st', ['A', 'B', 'C', 'D', 'E']), w = kid();
+  const he = g(w, 'הוא', 'היא'), thought = `${w.n} ${g(w, 'חשב', 'חשבה')} על מספר. `, what = `המספר ש${w.n} ${g(w, 'חשב', 'חשבה')} עליו`, which = `על איזה מספר ${w.n} ${g(w, 'חשב', 'חשבה')}?`;
+  const like = { t: 'נכנס את האיברים הדומים:' };
+  if (t === 'A') { // הכפלתי ב־a והוספתי b
+    const a = rnd(2, 6), x = rnd(2, 12), b = other(a, 1, 15), c = a * x + b, first = `${he} ${g(w, 'הכפיל', 'הכפילה')} אותו ב־$${a}$`;
+    return {
+      text: `${thought}${first}, ${g(w, 'הוסיף', 'הוסיפה')} $${b}$ ${g(w, 'וקיבל', 'וקיבלה')} $${c}$.`, ask: which, what, label: 'המספר:', x,
+      eq: `${a}x + ${b} = ${c}`, wrong: [`${par(a, `x + ${b}`)} = ${c}`, `${cx(b)} + ${a} = ${c}`, `${a}x = ${c} + ${b}`],
+      hint: `המספר כפול $${a}$ הוא $${a}x$. אחר כך מוסיפים לו $${b}$.`, explain: `${first}, וזה $${a}x$. אחר כך ${he} ${g(w, 'הוסיף', 'הוסיפה')} $${b}$, והתוצאה היא $${c}$:`,
+      steps: solveLin({ a, b, c: 0, d: c }).steps, ok: `בדיקה: $${a} * ${x} + ${b} = ${c}$ ✓`,
+      known: [
+        { v: c - b, msg: `זו התוצאה של הכפל. עכשיו צריך עוד לחלק ב־${a}.` },
+        { v: F(c + b, a), msg: undo(true, b) },
+        { v: F(c, a).sub(b), msg: `המשוואה היא ${tx(`${a}x + ${b} = ${c}`)}. קודם מחסרים ${b}, ורק אחר כך מחלקים ב־${a}.` },
+      ],
+    };
   }
-  if (k === 'B') { // הוספתי b ואז הכפלתי ב־a
-    const a = rnd(2, 5), x = rnd(1, 10), b = rnd(1, 9), c = a * (x + b);
-    const r = solveLin({ a, b: a * b, c: 0, d: c });
-    return { text: `${w.n} ${g(w, 'חשב', 'חשבה')} על מספר. ${g(w, 'הוא הוסיף', 'היא הוסיפה')} לו ${b}, ואת התוצאה ${g(w, 'הכפיל', 'הכפילה')} ב־${a}. ${g(w, 'הוא קיבל', 'היא קיבלה')} ${c}.`, ask: `על איזה מספר ${g(w, 'חשב', 'חשבה')}?`, label: 'המספר:', eq: `${a}(x + ${b}) = ${c}`, wrong: [`${a}x + ${b} = ${c}`, `x + ${a * b} = ${c}`, `${b}(x + ${a}) = ${c}`], x, hint: 'קודם מוסיפים, ו"את התוצאה" מכפילים: צריך סוגריים.', explain: `נסמן את המספר ב־$x$. ועוד ${b}: $x + ${b}$. את כל התוצאה מכפילים ב־${a}, ולכן צריך סוגריים:`, steps: [{ t: 'נפתח סוגריים:' }, { m: `${a}x + ${a * b} = ${c}` }, ...r.steps], ok: `בדיקה: $${a}(${x} + ${b}) = ${a} * ${x + b} = ${c}$ ✓` };
+  if (t === 'B') { // הוספתי b ואז הכפלתי ב־a
+    const a = rnd(2, 5), x = rnd(1, 10), b = other(a, 1, 9), c = a * (x + b);
+    return {
+      text: `${thought}${he} ${g(w, 'הוסיף', 'הוסיפה')} לו $${b}$, ${g(w, 'הכפיל', 'הכפילה')} את התוצאה ב־$${a}$ ${g(w, 'וקיבל', 'וקיבלה')} $${c}$.`, ask: which, what, label: 'המספר:', x,
+      eq: `${a}(x + ${b}) = ${c}`, wrong: [`${a}x + ${b} = ${c}`, `x + ${a * b} = ${c}`, `${par(b, `x + ${a}`)} = ${c}`],
+      hint: `קודם מוסיפים $${b}$, וזה $x + ${b}$. אחר כך כופלים את כל זה ב־$${a}$, ולכן צריך סוגריים.`, explain: `${he} ${g(w, 'הוסיף', 'הוסיפה')} לו $${b}$, וזה $x + ${b}$. את כל התוצאה ${he} ${g(w, 'הכפיל', 'הכפילה')} ב־$${a}$, ולכן צריך סוגריים:`,
+      steps: [{ t: 'נפתח את הסוגריים:' }, { m: `${a}x + ${a * b} = ${c}` }, ...solveLin({ a, b: a * b, c: 0, d: c }).steps], ok: `בדיקה: $${a} * (${x} + ${b}) = ${c}$ ✓`,
+      known: [
+        { v: x + b, msg: `זה המספר אחרי שהוסיפו לו ${b}. עכשיו צריך עוד לחסר ${b}.` },
+        { v: F(c - b, a), msg: `${a} כופל את כל התוצאה, גם את ${b}. המשוואה היא ${tx(`${a}(x + ${b}) = ${c}`)}.` },
+        { v: x + 2 * b, msg: undo(true, b) },
+      ],
+    };
   }
-  if (k === 'C') { // חצי מהמספר ועוד b
+  if (t === 'C') { // חצי מהמספר ועוד b
     const x = 2 * rnd(2, 15), b = rnd(1, 12), c = x / 2 + b;
-    return { text: `חצי ממספר, ועוד ${b}, שווה ל־${c}.`, ask: 'מה המספר?', label: 'המספר:', eq: `{x/2} + ${b} = ${c}`, wrong: [`{x + ${b}/2} = ${c}`, `2x + ${b} = ${c}`, `{x/2} = ${c} + ${b}`], x, hint: '"חצי ממספר" זה $\u200e{x/2}$.'.replace('\u200e', ''), explain: `נסמן את המספר ב־$x$. חצי ממנו: $\u200b{x/2}$, ועוד ${b}:`.replace('\u200b', ''), steps: [{ t: `נחסר ${b} משני האגפים:` }, { m: `{x/2} = ${c - b}` }, { t: 'נכפיל את שני האגפים ב־2:' }, { m: `x = ${x}` }], ok: `בדיקה: חצי מ־${x} הוא ${x / 2}, ועוד ${b} זה ${c} ✓` };
+    return {
+      text: `חצי ממספר, ועוד $${b}$, שווה ל־$${c}$.`, ask: 'מה המספר?', what: 'המספר', label: 'המספר:', x,
+      eq: `{x/2} + ${b} = ${c}`, wrong: [`{x + ${b}/2} = ${c}`, `2x + ${b} = ${c}`, `{x/2} = ${c} + ${b}`],
+      hint: `חצי מ־$x$ הוא $${fr('x', 2)}$. אחר כך מוסיפים לו $${b}$.`, explain: `חצי ממנו הוא $${fr('x', 2)}$. מוסיפים לו $${b}$, והתוצאה היא $${c}$:`,
+      steps: [{ t: `נחסר $${b}$ משני האגפים:` }, { m: `{x/2} = ${c - b}` }, { t: 'נכפול את שני האגפים ב־$2$:' }, { m: `x = ${x}` }], ok: `בדיקה: חצי מ־$${x}$ הוא $${x / 2}$, והחישוב יוצא נכון:\n$${x / 2} + ${b} = ${c}$ ✓`,
+      known: [
+        { v: c - b, msg: 'זה רק חצי מהמספר. המספר עצמו גדול פי 2.' },
+        { v: F(c - b, 2), msg: `${c - b} הוא כבר חצי מהמספר. כדי למצוא את המספר כולו כופלים ב־2, ולא מחלקים.` },
+        { v: 2 * c - b, msg: `קודם מחסרים ${b}, ורק אחר כך כופלים ב־2.` },
+        { v: 2 * (c + b), msg: undo(true, b) },
+      ],
+    };
   }
-  if (k === 'D') { // ילקוט פי m ממחברת, יחד c
-    const m = rnd(2, 6), x = rnd(3, 15), c = x * (m + 1);
-    return { text: `מחברת עולה $x$ ש״ח, וילקוט עולה פי ${m} ממחברת. יחד הם עולים ${c} ש״ח.`, ask: 'כמה עולה מחברת?', label: 'מחברת:', eq: `x + ${m}x = ${c}`, wrong: [`${m}x = ${c}`, `x + ${m} = ${c}`, `x + x + ${m} = ${c}`], x, hint: `הילקוט עולה $${m}x$. "יחד" זה חיבור.`, explain: `מחברת: $x$. ילקוט: $${m}x$. יחד:`, steps: [{ t: 'נכנס איברים דומים:' }, { m: `${m + 1}x = ${c}` }, { t: `נחלק ב־${m + 1}:` }, { m: `x = ${x}` }], ok: `בדיקה: מחברת ${x} ש״ח, ילקוט ${m * x} ש״ח, יחד ${c} ש״ח ✓` };
+  if (t === 'D') { // קלמר פי m ממחברת, יחד c
+    const m = rnd(3, 5), x = rnd(5, 12), c = x * (m + 1);
+    return {
+      text: `המחיר של קלמר גדול פי $${m}$ מהמחיר של מחברת. ביחד הם עולים $${c}$ ₪.`, ask: 'כמה עולה המחברת?', what: 'המחיר של המחברת', label: 'המחיר:', x,
+      eq: `x + ${m}x = ${c}`, wrong: [`${m}x = ${c}`, `x + ${m} = ${c}`, `x + x + ${m} = ${c}`],
+      hint: `אם המחברת עולה $x$ ₪, הקלמר עולה $${m}x$ ₪. "ביחד" אומר שמחברים.`, explain: `המחיר של הקלמר הוא $${m}x$. מחברים את שני המחירים, ומקבלים $${c}$:`,
+      steps: [like, { m: `${m + 1}x = ${c}` }, { t: `נחלק את שני האגפים ב־$${m + 1}$:` }, { m: `x = ${x}` }], ok: `בדיקה: המחברת עולה $${x}$ ₪ והקלמר $${m * x}$ ₪. ביחד:\n$${x} + ${m * x} = ${c}$ ✓`,
+      known: [
+        { v: m * x, msg: 'זה המחיר של הקלמר. שאלו על המחברת.' },
+        { v: F(c, m), msg: `חילקתם ב־${m}, כאילו הקלמר לבדו עולה ${c}. אבל זה המחיר של שניהם ביחד.` },
+        { v: c - m, msg: `הקלמר עולה פי ${m} מהמחברת, ולא ${m} שקלים.` },
+      ],
+    };
   }
-  // E: שני מספרים עוקבים
-  const x = rnd(5, 40), c = 2 * x + 1;
-  return { text: `הסכום של שני מספרים עוקבים (אחד אחרי השני) הוא ${c}. המספר הקטן הוא $x$.`, ask: 'מה המספר הקטן?', label: 'המספר הקטן:', eq: `x + (x + 1) = ${c}`, wrong: [`x + x = ${c}`, `x(x + 1) = ${c}`, `2x = ${c} + 1`], x, hint: 'המספר שבא אחרי $x$ הוא $x + 1$.', explain: 'המספר הקטן: $x$. המספר שאחריו: $x + 1$. הסכום שלהם:', steps: [{ m: `2x + 1 = ${c}` }, { m: `2x = ${c - 1}` }, { m: `x = ${x}` }], ok: `בדיקה: $${x} + ${x + 1} = ${c}$ ✓` };
+  // E: שני מספרים שבאים זה אחרי זה
+  const x = rnd(10, 40), c = 2 * x + 1;
+  return {
+    text: `שני מספרים באים זה אחרי זה, כמו $7$ ו־$8$. הסכום שלהם הוא $${c}$.`, ask: 'מה המספר הקטן מביניהם?', what: 'המספר הקטן מביניהם', label: 'המספר הקטן:', x,
+    eq: `x + (x + 1) = ${c}`, wrong: [`x + x = ${c}`, `x(x + 1) = ${c}`, `2x = ${c} + 1`],
+    hint: 'המספר שבא אחרי $x$ גדול ממנו ב־$1$, כלומר $x + 1$. סכום הוא תוצאה של חיבור.', explain: `המספר שבא אחריו הוא $x + 1$. הסכום של שניהם הוא $${c}$:`,
+    steps: [like, { m: `2x + 1 = ${c}` }, ...solveLin({ a: 2, b: 1, c: 0, d: c }).steps], ok: `בדיקה: $${x} + ${x + 1} = ${c}$ ✓`,
+    known: [
+      { v: x + 1, msg: 'זה המספר הגדול מביניהם. שאלו על הקטן.' },
+      { v: F(c, 2), msg: 'שני המספרים לא שווים: השני גדול ב־1. לכן קודם מחסרים 1 מהסכום, ורק אחר כך מחלקים ב־2.' },
+      { v: c - 1, msg: 'עכשיו צריך עוד לחלק ב־2.' },
+    ],
+  };
 }
 
 /* ======================================================================
    שלב 6 · בעיות גיל: בעוד ולפני   (סרטון: 108 + y = 4(24 + y);  5x − 85 = 10(x − 85))
    ====================================================================== */
+const AGES_LESSON = [
+  { t: 'אבא בן $38$ ונועה בת $8$. בעוד כמה שנים הגיל של אבא יהיה פי $3$ מהגיל של נועה?' },
+  { t: 'כותבים $x$ במקום מספר השנים שיעברו. שניהם מתבגרים, ולכן מוסיפים $x$ לשני הגילים:' },
+  { table: { head: ['', 'היום', 'בעוד $x$ שנים'], rows: [['אבא', '$38$', '$38 + x$'], ['נועה', '$8$', '$8 + x$']] } },
+  { t: 'הגיל של אבא יהיה פי $3$ מהגיל של נועה. כופלים ב־$3$ את כל הגיל שלה, ולכן שמים אותו בסוגריים:' },
+  { m: '38 + x = 3(8 + x)' },
+  { t: 'פותחים את הסוגריים ופותרים:' },
+  { m: '38 + x = 24 + 3x' },
+  { m: '14 = 2x' },
+  { m: '7 = x' },
+  { t: 'בודקים בסיפור: בעוד $7$ שנים אבא יהיה בן $45$ ונועה תהיה בת $15$, ו־$45$ הוא באמת פי $3$ מ־$15$.' },
+  { h: 'ואם שואלים על העבר?' },
+  { t: 'אז מחסרים. מי שהיום בת $x$, לפני $5$ שנים הייתה בת $x - 5$.' },
+];
 function agesMore(level, ctx = {}) {
   const t = kind(ctx, 'ages', level === 1 ? ['future'] : level === 2 ? ['future', 'past'] : ['past', 'future']);
   if (t === 'future') { // A בן a, B בן b. בעוד כמה שנים A יהיה בדיוק פי k מ־B?
-    const A = who(ADULTS), B = who(KIDS), k = rnd(2, level === 1 ? 3 : 4);
+    const A = adult(), B = kid(), k = rnd(2, level === 1 ? 3 : 4);
     let b, y, a; do { b = rnd(2, 12); y = rnd(1, 12); a = k * (b + y) - y; } while (a < 22 || a > 60);
-    const r = solveLin({ a: 1, b: a, c: k, d: k * b });
-    return make({
-      label: 'שנים:', labelDir: 'rtl', noKeys: true, answer: F(y), check: { lhs: `${a} + x`, rhs: `${k}*(${b} + x)` },
-      prompt: `${A.n} ${g(A, 'בן', 'בת')} ${a}, ו${B.n} ${g(B, 'בן', 'בת')} ${b}. בעוד כמה שנים הגיל של ${A.n} יהיה בדיוק פי ${k} מהגיל של ${B.n}?`,
-      hints: [`נסמן ב־$x$ את מספר השנים. בעוד $x$ שנים, ${A.n} ${g(A, 'יהיה', 'תהיה')} ${g(A, 'בן', 'בת')} $${a} + x$, ו${B.n} ${g(B, 'יהיה', 'תהיה')} ${g(B, 'בן', 'בת')} $${b} + x$.`, `"פי ${k}": $${a} + x = ${k}(${b} + x)$`, 'פותחים סוגריים ופותרים.'],
+    const eq = `${a} + x = ${k}(${b} + x)`;
+    return wordQ({
+      label: 'שנים:', answer: y, check: { lhs: `${a} + x`, rhs: `${k}*(${b} + x)` },
+      prompt: `${A.n} ${old(A)} $${a}$, ו${B.n} ${old(B)} $${b}$. בעוד כמה שנים הגיל של ${A.n} יהיה בדיוק פי $${k}$ מהגיל של ${B.n}?`,
+      known: [
+        { v: a + y, msg: `זה הגיל של ${A.n} אז. שאלו כמה שנים יעברו עד אז.` },
+        { v: b + y, msg: `זה הגיל של ${B.n} אז. שאלו כמה שנים יעברו עד אז.` },
+        { v: F(a - b * k, k), msg: `גם ${A.n} ${g(A, 'מתבגר', 'מתבגרת')}. מוסיפים x לשני הגילים.` },
+      ],
+      hints: [
+        'כתבו $x$ במקום מספר השנים שיעברו. בכמה שנים יתבגר כל אחד מהם?',
+        `שניהם יתבגרו ב־$x$ שנים. ${A.n} ${will(A)} $${a} + x$, ו${B.n} ${will(B)} $${b} + x$.`,
+        `הגיל של ${A.n} יהיה פי $${k}$ מהגיל של ${B.n}, ולכן זו המשוואה:\n$${eq}$`,
+      ],
       solution: [
-        { t: `נסמן ב־$x$ את מספר השנים שיעברו. נבנה טבלה:` },
+        { t: 'נסמן ב־$x$ את מספר השנים שיעברו. שניהם יתבגרו ב־$x$ שנים:' },
         { table: { head: ['', 'היום', 'בעוד $x$ שנים'], rows: [[A.n, `$${a}$`, `$${a} + x$`], [B.n, `$${b}$`, `$${b} + x$`]] } },
-        { t: `בעוד $x$ שנים, הגיל של ${A.n} יהיה פי ${k} מהגיל של ${B.n}:` },
-        { m: `${a} + x = ${k}(${b} + x)` },
-        { t: 'נפתח סוגריים:' },
+        { t: `הגיל של ${A.n} יהיה פי $${k}$ מהגיל של ${B.n}:` },
+        { m: eq },
+        { t: 'נפתח את הסוגריים:' },
         { m: `${a} + x = ${k * b} + ${k}x` },
-        ...r.steps,
-        { ok: `בדיקה: בעוד ${yrs(y)}, ${A.n} ${g(A, 'יהיה', 'תהיה')} ${g(A, 'בן', 'בת')} ${a + y} ו${B.n} ${b + y}, ובאמת $${b + y} * ${k} = ${a + y}$ ✓` },
+        ...solveLin({ a: 1, b: a, c: k, d: k * b }).steps,
+        { ok: `בדיקה: בעוד ${yrs(y)} ${A.n} ${will(A)} $${a + y}$ ו${B.n} ${will(B)} $${b + y}$, ובאמת:\n$${b + y} * ${k} = ${a + y}$ ✓` },
       ],
     });
   }
-  // past: היום A פי k מ־B. לפני t שנים A היה פי m מ־B. בן כמה B היום?
+  // past: היום A פי k מ־B. לפני tt שנים A היה פי m מ־B. בן כמה B היום?
   for (;;) {
-    const A = who(ADULTS), B = who(KIDS), k = rnd(2, 4), m = k + rnd(1, 4), tt = rnd(1, 12);
-    const xr = (tt * (m - 1)) / (m - k);
-    if (!Number.isInteger(xr) || xr <= tt || xr > 20 || k * xr > 70 || k * xr < 22) continue;
-    const x = xr;
-    const r = solveLin({ a: k, b: -tt, c: m, d: -m * tt });
-    return make({
-      label: 'גיל:', labelDir: 'rtl', noKeys: true, answer: F(x), check: { lhs: `${k}*x - ${tt}`, rhs: `${m}*(x - ${tt})` },
-      prompt: `היום הגיל של ${A.n} גדול פי ${k} מהגיל של ${B.n}. לפני ${yrs(tt)}, הגיל של ${A.n} היה גדול פי ${m} מהגיל של ${B.n}. ${g(B, 'בן', 'בת')} כמה ${B.n} היום?`,
-      hints: [`נסמן ב־$x$ את הגיל של ${B.n} היום. אז ${A.n} ${g(A, 'בן', 'בת')} $${k}x$.`, `לפני ${yrs(tt)}: ${B.n} $x - ${tt}$, ו${A.n} $${k}x - ${tt}$.`, `$${k}x - ${tt} = ${m}(x - ${tt})$`],
+    const A = adult(), B = kid(), k = rnd(2, 4), m = k + rnd(1, 4), tt = rnd(1, 12);
+    const x = (tt * (m - 1)) / (m - k);
+    if (!Number.isInteger(x) || x <= tt || x > 20 || k * x > 70 || k * x < 22) continue;
+    const eq = `${k}x - ${tt} = ${m}(x - ${tt})`, ago = `לפני ${yrs(tt)}`;
+    return wordQ({
+      label: 'גיל:', answer: x, check: { lhs: `${k}*x - ${tt}`, rhs: `${m}*(x - ${tt})` },
+      prompt: `היום הגיל של ${A.n} גדול פי $${k}$ מהגיל של ${B.n}. ${ago} הגיל של ${A.n} היה גדול פי $${m}$ מהגיל של ${B.n}. ${old(B)} כמה ${B.n} היום?`,
+      known: [
+        { v: x - tt, msg: `זה הגיל של ${B.n} בעבר. שאלו על הגיל היום.` },
+        { v: k * x, msg: `זה הגיל של ${A.n} היום. שאלו על הגיל של ${B.n}.` },
+        { v: F(m * tt, m - k), msg: `בעבר גם ${A.n} ${g(A, 'היה צעיר', 'הייתה צעירה')} יותר. מחסרים ${tt} משני הגילים.` },
+      ],
+      hints: [
+        `כתבו $x$ במקום הגיל של ${B.n} היום. אז ${A.n} ${old(A)} $${k}x$.`,
+        `${ago} שניהם היו צעירים יותר ${byYrs(tt)}. ${B.n} ${was(B)} $x - ${tt}$, ו${A.n} ${was(A)} $${k}x - ${tt}$.`,
+        `הגיל של ${A.n} היה אז פי $${m}$ מהגיל של ${B.n}, ולכן זו המשוואה:\n$${eq}$`,
+      ],
       solution: [
-        { t: `נסמן ב־$x$ את הגיל של ${B.n} היום, ונבנה טבלה, כמו בסרטון:` },
-        { table: { head: ['', 'היום', `לפני ${yrs(tt)}`], rows: [[B.n, '$x$', `$x - ${tt}$`], [A.n, `$${k}x$`, `$${k}x - ${tt}$`]] } },
-        { t: `לפני ${yrs(tt)}, הגיל של ${A.n} היה פי ${m} מהגיל של ${B.n}:` },
-        { m: `${k}x - ${tt} = ${m}(x - ${tt})` },
-        { t: 'נפתח סוגריים:' },
+        { t: `נסמן ב־$x$ את הגיל של ${B.n} היום. ${ago} שניהם היו צעירים יותר ${byYrs(tt)}:` },
+        { table: { head: ['', 'היום', ago], rows: [[B.n, '$x$', `$x - ${tt}$`], [A.n, `$${k}x$`, `$${k}x - ${tt}$`]] } },
+        { t: `${ago} הגיל של ${A.n} היה פי $${m}$ מהגיל של ${B.n}:` },
+        { m: eq },
+        { t: 'נפתח את הסוגריים:' },
         { m: `${k}x - ${tt} = ${m}x - ${m * tt}` },
-        ...r.steps,
-        { ok: `בדיקה: היום ${B.n} ${x} ו${A.n} ${k * x}. לפני ${yrs(tt)}: ${x - tt} ו־${k * x - tt}, ובאמת $${x - tt} * ${m} = ${k * x - tt}$ ✓` },
+        ...solveLin({ a: k, b: -tt, c: m, d: -m * tt }).steps,
+        { ok: `בדיקה: היום ${B.n} ${old(B)} $${x}$ ו${A.n} ${old(A)} $${k * x}$. ${ago} ${B.n} ${was(B)} $${x - tt}$ ו${A.n} ${was(A)} $${k * x - tt}$, ובאמת:\n$${x - tt} * ${m} = ${k * x - tt}$ ✓` },
       ],
     });
   }
@@ -412,111 +644,222 @@ function agesMore(level, ctx = {}) {
 /* ======================================================================
    שלב 7 · בעיות מילוליות עם שברים   (סרטון: זק פי 4 מסאל ומבוגר ממנו ב־3:  z/4 = z − 3)
    ====================================================================== */
+const FRAC_LESSON = [
+  { t: 'כך פותרים את המשוואה מהסרטון. כופלים ב־$4$ את שני האגפים, כדי שלא יהיה בה שבר:' },
+  { m: '{z/4} = z - 3' },
+  { m: 'z = 4(z - 3)' },
+  { m: 'z = 4z - 12' },
+  { t: 'מחסרים $z$ משני האגפים, ואז מוסיפים $12$ לשניהם:' },
+  { m: '12 = 3z' },
+  { m: '4 = z' },
+  { t: 'זק בן $4$ וסאל בן $1$. הגיל של זק באמת גדול פי $4$, והוא באמת מבוגר ב־$3$ שנים.' },
+  { h: 'כשיודעים כמה נשאר' },
+  { t: 'יעל קראה שליש מספר, ונשארו לה עוד $60$ עמודים. כמה עמודים יש בספר? כותבים $x$ במקום מספר העמודים, ומורידים ממנו את השליש שיעל קראה:' },
+  { m: 'x - {x/3} = 60' },
+  { t: 'כופלים ב־$3$ כל איבר, גם את $60$:' },
+  { m: '3x - x = 180' },
+  { m: '2x = 180' },
+  { m: 'x = 90' },
+];
 function fracWords(level, ctx = {}) {
   const t = kind(ctx, 'fw', level === 1 ? ['half', 'zak'] : level === 2 ? ['zak', 'spent', 'half'] : ['sum', 'spent', 'zak']);
+  const like = { t: 'נכנס את האיברים הדומים:' };
   if (t === 'zak') {
-    const k = rnd(2, 5), b = rnd(2, 12), a = k * b, d = a - b, B = who(KIDS);
-    let A; do A = who(a >= 20 ? ADULTS : KIDS); while (A.n === B.n);
-    return make({
-      label: 'גיל:', labelDir: 'rtl', noKeys: true, answer: F(a), check: { lhs: `x/${k}`, rhs: `x - ${d}` },
-      prompt: `הגיל של ${A.n} גדול פי ${k} מהגיל של ${B.n}, ו${A.n} ${g(A, 'מבוגר', 'מבוגרת')} מ${B.n} ב־${d} שנים. ${g(A, 'בן', 'בת')} כמה ${A.n}?`,
-      hints: [`נסמן ב־$x$ את הגיל של ${A.n}. אם ${A.n} פי ${k} מ${B.n}, אז ${B.n} ${g(B, 'בן', 'בת')} \${x/${k}}$.`, `${A.n} ${g(A, 'מבוגר', 'מבוגרת')} ב־${d} שנים, ולכן ${B.n} ${g(B, 'בן', 'בת')} גם $x - ${d}$.`, `\${x/${k}} = x - ${d}$`],
+    const k = rnd(2, 5), b = rnd(2, 12), a = k * b, d = a - b, B = kid();
+    let A; do A = a >= 20 ? adult() : kid(); while (A.n === B.n);
+    const eq = `{x/${k}} = x - ${d}`;
+    return wordQ({
+      label: 'גיל:', answer: a, check: { lhs: `x/${k}`, rhs: `x - ${d}` },
+      prompt: `הגיל של ${A.n} גדול פי $${k}$ מהגיל של ${B.n}, ו${A.n} ${g(A, 'מבוגר', 'מבוגרת')} מ${B.n} ${byYrs(d)}. ${old(A)} כמה ${A.n}?`,
+      known: [
+        { v: b, msg: `זה הגיל של ${B.n}. שאלו על הגיל של ${A.n}.` },
+        { v: k * d, msg: `כפלתם ב־${k} את ההפרש בין הגילים. אבל ההפרש הוא לא הגיל של ${B.n}.` },
+        { v: a + b, msg: 'זה הסכום של שני הגילים.' },
+      ],
+      hints: [
+        `כתבו $x$ במקום הגיל של ${A.n}. את הגיל של ${B.n} אפשר לכתוב בשתי דרכים.`,
+        `הגיל של ${B.n} קטן פי $${k}$, ולכן הוא $${fr('x', k)}$. הוא גם קטן ${byYrs(d)}, ולכן הוא $x - ${d}$.`,
+        `שני הביטויים הם אותו גיל, ולכן הם שווים:\n$${eq}$`,
+      ],
       solution: [
-        { t: `נסמן ב־$x$ את הגיל של ${A.n}. את הגיל של ${B.n} אפשר לכתוב בשתי דרכים: חלקי ${k}, או פחות ${d}. שתיהן שוות:` },
-        { m: `{x/${k}} = x - ${d}` },
-        { t: `נכפיל את שני האגפים ב־${k}:` },
+        { t: `נסמן ב־$x$ את הגיל של ${A.n}. את הגיל של ${B.n} אפשר לכתוב בשתי דרכים: $x$ חלקי $${k}$, או $x$ פחות $${d}$. זה אותו גיל, ולכן:` },
+        { m: eq },
+        { t: `נכפול ב־$${k}$ כל איבר בשני האגפים:` },
         { m: `x = ${k}x - ${k * d}` },
-        { t: `נחסר $x$ משני האגפים, ונוסיף ${k * d}:` },
-        { m: `${k * d} = ${k - 1 === 1 ? '' : k - 1}x` },
-        ...(k - 1 === 1 ? [] : [{ m: `x = ${a}` }]),
-        { ok: `בדיקה: ${A.n} ${a} ו${B.n} ${b}.\n$${a} = ${k} * ${b}$\n$${a} - ${b} = ${d}$ ✓` },
+        ...solveLin({ a: 1, b: 0, c: k, d: -k * d }).steps,
+        { ok: `בדיקה: ${A.n} ${old(A)} $${a}$ ו${B.n} ${old(B)} $${b}$.\n$${k} * ${b} = ${a}$\n$${a} - ${b} = ${d}$ ✓` },
       ],
     });
   }
   if (t === 'half') {
-    const v = pick(['half', 'third']);
-    if (v === 'half') { // חצי מהמספר ועוד b שווה למספר עצמו
-      const b = rnd(2, 15), x = 2 * b;
-      return make({
-        label: 'המספר:', labelDir: 'rtl', noKeys: true, answer: F(x), check: { lhs: `x/2 + ${b}`, rhs: 'x' },
-        prompt: `חצי ממספר, ועוד ${b}, שווה למספר עצמו. מה המספר?`,
-        hints: ['נסמן את המספר ב־$x$. חצי ממנו: ${x/2}$.', `\${x/2} + ${b} = x$`, 'נכפיל את שני האגפים ב־2.'],
-        solution: [{ m: `{x/2} + ${b} = x` }, { t: 'נכפיל את שני האגפים ב־2 (כל איבר!):' }, { m: `x + ${2 * b} = 2x` }, { t: 'נחסר $x$ משני האגפים:' }, { m: `${2 * b} = x` }, { ok: `בדיקה: חצי מ־${x} הוא ${b}, ועוד ${b} זה ${x} ✓` }],
+    if (kind(ctx, 'hf', ['half', 'third']) === 'half') { // חצי מהמספר ועוד b שווה למספר עצמו
+      const b = rnd(2, 15), x = 2 * b, eq = `{x/2} + ${b} = x`;
+      return wordQ({
+        label: 'המספר:', answer: x, check: { lhs: `x/2 + ${b}`, rhs: 'x' },
+        prompt: `חצי ממספר, ועוד $${b}$, שווה למספר עצמו. מה המספר?`,
+        known: [{ v: b, msg: `אם מוסיפים ${b} לחצי ומקבלים את המספר כולו, ${b} הוא רק החצי השני.` }],
+        hints: ['כתבו $x$ במקום המספר. איך כותבים חצי ממנו?', `חצי מ־$x$ הוא $${fr('x', 2)}$. מוסיפים לו $${b}$, ומקבלים את $x$ עצמו:\n$${eq}$`, 'כדי שלא יהיה שבר, כופלים ב־$2$ כל איבר בשני האגפים.'],
+        solution: [{ t: `נסמן את המספר ב־$x$. חצי ממנו, ועוד $${b}$, שווה לו עצמו:` }, { m: eq }, { t: 'נכפול ב־$2$ כל איבר בשני האגפים:' }, { m: `x + ${x} = 2x` }, { t: 'נחסר $x$ משני האגפים:' }, { m: `${x} = x` }, { t: 'כלומר:' }, { m: `x = ${x}` }, { ok: `בדיקה: חצי מ־$${x}$ הוא $${b}$, ובאמת:\n$${b} + ${b} = ${x}$ ✓` }],
       });
     }
-    const b = rnd(1, 8), x = 6 * b; // שליש מהמספר ועוד b שווה לחצי מהמספר
-    return make({
-      label: 'המספר:', labelDir: 'rtl', noKeys: true, answer: F(x), check: { lhs: `x/3 + ${b}`, rhs: 'x/2' },
-      prompt: `שליש ממספר, ועוד ${b}, שווה לחצי מהמספר. מה המספר?`,
-      hints: ['שליש מהמספר: ${x/3}$, חצי מהמספר: ${x/2}$.', 'המכנה המשותף של 3 ו־2 הוא 6. נכפיל את שני האגפים ב־6.', `$2x + ${6 * b} = 3x$`],
-      solution: [{ m: `{x/3} + ${b} = {x/2}` }, { t: 'נכפיל את שני האגפים ב־6:' }, { m: `2x + ${6 * b} = 3x` }, { t: 'נחסר $2x$ משני האגפים:' }, { m: `${6 * b} = x` }, { ok: `בדיקה: שליש מ־${x} הוא ${x / 3}, ועוד ${b} זה ${x / 3 + b}, וזה חצי מ־${x} ✓` }],
+    const b = rnd(1, 8), x = 6 * b, eq = `{x/3} + ${b} = {x/2}`; // שליש מהמספר ועוד b שווה לחצי מהמספר
+    return wordQ({
+      label: 'המספר:', answer: x, check: { lhs: `x/3 + ${b}`, rhs: 'x/2' },
+      prompt: `שליש ממספר, ועוד $${b}$, שווה לחצי מהמספר. מה המספר?`,
+      known: [
+        { v: b, msg: `כשכופלים את המשוואה ב־6, כופלים גם את ${b}.` },
+        { v: 2 * b, msg: 'זה שליש מהמספר. שאלו על המספר עצמו.' },
+        { v: 3 * b, msg: 'זה חצי מהמספר. שאלו על המספר עצמו.' },
+      ],
+      hints: [`כתבו $x$ במקום המספר. שליש ממנו הוא $${fr('x', 3)}$, וחצי ממנו הוא $${fr('x', 2)}$.`, `לשליש מוסיפים $${b}$, ומקבלים את החצי:\n$${eq}$`, `המכנה המשותף של $3$ ו־$2$ הוא $6$. כופלים בו כל איבר, גם את $${b}$.`],
+      solution: [{ t: `נסמן את המספר ב־$x$. שליש ממנו, ועוד $${b}$, שווה לחצי ממנו:` }, { m: eq }, { t: 'נכפול כל איבר במכנה המשותף, $6$:' }, { m: `2x + ${x} = 3x` }, { t: 'נחסר $2x$ משני האגפים:' }, { m: `${x} = x` }, { t: 'כלומר:' }, { m: `x = ${x}` }, { ok: `בדיקה: שליש מ־$${x}$ הוא $${x / 3}$, וחצי מ־$${x}$ הוא $${x / 2}$, ובאמת:\n$${x / 3} + ${b} = ${x / 2}$ ✓` }],
     });
   }
   if (t === 'spent') {
-    const w = who(KIDS), q = pick([2, 3, 4, 5]), unit = rnd(level === 2 ? 5 : 10, level === 2 ? 20 : 40), x = q * unit, left = x - unit;
-    const book = Math.random() < 0.5, name = ['', '', 'חצי', 'שליש', 'רבע', 'חמישית'][q];
-    return make({
-      label: book ? 'עמודים:' : 'ש״ח:', labelDir: 'rtl', noKeys: true, answer: F(x), check: { lhs: `x - x/${q}`, rhs: `${left}` },
-      prompt: book ? `${w.n} ${g(w, 'קרא', 'קראה')} ${name} מהספר, ונשארו ${g(w, 'לו', 'לה')} עוד ${left} עמודים לקרוא. כמה עמודים יש בספר?` : `${w.n} ${g(w, 'הוציא', 'הוציאה')} ${name} מהכסף ${g(w, 'שלו', 'שלה')}, ונשארו ${g(w, 'לו', 'לה')} ${left} ש״ח. כמה כסף היה ${g(w, 'לו', 'לה')} בהתחלה?`,
-      hints: [`נסמן ב־$x$ את ${book ? 'מספר העמודים' : 'הכסף שהיה בהתחלה'}. ${name} ממנו: \${x/${q}}$.`, `מה שנשאר: $x - {x/${q}} = ${left}$`, `נכפיל את שני האגפים ב־${q}.`],
-      solution: [{ m: `x - {x/${q}} = ${left}` }, { t: `נכפיל את שני האגפים ב־${q}:` }, { m: `${q}x - x = ${q * left}` }, { m: `${q - 1 === 1 ? '' : q - 1}x = ${q * left}` }, ...(q - 1 === 1 ? [] : [{ m: `x = ${x}` }]), { ok: `בדיקה: ${name} מ־${x} הוא ${unit}, ו־$${x} - ${unit} = ${left}$ ✓` }],
+    const w = kid(), q = pick([2, 3, 4, 5]), book = kind(ctx, 'sp', ['book', 'money']) === 'book', unit = book ? rnd(level === 2 ? 10 : 20, level === 2 ? 20 : 45) : rnd(level === 2 ? 5 : 10, level === 2 ? 20 : 40);
+    const x = q * unit, left = x - unit, name = PARTS[q], eq = `x - {x/${q}} = ${left}`, what = book ? 'מספר העמודים בספר' : `הסכום שהיה ל${w.n} בהתחלה`, did = book ? g(w, 'קרא', 'קראה') : g(w, 'הוציא', 'הוציאה');
+    return wordQ({
+      label: book ? 'עמודים:' : 'הסכום:', answer: x, check: { lhs: `x - x/${q}`, rhs: `${left}` },
+      prompt: book ? `${w.n} ${did} ${name} מהספר, ונשארו ${g(w, 'לו', 'לה')} עוד $${left}$ עמודים לקרוא. כמה עמודים יש בספר?` : `${w.n} ${did} ${name} מהכסף ${g(w, 'שלו', 'שלה')}, ונשארו ${g(w, 'לו', 'לה')} $${left}$ ₪. כמה כסף היה ל${w.n} בהתחלה?`,
+      known: [
+        { v: unit, msg: book ? `אלה העמודים ש${w.n} כבר ${did}. שאלו כמה עמודים יש בכל הספר.` : `זה הסכום ש${w.n} ${did}. שאלו כמה כסף היה בהתחלה.` },
+        { v: left * q, msg: `כפלתם ב־${q} את מה שנשאר. אבל מה שנשאר הוא לא ${name}, הוא יותר מזה.` },
+        { v: F(left * (q + 1), q), msg: `הוספתם ${name} ממה שנשאר. אבל ${w.n} ${did} ${name} ${book ? 'מהספר כולו' : 'מהסכום שהיה בהתחלה'}.` },
+        { v: F(left, q), msg: `חילקתם ב־${q} את מה שנשאר. אבל התשובה צריכה להיות גדולה ממנו.` },
+      ],
+      hints: [`כתבו $x$ במקום ${what}. ${partIs(q, 'ממנו')} $${fr('x', q)}$.`, `מ־$x$ מורידים את מה ש${w.n} ${did}, ומקבלים את מה שנשאר:\n$${eq}$`, `כדי שלא יהיה שבר, כופלים ב־$${q}$ כל איבר, גם את $${left}$.`],
+      solution: [
+        { t: `נסמן ב־$x$ את ${what}. מורידים ממנו ${name}, ונשארים $${left}$:` },
+        { m: eq },
+        { t: `נכפול ב־$${q}$ כל איבר בשני האגפים:` },
+        { m: `${q}x - x = ${q * left}` },
+        like,
+        { m: `${cx(q - 1)} = ${q * left}` },
+        ...(q === 2 ? [] : [{ t: `נחלק את שני האגפים ב־$${q - 1}$:` }, { m: `x = ${x}` }]),
+        { ok: `בדיקה: ${partIs(q, `מ־$${x}$`)} $${unit}$, ובאמת:\n$${x} - ${unit} = ${left}$ ✓` },
+      ],
     });
   }
   // sum: שליש מהמספר ועוד רבע ממנו
-  const [b, e] = pick([[3, 4], [2, 3], [2, 5], [3, 5], [4, 6]]), m = lcm(b, e), u = rnd(1, 5), x = m * u, c = x / b + x / e;
-  const nm = n => ['', '', 'חצי', 'שליש', 'רבע', 'חמישית', 'שישית'][n];
-  return make({
-    label: 'המספר:', labelDir: 'rtl', noKeys: true, answer: F(x), check: { lhs: `x/${b} + x/${e}`, rhs: `${c}` },
-    prompt: `${nm(b)} ממספר, ועוד ${nm(e)} ממנו, הם ${c}. מה המספר?`,
-    hints: [`\${x/${b}} + {x/${e}} = ${c}$`, `המכנה המשותף של ${b} ו־${e} הוא ${m}. נכפיל ב־${m}.`],
-    solution: [{ m: `{x/${b}} + {x/${e}} = ${c}` }, { t: `נכפיל את שני האגפים ב־${m}:` }, { m: `${m / b}x + ${m / e}x = ${m * c}` }, { m: `${m / b + m / e}x = ${m * c}` }, { m: `x = ${x}` }, { ok: `בדיקה: $${x / b} + ${x / e} = ${c}$ ✓` }],
+  const [b, e] = pick([[3, 4], [2, 3], [2, 5], [3, 5], [4, 6]]), m = lcm(b, e), u = rnd(1, 5), x = m * u, c = x / b + x / e, S = m / b + m / e, eq = `{x/${b}} + {x/${e}} = ${c}`;
+  return wordQ({
+    label: 'המספר:', answer: x, check: { lhs: `x/${b} + x/${e}`, rhs: `${c}` },
+    prompt: `${PARTS[b]} ממספר, ועוד ${PARTS[e]} מאותו מספר, הם ביחד $${c}$. מה המספר?`,
+    known: [
+      { v: F(c, S), msg: `כשכופלים את המשוואה ב־${m}, כופלים גם את ${c}.` },
+      { v: c * (b + e), msg: `נראה שחיברתם את המכנים ${b} ו־${e}. שברים מחברים רק אחרי שיש להם אותו מכנה.` },
+      { v: m * c, msg: `זה מה שיש באגף ימין אחרי הכפל ב־${m}. עכשיו צריך עוד לחלק ב־${S}.` },
+    ],
+    hints: [`כתבו $x$ במקום המספר. ${partIs(b, 'ממנו')} $${fr('x', b)}$, ו${partIs(e, 'ממנו')} $${fr('x', e)}$.`, `מחברים את שניהם, ומקבלים $${c}$:\n$${eq}$`, `המכנה המשותף של $${b}$ ו־$${e}$ הוא $${m}$. כופלים בו כל איבר, גם את $${c}$.`],
+    solution: [
+      { t: `נסמן את המספר ב־$x$. מחברים ${PARTS[b]} ממנו ו${PARTS[e]} ממנו, ומקבלים $${c}$:` },
+      { m: eq },
+      { t: `נכפול כל איבר במכנה המשותף, $${m}$:` },
+      { m: `${m / b}x + ${m / e}x = ${m * c}` },
+      like,
+      { m: `${S}x = ${m * c}` },
+      { t: `נחלק את שני האגפים ב־$${S}$:` },
+      { m: `x = ${x}` },
+      { ok: `בדיקה: ${partIs(b, `מ־$${x}$`)} $${x / b}$, ו${partIs(e, `מ־$${x}$`)} $${x / e}$, ובאמת:\n$${x / b} + ${x / e} = ${c}$ ✓` },
+    ],
   });
 }
 
 /* ======================================================================
    שלב 8 · בעיות יחס   (סרטון: 55 תלמידים ביחס 4:7. כמה בנות להוסיף כדי שהיחס יהיה 1:2?)
    ====================================================================== */
+const RATIO_LESSON = [
+  { t: 'בכיתה שבסרטון יש $55$ תלמידים, והיחס בין מספר הבנים למספר הבנות הוא $4 : 7$. בכל קבוצה יש $4$ בנים ו־$7$ בנות, ביחד $11$ תלמידים. קודם מוצאים כמה קבוצות כאלה יש:' },
+  { m: '55 : 11 = 5' },
+  { t: 'עכשיו כופלים ב־$5$ גם את הבנים וגם את הבנות:' },
+  { table: { head: ['', 'בקבוצה אחת', 'ב־$5$ קבוצות'], rows: [['בנים', '$4$', '$20$'], ['בנות', '$7$', '$35$']] } },
+  { h: 'משנים את היחס' },
+  { t: 'כמה בנות צריכות להצטרף כדי שהיחס יהיה $1 : 2$? מוסיפים $x$ בנות. מספר הבנים לא משתנה, הוא נשאר $20$:' },
+  { m: '{20/35 + x} = {1/2}' },
+  { t: 'כופלים בהצלבה ופותרים:' },
+  { m: '35 + x = 40' },
+  { m: 'x = 5' },
+];
+const boysN = n => (n === 1 ? 'בן אחד' : `$${n}$ בנים`), girlsN = n => (n === 1 ? 'בת אחת' : `$${n}$ בנות`);
+const RATIO_IS = 'היחס בין מספר הבנים למספר הבנות';
 function ratioWords(level, ctx = {}) {
   const t = kind(ctx, 'ratio', level === 1 ? ['part', 'part2'] : level === 2 ? ['total', 'part'] : ['add', 'total', 'add']);
   let a, b; do { a = rnd(1, 7); b = rnd(2, 9); } while (gcd(a, b) !== 1 || a === b);
   if (t === 'part' || t === 'part2') { // יחס a:b, ידוע אחד המספרים
     const s = rnd(2, level === 1 ? 6 : 9), boys = a * s, girls = b * s, knowBoys = t === 'part';
-    const known = knowBoys ? boys : girls, x = knowBoys ? girls : boys;
+    const from = knowBoys ? a : b, to = knowBoys ? b : a, has = knowBoys ? boys : girls, x = knowBoys ? girls : boys, ask = knowBoys ? 'בנות' : 'בנים', where = has + x <= 40 ? 'בחוג' : 'במחנה';
     const eq = knowBoys ? `{${a}/${b}} = {${boys}/x}` : `{${a}/${b}} = {x/${girls}}`;
-    return make({
-      label: knowBoys ? 'בנות:' : 'בנים:', labelDir: 'rtl', noKeys: true, answer: F(x), check: knowBoys ? { lhs: `${a}/${b}`, rhs: `${boys}/x` } : { lhs: `${a}/${b}`, rhs: `x/${girls}` },
-      prompt: `היחס בין מספר הבנים למספר הבנות בחוג הוא ${a}:${b}. בחוג יש ${known} ${knowBoys ? 'בנים' : 'בנות'}. כמה ${knowBoys ? 'בנות' : 'בנים'} יש בחוג?`,
-      hints: [`היחס ${a}:${b} פירושו: על כל ${a} בנים יש ${b} בנות.`, `במה כופלים את ${knowBoys ? a : b} כדי לקבל ${known}? באותו מספר כופלים גם את ${knowBoys ? b : a}.`, `או כפרופורציה: $${eq}$`],
-      solution: [{ t: `על כל ${a} בנים יש ${b} בנות. ${known} זה פי ${s} מ־${knowBoys ? a : b}, ולכן:` }, { m: `${knowBoys ? b : a} * ${s} = ${x}` }, { t: 'אותו דבר כפרופורציה:' }, { m: eq }, { m: `x = ${x}` }],
+    return wordQ({
+      label: `${ask}:`, answer: x, check: knowBoys ? { lhs: `${a}/${b}`, rhs: `${boys}/x` } : { lhs: `${a}/${b}`, rhs: `x/${girls}` },
+      prompt: `${RATIO_IS} ${where} הוא $${a} : ${b}$. ${where} יש $${has}$ ${knowBoys ? 'בנים' : 'בנות'}. כמה ${ask} יש ${where}?`,
+      known: [
+        { v: s, msg: `זה המספר שכופלים בו. עכשיו כופלים בו את ${to}.` },
+        has + to - from > 0 && { v: has + to - from, msg: 'ביחס כופלים את שני המספרים באותו מספר, ולא מוסיפים לשניהם אותו מספר.' },
+        { v: F(has * from, to), msg: 'נראה שהחלפתם בין הבנים לבנות. ביחס שבשאלה המספר הראשון הוא של הבנים.' },
+        { v: has + x, msg: `זה מספר הילדים ${where}. שאלו רק על ה${ask}.` },
+      ],
+      hints: [`היחס $${a} : ${b}$ אומר שעל כל ${boysN(a)} יש ${girlsN(b)}.`, `במה כופלים את $${from}$ כדי לקבל $${has}$? באותו מספר כופלים גם את $${to}$.`, `אפשר גם לכתוב שני שברים שווים, ולכפול בהצלבה:\n$${eq}$`],
+      solution: [
+        { t: `על כל ${boysN(a)} יש ${girlsN(b)}. כדי להגיע מ־$${from}$ ל־$${has}$ כופלים ב־$${s}$, ולכן כופלים ב־$${s}$ גם את $${to}$:` },
+        { m: `${to} * ${s} = ${x}` },
+        { t: 'אפשר גם לכתוב שני שברים שווים, ולכפול בהצלבה:' },
+        { m: eq },
+        { m: `${cx(from)} = ${to} * ${has}` },
+        { m: `x = ${x}` },
+      ],
     });
   }
   if (t === 'total') { // N ילדים ביחס a:b
-    const s = rnd(2, 8), N = (a + b) * s, askGirls = Math.random() < 0.6, x = askGirls ? b * s : a * s;
-    return make({
-      label: askGirls ? 'בנות:' : 'בנים:', labelDir: 'rtl', noKeys: true, answer: F(x), check: { lhs: `${x}`, rhs: `${x}` },
-      prompt: `בכיתה יש ${N} תלמידים. היחס בין מספר הבנים למספר הבנות הוא ${a}:${b}. כמה ${askGirls ? 'בנות' : 'בנים'} יש בכיתה?`,
-      hints: [`היחס ${a}:${b} פירושו שבכל קבוצה של ${a + b} תלמידים יש ${a} בנים ו־${b} בנות.`, `כמה קבוצות של ${a + b} יש בכיתה? $${N} : ${a + b} = ${s}$`, `בכל קבוצה ${askGirls ? b : a} ${askGirls ? 'בנות' : 'בנים'}, ויש ${s} קבוצות.`],
-      solution: [{ t: `בכל קבוצה של ${a + b} תלמידים יש ${a} בנים ו־${b} בנות. מספר הקבוצות:` }, { m: `${N} : ${a + b} = ${s}` }, { t: `${askGirls ? 'בנות' : 'בנים'}: ${s} קבוצות, ${askGirls ? b : a} בכל אחת:` }, { m: `${s} * ${askGirls ? b : a} = ${x}` }, { ok: `בדיקה: ${a * s} בנים ו־${b * s} בנות, יחד ${N} ✓` }],
+    const s = rnd(2, 8), n = a + b, N = n * s, askGirls = Math.random() < 0.6, one = askGirls ? b : a, x = one * s, ask = askGirls ? 'בנות' : 'בנים', where = N <= 40 ? 'בכיתה' : 'בשכבה';
+    return wordQ({
+      label: `${ask}:`, answer: x, check: { lhs: `${x}`, rhs: `${x}` },
+      prompt: `${where} יש $${N}$ תלמידים. ${RATIO_IS} הוא $${a} : ${b}$. כמה ${ask} יש ${where}?`,
+      known: [
+        { v: N - x, msg: `זה מספר ה${askGirls ? 'בנים' : 'בנות'}. שאלו על ה${ask}.` },
+        { v: s, msg: `זה מספר הקבוצות. עכשיו כופלים אותו במספר ה${ask} שבכל קבוצה.` },
+        one > 1 && { v: F(N, one), msg: `בכל קבוצה יש גם בנים וגם בנות. לכן מחלקים ב־${n}, ולא ב־${one}.` },
+      ],
+      hints: [`בכל קבוצה של $${n}$ תלמידים יש ${boysN(a)} ו־${girlsN(b)}. כמה קבוצות כאלה יש ${where}?`, `מחלקים את מספר התלמידים בגודל של קבוצה אחת:\n$${N} : ${n} = ${s}$`, `יש $${s}$ קבוצות, ובכל אחת ${askGirls ? girlsN(b) : boysN(a)}. כמה ${ask} יש ביחד?`],
+      solution: [
+        { t: `בכל קבוצה של $${n}$ תלמידים יש ${boysN(a)} ו־${girlsN(b)}. נמצא כמה קבוצות כאלה יש:` },
+        { m: `${N} : ${n} = ${s}` },
+        { t: `יש $${s}$ קבוצות, ובכל אחת ${askGirls ? girlsN(b) : boysN(a)}:` },
+        { m: `${s} * ${one} = ${x}` },
+        { ok: `בדיקה: יש ${boysN(a * s)} ו־${girlsN(b * s)}, ובאמת:\n$${a * s} + ${b * s} = ${N}$ ✓` },
+      ],
     });
   }
   // add: כמה בנות להוסיף כדי שהיחס יהיה 1:d
   for (;;) {
     do { a = rnd(1, 7); b = rnd(2, 9); } while (gcd(a, b) !== 1 || a === b);
-    const s = rnd(2, 6), boys = a * s, girls = b * s, d = rnd(2, 4), need = boys * d, gg = need - girls;
-    if (gg <= 0 || gg > 30 || girls / boys >= d) continue;
-    const N = boys + girls;
-    return make({
-      label: 'בנות:', labelDir: 'rtl', noKeys: true, answer: F(gg), check: { lhs: `${boys}/(${girls} + x)`, rhs: `1/${d}` },
-      prompt: `בכיתה יש ${N} תלמידים, והיחס בין מספר הבנים למספר הבנות הוא ${a}:${b}. כמה בנות צריך להוסיף לכיתה כדי שהיחס יהיה 1:${d}?`,
-      hints: [`קודם נמצא כמה בנים וכמה בנות יש: בכל קבוצה של ${a + b} יש ${a} בנים ו־${b} בנות. כמה קבוצות יש?\n$${N} : ${a + b} = ${s}$`, `יש ${boys} בנים ו־${girls} בנות. נוסיף $x$ בנות:\n\${${boys}/${girls} + x} = {1/${d}}$`, `כפל בהצלבה: $${girls} + x = ${d} * ${boys}$`],
+    const s = rnd(2, 6), n = a + b, boys = a * s, girls = b * s, d = rnd(2, 4), need = boys * d, x = need - girls, N = n * s;
+    if (x <= 0 || x > 30) continue;
+    const eq = `{${boys}/${girls} + x} = {1/${d}}`;
+    return wordQ({
+      label: 'בנות:', answer: x, check: { lhs: `${boys}/(${girls} + x)`, rhs: `1/${d}` },
+      prompt: `במחנה קיץ יש $${N}$ ילדים. ${RATIO_IS} הוא $${a} : ${b}$. כמה בנות צריכות להצטרף כדי שהיחס יהיה $1 : ${d}$?`,
+      known: [
+        { v: need, msg: 'זה מספר הבנות שצריך בסך הכול. חלק מהן כבר נמצאות במחנה.' },
+        { v: girls, msg: 'זה מספר הבנות שיש עכשיו. שאלו כמה צריכות להצטרף.' },
+        { v: s, msg: 'זה מספר הקבוצות. מצאו קודם כמה בנים וכמה בנות יש עכשיו.' },
+      ],
+      hints: [
+        `קודם מוצאים כמה בנים וכמה בנות יש עכשיו. בכל קבוצה של $${n}$ ילדים יש ${boysN(a)} ו־${girlsN(b)}. כמה קבוצות כאלה יש?`,
+        `יש $${s}$ קבוצות, ולכן עכשיו יש ${boysN(boys)} ו־${girlsN(girls)}. מצטרפות $x$ בנות, והיחס צריך להיות $1 : ${d}$:\n$${eq}$`,
+        `כופלים בהצלבה, ומקבלים משוואה בלי שברים:\n$${girls} + x = ${d} * ${boys}$`,
+      ],
       solution: [
-        { t: 'מספר הקבוצות:' }, { m: `${N} : ${a + b} = ${s}` }, { t: 'בנים:' }, { m: `${s} * ${a} = ${boys}` }, { t: 'בנות:' }, { m: `${s} * ${b} = ${girls}` },
-        { t: `נוסיף $x$ בנות, ונרצה שהיחס יהיה 1:${d}:` },
-        { m: `{${boys}/${girls} + x} = {1/${d}}` },
-        { t: 'כפל בהצלבה:' },
+        { t: `בכל קבוצה של $${n}$ ילדים יש ${boysN(a)} ו־${girlsN(b)}. נמצא כמה קבוצות כאלה יש:` },
+        { m: `${N} : ${n} = ${s}` },
+        { t: 'מספר הבנים עכשיו:' }, { m: `${s} * ${a} = ${boys}` },
+        { t: 'מספר הבנות עכשיו:' }, { m: `${s} * ${b} = ${girls}` },
+        { t: `מצטרפות $x$ בנות, ומספר הבנים לא משתנה. היחס צריך להיות $1 : ${d}$:` },
+        { m: eq },
+        { t: 'נכפול בהצלבה:' },
         { m: `${girls} + x = ${need}` },
-        { m: `x = ${gg}` },
-        { ok: `בדיקה: ${boys} בנים ו־${girls + gg} בנות, ו־$${boys} : ${girls + gg}$ זה 1:${d} ✓` },
+        { t: `נחסר $${girls}$ משני האגפים:` },
+        { m: `x = ${x}` },
+        { ok: `בדיקה: יש ${boysN(boys)}, ואחרי שהבנות מצטרפות יש ${girlsN(need)}, ובאמת:\n$${boys} * ${d} = ${need}$ ✓` },
       ],
     });
   }
@@ -530,48 +873,48 @@ export const UNIT = {
   id: 'equations-2',
   title: 'משוואות עם שברים ובעיות מילוליות',
   grade: 'כיתה ח׳',
-  blurb: 'מקדם שהוא שבר, כפל במכנה המשותף, פרופורציה, ותרגום של סיפור למשוואה: מספרים, כסף, גילים ויחס.',
+  blurb: 'משוואות שיש בהן שברים, פרופורציה, וסיפורים שפותרים בעזרת משוואה: מספרים, כסף, גילים ויחס.',
   prereq: [{ id: 'equations-1', text: 'זו יחידת ההמשך. כדאי לעבור קודם על היחידה' }, { id: 'fractions-2', text: 'מתקשים עם שברים? כדאי לעבור קודם על היחידה' }],
   steps: [
     {
       title: 'מקדם שהוא שבר', gen: 'fracCoef',
-      about: 'כשהמקדם של $x$ הוא שבר, מכפילים את שני האגפים בהופכי שלו. במשוואה הזו, למשל, כופלים ב־$-{4/3}$:\n$-{3/4}x = 9$\nוכך גם כאן, כי ${x/5}$ זה כמו ${1/5}x$:\n${x/5} = 3$',
-      video: { id: 'bP2tDxNvVBM', title: 'משוואות לינאריות 1', dur: '7:29' },
+      about: 'המספר שכופל את $x$ נקרא **המקדם** של $x$. כשהמקדם הוא שבר, כופלים את שני האגפים ב**הופכי** שלו: שבר שבו המונה והמכנה התחלפו. למשל, ההופכי של ${3/4}$ הוא ${4/3}$, ולכן:\n${3/4}x = 9$\n$x = {4/3} * 9$\n$x = 12$',
+      video: { id: 'bP2tDxNvVBM', title: 'משוואות לינאריות 1', dur: '7:29' }, lesson: COEF_LESSON,
     },
     {
       title: 'משוואות בשני שלבים עם שברים', gen: 'fracTwo',
-      about: 'קודם נפטרים מהמספר שמחובר ל־$x$, ואחר כך מכפילים בהופכי של המקדם. למשל $-{1/2}x + {3/4} = {5/6}$.',
-      video: { id: 'z2DaYCFpGa4', title: 'משוואות לינאריות 2', dur: '6:07' },
+      about: 'כשיש במשוואה גם מספר שמחברים או מחסרים, צריך שתי פעולות. קודם מבטלים את המספר הזה, ורק אחר כך כופלים בהופכי של המקדם. למשל:\n${2/3}x + 5 = 11$\n${2/3}x = 6$\n$x = 9$',
+      video: { id: 'z2DaYCFpGa4', title: 'משוואות לינאריות 2', dur: '6:07' }, lesson: TWO_LESSON,
     },
     {
       title: 'כופלים במכנה המשותף', gen: 'lcdEq',
-      about: 'כשיש כמה שברים, כופלים את שני האגפים במכנה המשותף הקטן ביותר, וכל השברים נעלמים. במשוואה הזו, למשל, כופלים ב־8:\n${3/4}x + 2 = {3/8}x - 4$',
-      video: { id: 'oMGR9x0-Jus', title: 'פתרון משוואות עם ערך חלוקה - 2', dur: '4:50' },
+      about: 'כשיש במשוואה כמה שברים, אפשר להיפטר מכולם בפעולה אחת: כופלים את שני האגפים במכנה המשותף, מספר שמתחלק בכל המכנים. בסרטון המכנים הם $4$ ו־$8$, ולכן כופלים ב־$8$:\n${3/4}x + 2 = {3/8}x - 4$\n$6x + 16 = 3x - 32$',
+      video: { id: 'oMGR9x0-Jus', title: 'פתרון משוואות עם ערך חלוקה - 2', dur: '4:50' }, lesson: LCD_LESSON,
     },
     {
       title: 'פרופורציה', gen: 'proportion',
-      about: 'שני שברים שווים, ואחד המספרים חסר. אפשר לחשוב על שברים שקולים, או לכפול בהצלבה. למשל:\n${8/36} = {10/x}$',
-      video: { id: 'tjMXifCq5-c', title: 'מציאת יחס לא ידוע', dur: '7:21' },
+      about: 'שוויון בין שני שברים נקרא **פרופורציה**. כשאחד המספרים חסר, אפשר למצוא אותו ב**כפל בהצלבה**: כופלים את המונה של כל שבר במכנה של השבר השני. למשל:\n${3/4} = {15/x}$\n$3x = 4 * 15$\n$x = 20$',
+      video: { id: 'tjMXifCq5-c', title: 'מציאת יחס לא ידוע', dur: '7:21' }, lesson: PROP_LESSON,
     },
     {
       title: 'מסיפור לביטוי ולמשוואה', gen: 'words',
-      about: 'משתנה הוא מספר שיכול להשתנות. "גדול ב־5 מ־$x$" הוא הביטוי $x + 5$, ומשוואה משווה בין שני ביטויים. כך מתרגמים סיפור למשוואה.',
-      video: { id: 'iHc1UOdBTwE', title: 'משתנים ביטויים ומשוואות', part: 'עד 4:31', dur: '4:31', end: 271 },
+      about: 'כדי לפתור סיפור בעזרת משוואה, כותבים $x$ במקום המספר שלא יודעים, ומתרגמים את הסיפור לחשבון חלק אחר חלק. למשל, "כפלתי מספר ב־$3$, הוספתי $5$ וקיבלתי $17$" נכתב כך:\n$3x + 5 = 17$\nבסרטון מסבירים מה ההבדל בין ביטוי למשוואה.',
+      video: { id: 'iHc1UOdBTwE', title: 'משתנים ביטויים ומשוואות', part: 'עד 4:31', dur: '4:31', end: 271 }, lesson: WORDS_LESSON,
     },
     {
       title: 'בעיות גיל: בעוד ולפני', gen: 'agesMore',
-      about: 'בעוד $y$ שנים כולם מתבגרים ב־$y$: טבלה של "היום" ו"בעוד" (או "לפני") עוזרת לכתוב את המשוואה, למשל $108 + y = 4(24 + y)$.',
-      video: { id: 'Btu0YYwFH58', title: 'בעיות גיל מילוליות - חלק 2', dur: '9:56' },
+      about: 'כשעוברות כמה שנים, כולם מתבגרים באותו מספר שנים. לכן מוסיפים את אותו מספר לגיל של כל אחד, וכששואלים על העבר מחסרים אותו. בסרטון שואלים בעוד כמה שנים הגיל של מי שבן $108$ יהיה פי $4$ מהגיל של מי שבן $24$:\n$108 + y = 4(24 + y)$\nשימו לב: בסוף הסרטון יש טעות בחישוב. $153$ פחות $85$ הם $68$, ולא $72$. בתחילת הסרטון הבא מתקנים אותה.',
+      video: { id: 'Btu0YYwFH58', title: 'בעיות גיל מילוליות - חלק 2', dur: '9:56' }, lesson: AGES_LESSON,
     },
     {
       title: 'בעיות מילוליות עם שברים', gen: 'fracWords',
-      about: 'זק מבוגר פי 4 מסאל, ומבוגר ממנו ב־3 שנים. הגיל של סאל הוא גם ${z/4}$ וגם $z - 3$, ולכן:\n${z/4} = z - 3$\nעוד סיפורים כאלה: חצי, שליש ורבע.',
-      video: { id: 'MWcEsUXNFYg', title: 'בעיות גיל מילוליות - חלק 3', dur: '4:09' },
+      about: 'רבע ממספר הוא המספר חלקי $4$, ולכן כותבים אותו כשבר. בסרטון, הגיל של זק גדול פי $4$ מהגיל של סאל, והוא גם מבוגר ממנו ב־$3$ שנים. אם זק בן $z$, אפשר לכתוב את הגיל של סאל בשתי דרכים, והן שוות:\n${z/4} = z - 3$',
+      video: { id: 'MWcEsUXNFYg', title: 'בעיות גיל מילוליות - חלק 3', dur: '4:09' }, lesson: FRAC_LESSON,
     },
     {
       title: 'בעיות יחס', gen: 'ratioWords',
-      about: 'יחס של 4:7 פירושו: בכל קבוצה של 11 יש 4 בנים ו־7 בנות. כך מוצאים כמה יש מכל סוג, ופותרים בעיות יחס עם משוואה.',
-      video: { id: 'kM-ENfi3EAM', title: 'בעיות יחס מסובכות עם אלגברה בסיסית', dur: '5:12' },
+      about: 'כשהיחס בין מספר הבנים למספר הבנות הוא $4 : 7$, בכל קבוצה של $11$ תלמידים יש $4$ בנים ו־$7$ בנות. אם יודעים כמה קבוצות כאלה יש, יודעים כמה בנים וכמה בנות יש. בסוף הסרטון משנים את היחס, ובשביל זה כותבים משוואה.',
+      video: { id: 'kM-ENfi3EAM', title: 'בעיות יחס מסובכות עם אלגברה בסיסית', dur: '5:12' }, lesson: RATIO_LESSON,
     },
   ],
   practice: { n: 10, pass: 7, quick: 5 },
