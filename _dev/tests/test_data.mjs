@@ -69,16 +69,21 @@ export function picSlips(svg) {
   if (/class="da-bar/.test(svg)) readBars(svg);
   if (/class="da-pie/.test(svg) && !/class="da-rest/.test(svg)) readPie(svg);
   if (/class="da-card/.test(svg) && /החציון|class="da-brace/.test(svg)) {
-    const C = readCards(svg), l = C.map(q => q.v), n = texts(svg).filter(t => t.cls === 'da-n s').map(t => +t.s), k = C.findIndex(q => q.on), r = C.length - 1 - C.map(q => q.on).lastIndexOf(true);
+    const C = readCards(svg), l = C.map(q => q.v), n = texts(svg).filter(t => t.cls === 'da-n m').map(t => +t.s), k = C.findIndex(q => q.on), r = C.length - 1 - C.map(q => q.on).lastIndexOf(true);
     if (!same(up(l), l) || !close(avg(C.filter(q => q.on).map(q => q.v)), med(l))) out.push(`a wrong median in ${l}`);
     if (n.length && n.join() !== [k, r].join()) out.push(`the numbers under the cards are ${n}`);
   }
   if (/class="tbl fq"/.test(svg)) { const T = readT(svg); if (T.p && T.p.some((v, i) => v !== T.v[i] * T.f[i])) out.push('a wrong product in the table'); }
   if (/class="da-cube[^"]*(alt|pale)/.test(svg) && !/class="da-ax/.test(svg)) { const [n, k] = nums(svg.match(/aria-label="([^"]*)"/)[1]), R = rects(svg, 'da-cube'); if (R.length !== n || R.filter(r => / alt/.test(r.cls)).length !== k) out.push('a wrong number of squares'); }
   if (/class="da-cube/.test(svg) && /class="da-ax/.test(svg)) { const T = readTowers(svg); if (/ off"/.test(svg) && !T.piles.some(q => q.v === '?') && (new Set(T.piles.map(q => q.v)).size > 1 || sum(T.piles.map(q => q.v)) !== sum(T.piles.map(q => q.was)))) out.push('cubes were lost on the way'); }
+  if (/class="da-end/.test(svg)) { // הממוצע הישן, הנתון החדש והממוצע החדש: כל אחד במקום שכתוב לידו
+    const T = texts(svg), ax = T.filter(t => t.cls === 'da-n m'), f = x => +ax[0].s + ((x - ax[0].x) * (ax[1].s - ax[0].s)) / (ax[1].x - ax[0].x), at = [...svg.matchAll(/<circle class="da-end" cx="([\d.]+)"/g), svg.match(/<path class="da-tip" d="M([\d.]+),/)].map(m => f(+m[1])), said = T.filter(t => /[א-ת]/.test(t.s)).map(t => nums(t.s)[0]);
+    if (at.length !== 3 || !same(at.map(Math.round), said) || !same(said, nums(svg.match(/aria-label="([^"]*)"/)[1])) || said[2] <= Math.min(said[0], said[1]) || said[2] >= Math.max(said[0], said[1])) out.push(`the averages are drawn at ${at.map(Math.round)}, and the words say ${said}`);
+  }
   if (/class="da-dot/.test(svg)) { // הנתונים על הציר, הממוצע והחציון
-    const T = texts(svg), ax = T.filter(t => t.cls === 'da-n s'), f = x => +ax[0].s + ((x - ax[0].x) * (ax[1].s - ax[0].s)) / (ax[1].x - ax[0].x), l = [...svg.matchAll(/<circle class="da-dot" cx="([\d.]+)"/g)].map(m => f(+m[1])), tip = c => { const m = svg.match(new RegExp(`<path class="da-tip${c}" d="M([\\d.]+),`)); return m && f(+m[1]); }, w = span(l) / 100;
+    const T = texts(svg), ax = T.filter(t => t.cls === 'da-n m'), f = x => +ax[0].s + ((x - ax[0].x) * (ax[1].s - ax[0].s)) / (ax[1].x - ax[0].x), l = [...svg.matchAll(/<circle class="da-dot" cx="([\d.]+)"/g)].map(m => f(+m[1])), tip = c => { const m = svg.match(new RegExp(`<path class="da-tip${c}" d="M([\\d.]+),`)); return m && f(+m[1]); }, w = span(l) / 100;
     if (!same(up(l).map(Math.round), up(digits(svg.match(/aria-label="([^"]*)"/)[1])))) out.push('dots in other places');
+    const br = svg.match(/<path class="da-brace" d="M([\d.]+),\d+ v7 H([\d.]+)/), rg = T.find(t => /הטווח/.test(t.s)); if (br && (Math.abs(f(+br[1]) - Math.min(...l)) > w || Math.abs(f(+br[2]) - Math.max(...l)) > w || nums(rg.s)[0] !== Math.round(span(l)))) out.push('the range is drawn in another place');
     if (tip(' alt') != null && Math.abs(tip(' alt') - avg(l)) > w) out.push('the average is drawn in another place'); if (tip('') != null && Math.abs(tip('') - med(l)) > w) out.push('the median is drawn in another place');
   }
   return out;

@@ -192,7 +192,7 @@ exports.runUnitUI = async ({ id, title, steps, video, tips, final = 10, extra = 
       if (!!v !== !!card) err(`step ${s}: video card`);
       if (v && !(await card.innerHTML()).includes(v[0])) err(`step ${s}: wrong video`);
       if (!(v ? /בקיצור/ : /הסבר קצר/).test(await page.textContent('.lesson-card h2'))) err(`step ${s}: lesson heading`);
-      if (!(await page.$('.lesson-card svg'))) err(`step ${s}: no picture in the lesson`);
+      if (!(await page.$('.lesson-card svg, .lesson-card .tbl'))) err(`step ${s}: no picture and no table in the lesson`);
       const c = await cut(page);
       if (c.length) err(`step ${s}: text outside a lesson picture: ${c.join(', ')}`);
       await (await page.$('.lesson-card')).screenshot({ path: `${OUT}/03-lesson-${s}.png` });

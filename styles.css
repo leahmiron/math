@@ -522,6 +522,8 @@ main.wrap { padding-top: 26px; padding-bottom: 40px; outline: none; }
 .da-n.s { fill: var(--muted); font-weight: 500; font-size: 14px; }
 .da-t { fill: var(--ink); font: 600 15px "Rubik", Arial, sans-serif; direction: rtl; unicode-bidi: plaintext; }
 .da-t.s { fill: var(--muted); font-weight: 500; font-size: 14px; }
+.da-n.m, .da-t.m { fill: var(--muted); font-weight: 500; }
+.da-t.l { font-size: 16px; } /* בציור רחב, כדי שגם בטלפון צר המילים יהיו מספיק גדולות */
 .da-n.on, .da-t.on { fill: var(--arrow); }
 .da-n.alt, .da-t.alt { fill: var(--arrow-2); }
 .da-card { fill: var(--card); stroke: var(--line); stroke-width: 2; }
@@ -536,7 +538,7 @@ main.wrap { padding-top: 26px; padding-bottom: 40px; outline: none; }
 .da-bar.on { fill: var(--cube); }
 .da-line { stroke: var(--arrow-2); stroke-width: 2.5; stroke-dasharray: 6 5; }
 .da-brace { fill: none; stroke: var(--muted); stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
-.da-dot { fill: var(--box); stroke: var(--brand-soft); stroke-width: 1.5; }
+.da-dot, .da-end { fill: var(--box); stroke: var(--brand-soft); stroke-width: 1.5; }
 .da-tip { fill: var(--arrow); }
 .da-tip.alt { fill: var(--arrow-2); }
 .da-stem { stroke: var(--arrow); stroke-width: 2; }

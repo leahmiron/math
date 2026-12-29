@@ -861,10 +861,10 @@ function modeRange(level, ctx = {}) {
    ====================================================================== */
 // שורה של כרטיסים. on: הכרטיסים המודגשים, tag: מה כתוב מעליהם, sides: סוגריים מתחת לכרטיסים שלפניהם ואחריהם, עם מספר הכרטיסים
 export function cards(l, { on = [], tag = '', sides = false, aria }) {
-  const w = Math.max(30, Math.max(...l.map(v => String(v).length)) * 11 + 13), p = w + 5, top = tag ? 24 : 4, W = l.length * p + 3, o = [], x = i => 4 + i * p;
+  const w = Math.max(28, Math.max(...l.map(v => String(v).length)) * 10 + 10), p = w + 4, top = tag ? 24 : 4, W = l.length * p + 3, o = [], x = i => 4 + i * p;
   l.forEach((v, i) => o.push(`<rect class="da-card${on.includes(i) ? ' on' : ''}" x="${x(i)}" y="${top}" width="${w}" height="36" rx="8"/>`, N(x(i) + w / 2, top + 24, v)));
   if (tag && on.length) o.push(T((x(on[0]) + x(on[on.length - 1]) + w) / 2, 15, tag, 'on'));
-  const under = (a, b) => { if (b < a) return; const y = top + 41; o.push(`<path class="da-brace" d="M${x(a) + 2},${y} v6 H${x(b) + w - 2} v-6"/>`, N((x(a) + x(b) + w) / 2, y + 23, b - a + 1, 's')); };
+  const under = (a, b) => { if (b < a) return; const y = top + 41; o.push(`<path class="da-brace" d="M${x(a) + 2},${y} v6 H${x(b) + w - 2} v-6"/>`, N((x(a) + x(b) + w) / 2, y + 24, b - a + 1, 'm')); };
   if (sides) { under(0, on[0] - 1); under(on[on.length - 1] + 1, l.length - 1); }
   return svgw(W, top + (sides ? 68 : 40), o.join(''), aria || `כרטיסים עם המספרים ${L(l)}`, 1.1);
 }
@@ -1349,15 +1349,26 @@ function pieChart(level, ctx = {}) {
 /* ======================================================================
    שלב 11 · מתי ממוצע או דיאגרמה מטעים
    ====================================================================== */
-// נתונים על ציר שמתחיל ב־0. מתחת לציר: איפה נמצאים הממוצע והחציון
-export function dotLine(l, { max, step, mean: M, median: E, aria }) {
-  const W = 350, x = v => 18 + (v / max) * (W - 36), seen = {}, most = Math.max(...l.map(v => l.filter(q => q === v).length)), base = 12 + most * 17, o = [`<line class="da-ax" x1="8" y1="${base}" x2="${W - 8}" y2="${base}"/>`];
-  for (let v = 0; v <= max; v += step) o.push(`<line class="da-ax" x1="${r1(x(v))}" y1="${base - 4}" x2="${r1(x(v))}" y2="${base + 4}"/>`, N(x(v), base + 20, v, 's'));
+// נתונים על ציר, מ־from עד max. מתחת לציר: איפה נמצאים הממוצע והחציון, או סוגר לאורך הטווח (range)
+export function dotLine(l, { from = 0, max, step, mean: M, median: E, range, aria }) {
+  const W = 350, x = v => 18 + ((v - from) / (max - from)) * (W - 36), seen = {}, most = Math.max(...l.map(v => l.filter(q => q === v).length)), base = 12 + most * 17, o = [`<line class="da-ax" x1="8" y1="${base}" x2="${W - 8}" y2="${base}"/>`];
+  for (let v = from; v <= max; v += step) o.push(`<line class="da-ax" x1="${r1(x(v))}" y1="${base - 4}" x2="${r1(x(v))}" y2="${base + 4}"/>`, N(x(v), base + 21, v, 'm'));
   l.forEach(v => { seen[v] = (seen[v] || 0) + 1; o.push(`<circle class="da-dot" cx="${r1(x(v))}" cy="${base - 9 - (seen[v] - 1) * 17}" r="7"/>`); });
-  const mark = (v, name, cls, y) => o.push(`<path class="da-tip${cls}" d="M${r1(x(v))},${base + 27} l-6,10 h12 z"/><line class="da-stem${cls}" x1="${r1(x(v))}" y1="${base + 34}" x2="${r1(x(v))}" y2="${y - 13}"/>`, T(Math.max(30, x(v)), y, name, cls.trim() || 'on'));
-  if (E != null) mark(E, 'החציון', '', base + 54);
-  if (M != null) mark(M, 'הממוצע', ' alt', base + 74);
-  return svgw(W, base + (M != null ? 82 : E != null ? 62 : 28), o.join(''), aria || `הנתונים ${L(l)} על ציר מספרים`, 1.1);
+  const marks = [E != null && [E, 'החציון', ''], M != null && [M, 'הממוצע', ' alt']].filter(Boolean).sort((a, b) => a[0] - b[0]), both = marks.length > 1;
+  marks.forEach(([v, name, cls], i) => { // כשיש שניים, השם של השמאלי כתוב נמוך יותר, והשם של הימני לא נוגע בקו שלו
+    const y = base + (both && !i ? 74 : 54), at = Math.max(30, x(v), i ? x(marks[0][0]) + 31 : 0);
+    o.push(`<path class="da-tip${cls}" d="M${r1(x(v))},${base + 27} l-6,10 h12 z"/><line class="da-stem${cls}" x1="${r1(x(v))}" y1="${base + 34}" x2="${r1(x(v))}" y2="${y - 13}"/>`, T(at, y, name, `${cls.trim() || 'on'} l`));
+  });
+  if (range) { const [a, b] = [Math.min(...l), Math.max(...l)]; o.push(`<path class="da-brace" d="M${r1(x(a))},${base + 28} v7 H${r1(x(b))} v-7"/>`, T((x(a) + x(b)) / 2, base + 53, `הטווח: ${b - a}`, 'on l')); }
+  return svgw(W, base + (both ? 82 : marks.length || range ? 62 : 28), o.join(''), aria || `הנתונים ${L(l)} על ציר מספרים`, 1.1);
+}
+// לאן זז הממוצע כשמגיע נתון חדש. מעל הציר: הממוצע הישן והנתון החדש. מתחתיו: הממוצע החדש
+export function shiftPic(old, x, now, { from, max, step }) {
+  const W = 350, X = v => 18 + ((v - from) / (max - from)) * (W - 36), base = 44, o = [`<line class="da-ax" x1="8" y1="${base}" x2="${W - 8}" y2="${base}"/>`], put = (v, half) => Math.max(half, Math.min(W - half, X(v)));
+  for (let v = from; v <= max; v += step) o.push(`<line class="da-ax" x1="${r1(X(v))}" y1="${base - 4}" x2="${r1(X(v))}" y2="${base + 4}"/>`, N(X(v), base + 21, v, 'm'));
+  for (const [v, s] of [[old, 'הממוצע הישן'], [x, 'הציון החדש']]) o.push(`<circle class="da-end" cx="${r1(X(v))}" cy="${base}" r="7"/>`, T(put(v, 66), 22, `${s}: ${v}`, 'l'));
+  o.push(`<path class="da-tip" d="M${r1(X(now))},${base + 27} l-6,10 h12 z"/>`, T(put(now, 66), base + 55, `הממוצע החדש: ${now}`, 'on l'));
+  return svgw(W, base + 64, o.join(''), `ציר מספרים. הממוצע הישן הוא ${old}, הציון החדש הוא ${x}, והממוצע החדש הוא ${now}`, 1.1);
 }
 // סיפורים שבהם נתון אחד רחוק מאוד מהאחרים. far: הטווח של הנתון הרחוק. less: שאלה על מי שמתחת לממוצע. usual: "כמה דמי כיס מקבל ילד בדרך כלל"
 const FAR = [
@@ -1509,7 +1520,9 @@ const CHANGE_LESSON = [
   { m: '5 * 72 = 360' },
   { t: 'עכשיו מוסיפים את הציון החדש, $96$. יש כבר שישה ציונים, ולכן מחלקים ב־$6$:' },
   { m: '{360 + 96/6} = {456/6} = 76' },
-  { t: 'הממוצע עלה מ־$72$ ל־$76$. שימו לב שהוא לא נמצא באמצע בין $72$ ל־$96$. הממוצע הישן שייך לחמישה ציונים, והציון החדש הוא רק אחד, ולכן הממוצע החדש קרוב יותר ל־$72$.' },
+  { t: 'הממוצע עלה מ־$72$ ל־$76$. שימו לב שהוא לא נמצא באמצע בין $72$ ל־$96$:' },
+  { svg: shiftPic(72, 96, 76, { from: 70, max: 100, step: 10 }) },
+  { t: 'הממוצע הישן שייך לחמישה ציונים, והציון החדש הוא רק אחד. לכן הממוצע החדש קרוב יותר לממוצע הישן.' },
   { h: 'מה קורה כשמשנים ציון שכבר היה' },
   { t: 'המורה מוסיפה $12$ נקודות לאחד מששת הציונים. הסכום גדל ב־$12$, אבל עדיין יש שישה ציונים. לכן $12$ הנקודות מתחלקות בין שישה:' },
   { m: '12 : 6 = 2' },
@@ -1517,7 +1530,9 @@ const CHANGE_LESSON = [
 ];
 const MISSING_LESSON = [
   { h: 'קודם מוצאים את הסכום' },
-  { t: 'הממוצע של שלושה מספרים הוא $6$. שניים מהם הם $4$ ו־$9$, ורוצים למצוא את המספר השלישי. כשהממוצע של שלושה מספרים הוא $6$, הסכום שלהם הוא:' },
+  { t: 'הממוצע של שלושה מספרים הוא $6$. שניים מהם הם $4$ ו־$9$, ורוצים למצוא את המספר השלישי. בציור כל ערימה היא מספר אחד, והקו המקווקו מראה את הממוצע:' },
+  { svg: towers([4, 9, 5], { names: ['4', '9', ''], line: 6, gap: 2, aria: 'שתי ערימות של קוביות, 4 ו־9, וערימה שלישית שלא יודעים כמה יש בה. קו מקווקו בגובה 6' }) },
+  { t: 'כשהממוצע של שלושה מספרים הוא $6$, הסכום שלהם הוא:' },
   { m: '3 * 6 = 18' },
   { t: 'הסכום של שני המספרים שכבר יודעים הוא:' },
   { m: '4 + 9 = 13' },
@@ -1577,7 +1592,8 @@ const MODE_LESSON = [
   { svg: listPic([14, 19, 12, 21, 17], v => v === 12 || v === 21) },
   { t: 'הטמפרטורה הגבוהה ביותר היא $21$ מעלות, והנמוכה ביותר היא $12$ מעלות:' },
   { m: '21 - 12 = 9' },
-  { t: 'הטווח הוא $9$ מעלות. כלומר, בין היום החם ביותר ליום הקר ביותר היה הבדל של $9$ מעלות.' },
+  { t: 'הטווח הוא $9$ מעלות. כלומר, בין היום החם ביותר ליום הקר ביותר היה הבדל של $9$ מעלות. כך זה נראה על ציר המספרים:' },
+  { svg: dotLine([14, 19, 12, 21, 17], { from: 10, max: 25, step: 5, range: true }) },
 ];
 const MEDIAN_LESSON = [
   { h: 'קודם מסדרים, ואז מוצאים את האמצע' },
