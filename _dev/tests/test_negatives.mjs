@@ -44,8 +44,8 @@ for (const [g, fn] of Object.entries(GEN)) {
             if ((Math.abs(v - target) < 1e-9) !== (i === ex.correct)) fail(g, lv, `choice "${c}" = ${v}, target ${target}, correct=${i === ex.correct}`, ex);
           });
         }
-        // בשאלות השוואה ("איזה משפט נכון"), בודקים שהמשפט הנכון באמת נכון
-        if (ex.choiceMath && /איזה משפט נכון/.test(ex.prompt)) {
+        // בשאלות השוואה ("איזה סימן מתאים"), בודקים שרק התשובה הנכונה באמת נכונה
+        if (ex.choiceMath && /איזה סימן מתאים/.test(ex.prompt)) {
           ex.choices.forEach((c, i) => {
             const m = c.match(/^(.*) ([<>=]) (.*)$/);
             const L = evalExpr(m[1]), R = evalExpr(m[3]);
@@ -58,7 +58,7 @@ for (const [g, fn] of Object.entries(GEN)) {
           const want = big ? Math.max(...vals) : Math.min(...vals);
           if (vals[ex.correct] !== want) fail(g, lv, 'bigger/smaller wrong', ex);
         }
-        if (ex.choiceMath && /מהקטן לגדול/.test(ex.prompt)) {
+        if (ex.choiceMath && /מהקטן אל הגדול/.test(ex.prompt)) {
           const arr = ex.choices[ex.correct].split(',').map(x => Number(x.trim()));
           if (arr.some((v, i) => i && v <= arr[i - 1])) fail(g, lv, 'order not ascending', ex);
         }
