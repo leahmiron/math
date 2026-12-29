@@ -76,11 +76,11 @@ function boxesWidget(ex, rich) {
   const lab = s => `<span class="lab">${rich(`$${s}$`)}</span>`;
   const ks = [B.noMinus ? '' : '-', B.slash ? '/' : '', B.dot ? '.' : ''].filter(Boolean), keys = ks.length ? `<span class="keys" dir="ltr">${ks.map(k => `<button type="button" class="key" data-k="${k}" aria-label="${KEY[k][1]}">${KEY[k][0]}</button>`).join('')}</span>` : '';
   const html = B.layout === 'point'
-    ? `<div class="ans-row side" dir="ltr"><span class="nbox" dir="ltr">${lab('(')}${cell('קואורדינטת ה־x')}${lab(',')}${cell('קואורדינטת ה־y')}${lab(')')}</span>${keys}</div>`
+    ? `<div class="ans-row" dir="ltr"><span class="nbox" dir="ltr">${lab('(')}${cell('קואורדינטת ה־x')}${lab(',')}${cell('קואורדינטת ה־y')}${lab(')')}</span>${keys}</div>`
     : B.layout === 'eqs'
-      ? `<div class="ans-row side" dir="ltr"><span class="nbox" dir="ltr">${names.map(n => `${lab(`${n} =`)}${cell(`הערך של ${n}`)}`).join('<span class="gap"></span>')}</span>${keys}</div>`
+      ? `<div class="ans-row" dir="ltr"><span class="nbox" dir="ltr">${names.map(n => `${lab(`${n} =`)}${cell(`הערך של ${n}`)}`).join('<span class="gap"></span>')}</span>${keys}</div>`
       : B.layout === 'pow'
-      ? `<div class="ans-row side" dir="ltr"><span class="nbox pow" dir="ltr">${cell('הבסיס')}${cell('המעריך')}</span>${keys}</div>`
+      ? `<div class="ans-row" dir="ltr"><span class="nbox pow" dir="ltr">${cell('הבסיס')}${cell('המעריך')}</span>${keys}</div>`
       : B.layout === 'words'
       ? `<div class="ans-row${B.apart ? ' apart' : ''}" dir="rtl"><span class="nbox">${B.words.map((w, k) => `<span class="lab">${w}</span>${B.pi ? '<span class="suffix pct" aria-hidden="true">π</span>' : ''}${cell(names[k])}`).join(B.apart ? '</span><span class="nbox">' : '')}</span>${keys}</div>`
       : B.layout === 'ratio'

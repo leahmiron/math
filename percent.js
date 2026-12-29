@@ -68,10 +68,11 @@ function knownOf(list, a) {
   }
   return out;
 }
-// מספר (שלם או עשרוני): כמה ילדים, מהו המספר...
+// מספר (שלם או עשרוני): כמה ילדים, מהו המספר... כשסופרים דברים שלמים, אין מקש נקודה
+const COUNT = /^(ריבועים|תלמידים|שאלות|עמודים|מיליליטר):$/;
 function num(o) {
   const a = Q.of(o.answer), { isMoney, ...rest } = o;
-  return make({ label: 'התשובה:', labelDir: 'rtl', noMinus: true, dot: true, ...rest, answer: a, answerText: isMoney ? money(a) : D(a), known: knownOf(o.known, a), want: { form: 'dec' } });
+  return make({ label: 'התשובה:', labelDir: 'rtl', noMinus: true, dot: true, noKeys: COUNT.test(o.label), ...rest, answer: a, answerText: isMoney ? money(a) : D(a), known: knownOf(o.known, a), want: { form: 'dec' } });
 }
 // מחיר בשקלים: הסימן ₪ ליד התיבה
 const shekel = o => num({ suffix: '₪', isMoney: true, ...o });
@@ -81,6 +82,7 @@ function pctIn(o) {
   const auto = { v: a.div(100), msg: 'כתבתם שבר עשרוני. כאן כותבים כמה אחוזים, כלומר מספר גדול פי 100.' };
   return make({ label: 'התשובה:', labelDir: 'rtl', noMinus: true, dot: true, pct: true, ...o, answer: a, answerText: D(a), known: knownOf([...(o.known || []), auto], a), want: { form: 'dec' } });
 }
+const pctN = o => pctIn({ noKeys: true, ...o }); // אחוזים שתמיד יוצאים מספר שלם
 // שבר פשוט, מצומצם עד הסוף
 function frac(o) {
   const a = Q.of(o.answer);
@@ -242,7 +244,7 @@ function meaning(level, ctx = {}) {
   const t = kind(ctx, 'mn', level === 1 ? ['grid', 'count', 'cake', 'grid'] : level === 2 ? ['notShaded', 'strip', 'candy', 'cake'] : ['over', 'strip', 'candy', 'notShaded']);
   if (t === 'grid' || t === 'notShaded') {
     const N = level === 1 ? rnd(1, 9) * 10 + rnd(1, 9) : rnd(3, 97), not = t === 'notShaded', ans = not ? 100 - N : N, a = Math.floor(N / 10);
-    return pctIn({
+    return pctN({
       prompt: not ? 'כמה אחוזים מהריבוע **לא** צבועים?' : 'כמה אחוזים מהריבוע צבועים?',
       visual: grid100(N), answer: ans, check: { val: `${ans}` },
       known: not
@@ -279,7 +281,7 @@ function meaning(level, ctx = {}) {
   }
   if (t === 'strip') {
     const d = level === 2 ? 10 : pick([4, 5, 20, 2, 4, 5]), k = rnd(1, d - 1), each = 100 / d, ans = k * each;
-    return pctIn({
+    return pctN({
       prompt: 'כמה אחוזים מהפס צבועים?',
       visual: shape(d, k, { type: 'bar', aria: `פס שמחולק ל־${d} חלקים שווים, ו־${k} מהם צבועים` }),
       answer: ans, check: { val: `${k} * 100 / ${d}` },
@@ -291,7 +293,7 @@ function meaning(level, ctx = {}) {
   if (t === 'candy') {
     if (level === 2) {
       const a = rnd(11, 89), y = 100 - a;
-      return pctIn({
+      return pctN({
         prompt: `בשקית יש $100$ סוכריות: $${a}$ אדומות, והשאר צהובות. כמה אחוזים מהסוכריות צהובות?`,
         answer: y, check: { val: `100 - ${a}` },
         known: [{ v: a, msg: 'זה האחוז של הסוכריות האדומות. השאלה שואלת על הצהובות.' }],
@@ -300,7 +302,7 @@ function meaning(level, ctx = {}) {
       });
     }
     const a = rnd(10, 50), b = rnd(10, 89 - a), y = 100 - a - b;
-    return pctIn({
+    return pctN({
       prompt: `בשקית יש $100$ סוכריות: $${a}$ אדומות, $${b}$ ירוקות, והשאר צהובות. כמה אחוזים מהסוכריות צהובות?`,
       answer: y, check: { val: `100 - ${a} - ${b}` },
       known: [{ v: 100 - a, msg: 'שכחתם להוריד את הסוכריות הירוקות.' }, { v: 100 - b, msg: 'שכחתם להוריד את הסוכריות האדומות.' }, { v: a, msg: 'זה האחוז של הסוכריות האדומות.' }, { v: b, msg: 'זה האחוז של הסוכריות הירוקות.' }],
@@ -310,13 +312,13 @@ function meaning(level, ctx = {}) {
   }
   // over: יותר משלם אחד
   const k = rnd(1, 99);
-  return pctIn({
+  return pctN({
     prompt: 'כל ריבוע גדול הוא שלם אחד, כלומר $100%$. כמה אחוזים צבועים בסך הכול?',
-    visual: grids([{ on: 100, lab: '' }, { on: k, lab: '' }], { aria: `שני ריבועים של 100: הראשון צבוע כולו, ובשני צבועים ${k} ריבועים קטנים` }),
+    visual: grids([{ on: 100, lab: '' }, { on: k, lab: '' }], { aria: `שני ריבועים של 100: אחד צבוע כולו, ובשני ${k === 1 ? 'צבוע ריבוע קטן אחד' : `צבועים ${k} ריבועים קטנים`}` }),
     answer: 100 + k, check: { val: `100 + ${k}` },
-    known: [{ v: k, msg: 'זה רק הריבוע השני. הריבוע הראשון צבוע כולו, וזה עוד 100%.' }],
-    hints: ['הריבוע הראשון צבוע כולו: זה $100%$.', 'ספרו כמה ריבועים קטנים צבועים בריבוע השני, והוסיפו ל־$100%$.'],
-    solution: [{ t: `הריבוע הראשון: $100%$. בריבוע השני: $${k}%$. ביחד:` }, { m: `100% + ${k}% = ${100 + k}%` }, { t: 'יותר מ־$100%$, כי צבוע יותר משלם אחד.' }],
+    known: [{ v: k, msg: 'זה רק הריבוע שלא כולו צבוע. יש גם ריבוע שצבוע כולו, וזה עוד 100%.' }],
+    hints: ['ריבוע אחד צבוע כולו: זה $100%$.', 'ספרו כמה ריבועים קטנים צבועים בריבוע השני, והוסיפו ל־$100%$.'],
+    solution: [{ t: `ריבוע אחד צבוע כולו: $100%$. בריבוע השני צבועים עוד $${k}%$. ביחד:` }, { m: `100% + ${k}% = ${100 + k}%` }, { t: 'יותר מ־$100%$, כי צבוע יותר משלם אחד.' }],
   });
 }
 

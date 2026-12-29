@@ -187,8 +187,7 @@ main.wrap { padding-top: 26px; padding-bottom: 40px; outline: none; }
 .prompt .m { font-size: 1.15em; }
 .visual { max-width: 460px; margin: 0 0 14px; background: var(--brand-soft); border-radius: 14px; padding: 8px 6px 2px; }
 .ans-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-start; margin: 4px 0 6px; font-size: 22px; }
-[dir="ltr"].ans-row { direction: ltr; }
-.ans-row.side { justify-content: flex-end; } /* כמה תיבות: ליד השוליים הימניים, ומקש המינוס מימין להן */
+[dir="ltr"].ans-row { direction: ltr; justify-content: flex-end; } /* משוואה, תרגיל או כמה תיבות: כתובים משמאל לימין, אבל ליד השוליים הימניים, מעל לכפתורים. מקש המינוס מימין לתיבה */
 .ans-row .lab { font-size: 22px; font-weight: 500; }
 .ans { font: inherit; font-size: 24px; width: 8.5ch; padding: 8px 12px; border: 2px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--ink); text-align: center; }
 .ans:focus { border-color: var(--brand); outline: none; box-shadow: 0 0 0 3px var(--brand-soft); }

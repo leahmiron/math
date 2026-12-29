@@ -116,7 +116,8 @@ require('fs').mkdirSync(OUT, { recursive: true });
       if (i.kind === 'input') {
         const keys = await page.$$eval('.key', els => els.map(e => e.dataset.k));
         if (keys.includes('-')) errors.push(`${u} step ${s}: minus key shown`);
-        if (i.want.form === 'dec' && (!keys.includes('.') || keys.includes('/'))) errors.push(`${u} step ${s}: keys ${keys.join(' ')}`);
+        const bare = await page.evaluate(() => !!window.__ex.noKeys); // סופרים דברים שלמים, למשל תלמידים: בלי מקשים
+        if (bare ? keys.length : i.want.form === 'dec' && (!keys.includes('.') || keys.includes('/'))) errors.push(`${u} step ${s}: keys ${keys.join(' ')}`);
         if (i.want.simplest && (!keys.includes('/') || keys.includes('.'))) errors.push(`${u} step ${s}: fraction keys ${keys.join(' ')}`);
         await page.evaluate(() => Promise.all(document.getAnimations().map(a => a.finished.catch(() => {})))); // השאלה מפסיקה לזוז לפני שמודדים
         const [box, sign] = await page.evaluate(() => ['input.ans', '.suffix.pct'].map(q => { const e = document.querySelector(q), r = e && e.getBoundingClientRect(); return r && { l: r.left, r: r.right, y: r.top + r.height / 2, t: e.textContent }; })); // שתי המדידות ביחד, כי הדף אולי עוד גולל

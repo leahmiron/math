@@ -29,6 +29,7 @@ function checkInput(g, lv, ex) {
   if (!(a.valueOf() > 0)) fail(g, lv, 'answer not positive ' + a.toText(), ex);
   if (a.valueOf() > 20000) fail(g, lv, 'huge answer ' + a.toText(), ex);
   if (!ex.noMinus) fail(g, lv, 'minus key shown', ex);
+  if (ex.noKeys && !a.isInt()) fail(g, lv, 'no dot key, but the answer is not whole', ex);
   if (w.form === 'dec') {
     if (!ex.dot) fail(g, lv, 'decimal answer without the dot key', ex);
     let s;

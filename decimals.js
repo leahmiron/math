@@ -144,7 +144,7 @@ export function grid100(on, o = {}) {
 }
 // כמה ריבועים של 100, זה ליד זה, עם תווית מתחת לכל אחד
 export function grids(items, o = {}) {
-  const c = 13, gw = 10 * c, gap = 40, W = items.length * gw + (items.length - 1) * gap + 20, H = gw + 54;
+  const c = 13, gw = 10 * c, gap = 40, W = items.length * gw + (items.length - 1) * gap + 20, H = gw + (items.some(it => it.lab) ? 54 : 20);
   let s = '';
   items.forEach((it, j) => {
     const x = 10 + j * (gw + gap);
