@@ -1191,7 +1191,7 @@ function distrib(level, ctx = {}) {
     const a = rnd(3, 9), near = pick([100, 100, 50, 200]), d = rnd(1, 3), up = pick([true, false]), n = up ? near + d : near - d, r = a * n;
     return num({
       prompt: `חשבו בראש, בעזרת חוק הפילוג:\n$${a} * ${n}$`, answer: r, check: { val: `${a} * ${n}` },
-      known: [{ v: up ? a * near + d : a * near - d, msg: `כופלים ב־${a} גם את ה־${d} ש${up ? 'מוסיפים' : 'מורידים'}.` }, { v: a * near, msg: `זה ${a} כפול ${near}. עכשיו ${up ? 'מוסיפים' : 'מורידים'} את מה שחסר.` }, { v: up ? a * near - a * d : a * near + a * d, msg: `${n} ${up ? 'גדול' : 'קטן'} מ־${near}, ולכן ${up ? 'מוסיפים' : 'מורידים'} בסוף.` }],
+      known: [{ v: up ? a * near + d : a * near - d, msg: `כופלים ב־${a} גם את ה־${d} ש${up ? 'מוסיפים' : 'מורידים'}.` }, { v: a * near, msg: `זה ${a} כפול ${near}. עכשיו ${up ? 'מוסיפים' : 'מורידים'} ${a} כפול ${d}.` }, { v: up ? a * near - a * d : a * near + a * d, msg: `${n} ${up ? 'גדול' : 'קטן'} מ־${near}, ולכן ${up ? 'מוסיפים' : 'מורידים'} בסוף.` }],
       hints: [`$${n}$ זה $${near} ${up ? '+' : '-'} ${d}$.`, `כופלים ב־$${a}$ כל אחד מהם:\n$${a} * ${near} ${up ? '+' : '-'} ${a} * ${d}$`],
       solution: [{ t: `כותבים את $${n}$ בתור $${near} ${up ? '+' : '-'} ${d}$, וכופלים ב־$${a}$ כל אחד מהם:` }, { m: `${a} * ${near} ${up ? '+' : '-'} ${a} * ${d}` }, { m: `${a * near} ${up ? '+' : '-'} ${a * d} = ${r}` }],
     });
@@ -1244,7 +1244,7 @@ function expandQ({ parts, prompt, known = [], visual, extraHint }) {
   for (const p of br) {
     const [c2] = p.in[1];
     if (abs(p.k) > 1) wrong.push({ v: A.add(lin(0, c2 * Math.sign(p.k) - c2 * p.k)), msg: `ה־${abs(p.k)} שלפני הסוגריים כופל גם את ${abs(c2)}.` });
-    if (p.k < 0) wrong.push({ v: A.add(lin(0, -2 * c2 * p.k)), msg: `לפני הסוגריים יש מינוס, והוא הופך גם את הסימן של ${abs(c2)}.` });
+    if (p.k < 0) wrong.push({ v: A.add(lin(0, -2 * c2 * p.k)), msg: `לפני הסוגריים ${br.length > 1 ? (p === br[0] ? 'הראשונים ' : 'השניים ') : ''}יש מינוס, והוא הופך גם את הסימן של ${abs(c2)}.` });
   }
   return shortq({
     prompt: prompt || `פתחו את הסוגריים, וכנסו איברים דומים:\n$${e}$`, visual, answer: A, check: { same: e }, expr: { vars: [v] }, known: [...known, ...wrong],
