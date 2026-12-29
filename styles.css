@@ -464,6 +464,51 @@ main.wrap { padding-top: 26px; padding-bottom: 40px; outline: none; }
 .ln-m { text-align: center; font-size: 20px; }
 @media (max-width: 480px) { .ln { grid-template-columns: 1fr; gap: 2px; } .ln-m { font-size: 19px; } }
 
+/* סדר פעולות חשבון: חישוב של פעולה אחת בכל שורה. ליד השורה כתוב מה מחשבים בה, הפעולה עצמה מודגשת, והמספר שיצא ממנה מודגש בשורה הבאה */
+.visual:has(.wk) { width: fit-content; max-width: 100%; padding: 4px 18px; }
+.wk { display: grid; grid-template-columns: fit-content(18em) minmax(0, max-content); }
+.wk-r { display: contents; }
+.wk-n, .wk-m { display: flex; align-items: center; padding: 8px 0; }
+.wk-r + .wk-r > * { border-top: 1px solid color-mix(in srgb, var(--brand) 22%, transparent); }
+.wk-n { font-size: 16px; line-height: 1.35; padding-inline-end: 36px; }
+.wk-m { text-align: left; font-size: 20px; line-height: 1.7; }
+.wk-m .m { white-space: normal; }
+.wk-m .nb { display: inline-block; } /* במסך צר סוגריים שלמים יורדים ביחד לשורה הבאה, ורק אם גם שם אין מקום הם נשברים */
+.wk-m .wk-now { white-space: nowrap; }
+.wk-eq { flex: none; width: 1.1em; color: var(--muted); }
+.wk-now { background: var(--hint); box-shadow: 0 0 0 2px var(--hint-line); border-radius: 6px; padding: 2px 3px; margin: 0 2px; }
+.wk-new { color: var(--arrow); font-weight: 700; }
+.wk-m .fr .wk-now, .wk-now:has(> .fr) { display: inline-block; } /* ההדגשה לא מכסה את קו השבר */
+.wk-m .nu > .wk-now { margin-bottom: 5px; }
+.wk-m .de > .wk-now { margin-top: 6px; }
+.wk-r:last-child > * { font-weight: 700; }
+@media (max-width: 560px) { /* במסך צר: שורה קצרה נשארת ליד ההסבר שלה, ושורה ארוכה יורדת מתחתיו */
+  .visual:has(.wk) { width: auto; padding: 4px 14px; }
+  .wk { display: block; }
+  .wk-r { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 16px; padding: 7px 0; }
+  .wk-r + .wk-r { border-top: 1px solid color-mix(in srgb, var(--brand) 22%, transparent); }
+  .wk-r + .wk-r > * { border-top: 0; }
+  .wk-n { padding: 0; }
+  .wk-m { padding: 0; font-size: 19px; margin-right: auto; max-width: 100%; }
+}
+@media (max-width: 340px) { .visual:has(.wk) { padding: 4px 10px; } .wk-m { font-size: 17px; } }
+/* שני ילדים שחישבו את אותו תרגיל, זה ליד זה */
+.visual:has(.pads) { background: none; padding: 0; max-width: 480px; }
+.pads { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.pad { background: var(--brand-soft); border-radius: 14px; padding: 10px 12px; text-align: center; }
+.pad b, .pad small, .pad .m { display: block; }
+.pad small { font-size: 15px; color: var(--muted); margin-bottom: 6px; }
+.pad .m { font-size: 20px; padding: 3px 0; }
+.pad .m:last-child { font-weight: 700; }
+.cb { fill: var(--box); stroke: var(--brand-soft); stroke-width: 1.6; }
+.cb.alt { fill: var(--cube); }
+.nest { fill: var(--card); stroke: var(--arrow); stroke-width: 2; }
+.nest.n1 { fill: var(--hint); stroke: var(--hint-line); }
+.nest-c { fill: var(--arrow); }
+.nest-t { fill: var(--card); font: 700 14px "Rubik", Arial, sans-serif; }
+.bag { fill: var(--bad); }
+.bag.alt { fill: var(--cube); }
+
 /* כמה תיבות ביחד: הקואורדינטות של נקודה, או תאים של טבלה */
 .ans-row .nbox .lab { flex: none; }
 .nbox .gap { width: 14px; }

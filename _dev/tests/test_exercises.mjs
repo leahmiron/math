@@ -108,3 +108,4 @@ if (checkAnswer({ answer: new Q(3, 2) }, '1.5').status !== 'correct') { fails++;
 console.log(JSON.stringify(errs, null, 1).slice(0, 8000));
 console.log(JSON.stringify(stats));
 console.log(`total ${total}, fails ${fails}`);
+process.exit(fails ? 1 : 0);

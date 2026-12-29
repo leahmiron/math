@@ -146,7 +146,7 @@ require('fs').mkdirSync(OUT, { recursive: true });
   const meta = await old.$$eval('.steps .st-meta', els => els.slice(0, 2).map(e => e.textContent));
   if (!/6 מתוך 7/.test(meta[0]) || !/3 מתוך 7/.test(meta[1])) errors.push('legacy results: ' + meta.join(' | '));
   const home = await old.goto(BASE) && await old.waitForSelector('.unit-card');
-  const eqCard = await old.textContent(`.unit-card:nth-child(${HOME.indexOf('משוואות עם נעלם אחד') + 1})`);
+  const eqCard = await old.textContent('.unit-card:has(a[href="#equations-1"])');
   if (!/1 מתוך 10 שלבים/.test(eqCard)) errors.push('home card progress: ' + eqCard);
 
   // 10. מצב כהה ובטלפון
@@ -170,4 +170,5 @@ require('fs').mkdirSync(OUT, { recursive: true });
 
   await browser.close();
   console.log(errors.length ? 'ERRORS:\n' + errors.join('\n') : 'UNITS UI OK');
+  process.exit(errors.length ? 1 : 0);
 })().catch(e => { console.error('FATAL', e); process.exit(1); });

@@ -146,4 +146,5 @@ require('fs').mkdirSync(OUT, { recursive: true });
   await mob.screenshot({ path: `${OUT}/04-mobile-step.png`, fullPage: true });
   await browser.close();
   console.log(errors.length ? 'ERRORS:\n' + errors.join('\n') : 'FRACTIONS UI OK');
+  process.exit(errors.length ? 1 : 0);
 })().catch(e => { console.error('FATAL', e); process.exit(1); });

@@ -1,6 +1,7 @@
 // units.js · כל היחידות באתר, בסדר שבו מומלץ ללמוד אותן.
 // כדי להוסיף יחידה: קובץ עם מבנה היחידה ומחוללי התרגילים שלה, ושורה כאן.
 
+import { UNIT as ORDER, GEN as OR_GEN, TEST_PLAN as OR_PLAN, artO } from './order.js';
 import { UNIT as EQUATIONS } from './unit.js';
 import { GEN as EQ_GEN, TEST_PLAN as EQ_PLAN, LEVELS as EQ_LEVELS, balanceSVG } from './exercises.js';
 import { UNIT as NEGATIVES, GEN as NEG_GEN, TEST_PLAN as NEG_PLAN, numberLine } from './negatives.js';
@@ -24,6 +25,7 @@ function fractionArt() {
 }
 
 export const UNITS = [
+  { ...ORDER, gen: OR_GEN, plan: OR_PLAN, art: artO, cap: '7 + 3 * 5 = 22' },
   { ...FRACTIONS1, gen: FR1_GEN, plan: FR1_PLAN, art: artA, cap: '{3/4} = {6/8}' },
   { ...FRACTIONS2, gen: FR2_GEN, plan: FR2_PLAN, art: artB, cap: '{1/2} + {1/3} = {5/6}' },
   { ...DECIMALS, gen: DEC_GEN, plan: DEC_PLAN, art: artD, cap: '{35/100} = 0.35' },

@@ -121,4 +121,5 @@ require('fs').mkdirSync(OUT, { recursive: true });
 
   await browser.close();
   console.log(errors.length ? 'ERRORS:\n' + errors.join('\n') : 'UI OK');
+  process.exit(errors.length ? 1 : 0);
 })().catch(e => { console.error('FATAL', e); process.exit(1); });
