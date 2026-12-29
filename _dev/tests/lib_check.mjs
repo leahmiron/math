@@ -9,17 +9,32 @@ export const fail = (g, lv, msg, ex) => { const key = `${g} L${lv}: ${msg.replac
 export const close = (a, b) => Math.abs(a - b) < 1e-7 * Math.max(1, Math.abs(a));
 
 /* ---------- חישוב עצמאי של מה שכתוב ---------- */
-export const js = s => String(s).replace(/\$/g, '').replace(/[\u2066\u2069\u200e]/g, '').replace(/\u2212/g, '-').replace(/·/g, '*')
+export const plainNum = s => String(s).replace(/(\d),(?=\d{3}(?!\d))/g, '$1'); // 10,000 הוא 10000
+// חזקה: 3^2, (-3)^2, ({2/3})^2. בלי סוגריים המעריך שייך רק למספר שלידו, ולכן -3^2 הוא -(3^2)
+function powers(s) {
+  for (let i; (i = s.indexOf('^')) >= 0;) {
+    let a = i - 1;
+    if (s[a] === ')') for (let d = 0; a >= 0; a--) { if (s[a] === ')') d++; else if (s[a] === '(' && !--d) break; }
+    else if (/\d/.test(s[a])) { while (a > 0 && /[\d.]/.test(s[a - 1])) a--; } else if (!/[a-z]/.test(s[a])) throw new Error('a power without a base: ' + s);
+    const e = (s.slice(i + 1).match(/^\d+/) || [])[0];
+    if (!e || a < 0) throw new Error('cannot read a power: ' + s);
+    s = `${s.slice(0, a)}((${s.slice(a, i)})**${e})${s.slice(i + 1 + e.length)}`;
+  }
+  return s;
+}
+// שורש נכתב R(...), אות גדולה, כדי שלא ייספר בתור נעלם
+export const js = s => powers(plainNum(s).replace(/\$/g, '').replace(/[\u2066\u2069\u200e]/g, '').replace(/\u2212/g, '-').replace(/·/g, '*')
   .replace(/(\d)\{([^{}]*)\/([^{}]*)\}/g, '($1+($2)/($3))').replace(/\{([^{}]*)\/([^{}]*)\}/g, '(($1)/($2))').replace(/:/g, '/').replace(/\s+/g, '')
+  .replace(/√(\d+(?:\.\d+)?)/g, 'R($1)').replace(/√(?=\()/g, 'R'))
   .replace(/(\d)(?=[a-z(])/g, '$1*').replace(/([a-z)])(?=[\d(])/g, '$1*').replace(/\)(?=[a-z])/g, ')*').replace(/([a-z])(?=[a-z])/g, '$1*');
 const cache = new Map();
 // ערך של ביטוי. vars: { x: 3, y: 1 }. אות שאין לה ערך היא שגיאה
 export function ev(s, vars = {}) {
   const code = js(s);
   if (!cache.has(code)) {
-    if (!code || !/^[\d+\-*/().a-z]+$/.test(code)) throw new Error('cannot read: ' + s);
+    if (!code || !/^[\d+\-*/().a-zR]+$/.test(code)) throw new Error('cannot read: ' + s);
     const names = [...new Set(code.match(/[a-z]/g) || [])];
-    cache.set(code, { names, fn: Function(...names, `return (${code.replace(/--/g, '- -')});`) });
+    cache.set(code, { names, fn: Function('R', ...names, `return (${code.replace(/--/g, '- -')});`).bind(null, Math.sqrt) });
   }
   const { names, fn } = cache.get(code);
   for (const n of names) if (!(n in vars)) throw new Error(`no value for ${n} in ${s}`);
@@ -40,7 +55,7 @@ export const maths = ex => [...strings(ex).flatMap(mathParts), ...(ex.solution |
 const PLURAL = 'ריבועים|תלמידים|שאלות|עמודים|ילדים|שקלים|חלקים|סוכריות|פעמים|קילומטרים|מדבקות|כיסאות|נקודות|חבילות|קופסאות|שקיות|מחברות|עפרונות|שנים|שבועות|קלפים|חברים|כדורים|ליטרים|דקות|שעות|ימים|ארגזים|פרקים|אוטובוסים|כניסות|השקיות|משבצות|יחידות|צעדים|כרטיסים|חולצות|מטבעות|שוקולדים|מספריים';
 const ONE_PLURAL = new RegExp(`(^|[^\\d.,])\\$?1\\$? (${PLURAL})`);
 // ביטוי בתוך הודעה בעברית, בלי בידוד: הסדר שלו מתהפך על המסך
-const flipped = msg => /(^|[^\da-z\u2066])\d+\s*[-+\u2212·*:=<>≤≥]\s*[\da-z(]|(^|[\s־"(])[-\u2212]\d|[<>≤≥=]/.test(msg.replace(/\u2066[^\u2069]*\u2069/g, 'ח'));
+const flipped = msg => /(^|[^\da-z\u2066])\d+\s*[-+\u2212·*:=<>≤≥]\s*[\da-z(]|(^|[\s־"(])[-\u2212]\d|[<>≤≥=^√]/.test(msg.replace(/\u2066[^\u2069]*\u2069/g, 'ח'));
 const BAD = /undefined|NaN|null|\[object|Infinity/;
 
 export function checkText(g, lv, ex) {
@@ -55,7 +70,7 @@ export function checkText(g, lv, ex) {
   }
   for (const m of maths(ex)) {
     if (!braceOk(m)) { fail(g, lv, 'bad braces: ' + m, ex); break; }
-    if (/(^|[^\d*.])1[a-z(]|(^|[^\d.])0[a-z]|(^|[^\d.])0\d/.test(m)) { fail(g, lv, 'odd term: ' + m, ex); break; }
+    if (/(^|[^\d*.])1[a-z(]|(^|[^\d.])0[a-z]|(^|[^\d.])0\d/.test(plainNum(m))) { fail(g, lv, 'odd term: ' + m, ex); break; }
     if (/[א-ת]/.test(m)) { fail(g, lv, 'Hebrew inside math: ' + m, ex); break; }
   }
   for (const m of [...mathParts(ex.prompt), ...(ex.choiceMath ? ex.choices : [])]) if (/[+-] 0(?![\d.])/.test(m)) { fail(g, lv, 'adding zero: ' + m, ex); break; }
@@ -76,12 +91,27 @@ export function checkPics(g, lv, ex) {
   for (const s of ex.solution || []) if ('svg' in s && badPic(s.svg)) fail(g, lv, 'bad solution picture', ex);
   if (ex.choiceSvg) for (const c of ex.choices) if (badPic(c)) fail(g, lv, 'bad choice picture', ex);
 }
+// שורה שמתחילה ב־"=" ממשיכה את החישוב של השורה שלפניה, ולכן הערך שלהן שווה
+export function goSlips(blocks) {
+  const out = []; let prev = null;
+  for (const b of blocks || []) {
+    if (b.h) prev = null;
+    if (!b.m) continue;
+    const go = /^\s*=/.test(b.m), parts = b.m.split('=').map(p => p.trim()).filter(Boolean);
+    if (letters(b.m.replace(/[=<>≤≥]/g, '+0+').replace(/^\s*\+0\+/, '')).length || /[<>≤≥?]/.test(b.m)) { if (go) out.push('cannot follow ' + b.m); prev = null; continue; }
+    if (go && prev == null) out.push('a line that continues nothing: ' + b.m);
+    if (go && prev != null && parts.some(p => !close(ev(p), prev))) out.push(`${b.m} is not equal to the line before it`);
+    prev = ev(parts[parts.length - 1]);
+  }
+  return out;
+}
 // שורות של מספרים בלבד: שוויון או אי־שוויון צריכים להיות נכונים. skip: שורות שמותר להן להיות לא נכונות
 export function checkNumbers(g, lv, ex, skip = () => false) {
   const a = ex.answer != null && ex.answer.valueOf && !ex.ineq ? ex.answer.valueOf() : null;
   const fromSolution = new Set(maths({ solution: ex.solution }));
+  if ((ex.solution || []).some(b => /^\s*=/.test(b.m || ''))) for (const w of goSlips(ex.solution)) fail(g, lv, w, ex);
   for (const m0 of [...fromSolution, ...(ex.hints || []).flatMap(mathParts)]) {
-    if (!/[=<>≤≥]/.test(m0) || /^\s*[=<>≤≥]\s*$/.test(m0)) continue;
+    if (!/[=<>≤≥]/.test(m0) || /^\s*[=<>≤≥]\s*$/.test(m0) || /^\s*=/.test(m0)) continue;
     const m = typeof a === 'number' ? m0.replace(/\?/g, String(a)) : m0;
     if (/\?/.test(m) || letters(m.replace(/[=<>≤≥]/g, '+0+')).length || skip(m0)) continue;
     const parts = m.split('=');
@@ -101,14 +131,14 @@ const wrongKnown = (g, lv, ex, show) => {
   }
 };
 export function checkNumber(g, lv, ex, { whole = false, max = 2000 } = {}) {
-  const a = ex.answer, v = a.valueOf(), s = a.toText();
+  const a = ex.answer, v = a.valueOf(), s = ex.want?.form === 'dec' && ex.answerText ? ex.answerText : a.toText();
   if (whole && !a.isInt()) fail(g, lv, 'answer is not whole ' + s, ex);
   if (v < 0 && ex.noMinus) fail(g, lv, 'negative answer without the minus key', ex);
   if (!a.isInt() && !/dec|\//.test(JSON.stringify(ex.want || '') + (ex.note || '')) && !ex.dot && !ex.slash && whole) fail(g, lv, 'fraction answer', ex);
   if (Math.abs(v) > max) fail(g, lv, 'huge answer ' + s, ex);
   if (checkAnswer(ex, s).status !== 'correct') fail(g, lv, 'own answer rejected ' + s, ex);
   if (checkAnswer(ex, String(v + 1)).status === 'correct') fail(g, lv, 'wrong answer accepted', ex);
-  if (ex.hints[0].includes(`$${a.toMath()}$`) && ex.prompt.indexOf(`${a.toMath()}`) < 0) fail(g, lv, 'the first hint gives the answer', ex);
+  if (ex.hints[0].includes(`$${a.toMath()}$`) && `${ex.prompt} ${ex.label}`.indexOf(`${a.toMath()}`) < 0) fail(g, lv, 'the first hint gives the answer', ex);
   wrongKnown(g, lv, ex, q => q.toText());
   // הפתרון מסתיים בתשובה
   const end = ex.solution[ex.solution.length - 1], tail = end.m ? end.m.split(/[=<>≤≥]/).pop() : mathParts(end.t || end.ok || '').pop();
@@ -201,7 +231,7 @@ export function chainSlips(blocks) {
   return out;
 }
 // חישוב עם שורות ממוספרות (numbered ב־helpers.js): מה שכתוב בכל שורה. המספרים בצד צריכים להיות לפי הסדר
-export const readLines = html => [...html.matchAll(/<span class="ln-n">(.*?)<\/span><span class="ln-m"><span class="m" dir="ltr">(.*?)<\/span><\/span>(?=<\/div>)/g)].map((m, i) => { if (m[1] !== `שורה ${i + 1}`) throw new Error('the line numbers are not in order'); return plain(m[2].replace(/<span class="nu">(.*?)<\/span><span class="de">(.*?)<\/span>/g, '{$1/$2}')).replace(/·/g, '*').replace(/&lt;/g, '<').replace(/&gt;/g, '>'); });
+export const readLines = html => [...html.matchAll(/<span class="ln-n">(.*?)<\/span><span class="ln-m"><span class="m" dir="ltr">(.*?)<\/span><\/span>(?=<\/div>)/g)].map((m, i) => { if (m[1] !== `שורה ${i + 1}`) throw new Error('the line numbers are not in order'); return plain(m[2].replace(/<sup[^>]*>(.*?)<\/sup>/g, '^$1').replace(/<span class="rt"><svg.*?<\/svg><span>([^<]*)<\/span><\/span>/g, '√($1)').replace(/<span class="nu">(.*?)<\/span><span class="de">(.*?)<\/span>/g, '{$1/$2}')).replace(/·/g, '*').replace(/&lt;/g, '<').replace(/&gt;/g, '>'); });
 // שורות של טבלה שמצוירת ב־HTML, כמספרים ("?" נשאר כמו שהוא)
 export const readRows = html => [...html.matchAll(/<tr[^>]*>(.*?)<\/tr>/g)].map(r => [...r[1].matchAll(/<td>(.*?)<\/td>/g)].map(c => plain(c[1])).map(v => (v === '?' ? v : +v))).filter(r => r.length);
 export const readPts = s => [...String(s).replace(/\u2212/g, '-').matchAll(/\((-?[\d.]+), (-?[\d.]+)\)/g)].map(m => [+m[1], +m[2]]);
@@ -275,7 +305,7 @@ export function run({ GEN, TEST_PLAN, UNIT }, each, { types: typeOf = ex => (ex.
         let ex;
         try { ex = fn(lv, { i: i % 10, bag }); } catch (e) { fail(g, lv, 'threw ' + e.stack.split('\n').slice(0, 3).join(' | ')); continue; }
         count++;
-        seen.add(ex.prompt + '|' + (ex.choices || []).slice().sort().join(';') + '|' + (ex.visual || ''));
+        seen.add(ex.prompt + '|' + (ex.label || '') + '|' + (ex.choices || []).slice().sort().join(';') + '|' + (ex.visual || ''));
         const ty = typeOf(ex);
         types[ty] = (types[ty] || 0) + 1;
         checkPics(g, lv, ex);
@@ -307,6 +337,7 @@ export function checkLessons({ GEN, TEST_PLAN, UNIT }, line = () => true) {
       if (b.table && b.table.rows.some(r => r.length !== b.table.head.length)) fail('unit', 0, 'table with uneven rows in ' + s.title);
       if (!b.h && !b.t && !b.m && !b.svg && !b.ok && !b.table && b.frac?.length !== 3) fail('unit', 0, 'empty block in ' + s.title);
     }
+    if (s.lesson.some(b => /^\s*=/.test(b.m || ''))) for (const w of goSlips(s.lesson)) fail('unit', 0, `${w} (in "${s.title}")`);
     for (const str of [s.about, ...s.lesson.flatMap(b => [b.h, b.t, b.ok, ...cells(b)])].filter(Boolean)) {
       if ((str.split('$').length - 1) % 2 || /undefined|  |־־|־ /.test(str)) fail('unit', 0, 'bad lesson text: ' + str);
       if (/[<>≤≥]/.test(str.split('$').filter((_, i) => !(i % 2)).join(''))) fail('unit', 0, 'a sign outside $ in a lesson: ' + str);
@@ -314,7 +345,7 @@ export function checkLessons({ GEN, TEST_PLAN, UNIT }, line = () => true) {
     }
     for (const m of [...mathParts(s.about), ...s.lesson.flatMap(b => [b.m, ...mathParts(b.t || ''), ...mathParts(b.ok || '')])].filter(Boolean)) {
       if (!braceOk(m) || /[א-ת]/.test(m)) fail('unit', 0, 'bad lesson math: ' + m);
-      if (!/[=<>≤≥]/.test(m) || /^\s*[=<>≤≥]\s*$/.test(m)) continue;
+      if (!/[=<>≤≥]/.test(m) || /^\s*[=<>≤≥]\s*$/.test(m) || /^\s*=/.test(m)) continue;
       try { if (!letters(m.replace(/[=<>≤≥]/g, '+0+')).length ? (/[<>≤≥]/.test(m) ? !holds(m, {}) : m.split('=').slice(1).some(p => !close(ev(m.split('=')[0]), ev(p)))) : line(m, s) === false) fail('unit', 0, `false line in the lesson "${s.title}": ${m}`); } catch (e) { fail('unit', 0, `cannot read a lesson line: ${m} (${e.message})`); }
     }
   }

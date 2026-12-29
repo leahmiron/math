@@ -4,6 +4,7 @@
 import { UNIT as EQUATIONS } from './unit.js';
 import { GEN as EQ_GEN, TEST_PLAN as EQ_PLAN, LEVELS as EQ_LEVELS, balanceSVG } from './exercises.js';
 import { UNIT as NEGATIVES, GEN as NEG_GEN, TEST_PLAN as NEG_PLAN, numberLine } from './negatives.js';
+import { UNIT as POWERS, GEN as PW_GEN, TEST_PLAN as PW_PLAN, artW } from './powers.js';
 import { UNIT as EXPRESSIONS, GEN as EX_GEN, TEST_PLAN as EX_PLAN, artE } from './expressions.js';
 import { UNIT as EQUATIONS2, GEN as EQ2_GEN, TEST_PLAN as EQ2_PLAN } from './equations2.js';
 import { UNIT as INEQUALITIES, GEN as IN_GEN, TEST_PLAN as IN_PLAN, artI } from './inequalities.js';
@@ -33,6 +34,7 @@ export const UNITS = [
     art: () => numberLine({ min: -6, max: 4, arrows: [{ from: 0, to: -3, label: '\u22123' }, { from: -3, to: 2, label: '+5', level: 1, cls: 'alt' }], points: [{ v: 2 }], aria: 'ציר מספרים: מ־0 זזים 3 שמאלה, ואז 5 ימינה, ומגיעים ל־2' }),
     cap: '-3 + 5 = 2',
   },
+  { ...POWERS, gen: PW_GEN, plan: PW_PLAN, art: artW, cap: '5^2 = 25' },
   { ...EXPRESSIONS, gen: EX_GEN, plan: EX_PLAN, art: artE, cap: '3(x + 2) = 3x + 6' },
   {
     ...EQUATIONS, gen: EQ_GEN, plan: EQ_PLAN, levels: EQ_LEVELS,

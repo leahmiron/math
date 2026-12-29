@@ -1146,7 +1146,7 @@ function checkBoxes(ex, raws) {
   const known = on => (ex.known || []).find(k => on.every(i => k.v.vals[i].eq(u[i]))), slip = known(u.map((_, i) => i)) || (layout === 'table' && known(bad)); // בטבלה מספיק שהתיבות השגויות מתאימות לאותה טעות
   if (slip) return wrong(slip.msg);
   const why = ex.explain && ex.explain(u.map(v => v.valueOf()));
-  if (why) return wrong(why);
+  if (why) return why.ask ? { status: 'format', msg: why.ask } : wrong(why); // { ask }: רק בקשה לכתוב אחרת, בלי לספור טעות
   if (layout === 'table') return A.length === 1 ? wrong() : wrong(one ? 'מספר אחד לא נכון. הוא מסומן באדום.' : `${bad.length} מספרים לא נכונים. הם מסומנים באדום.`);
   const swapped = u[0].eq(A[1]) && u[1].eq(A[0]), signs = bad.every(i => u[i].eq(A[i].mul(-1)));
   if (layout === 'point') {

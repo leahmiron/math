@@ -93,9 +93,24 @@ export function choose(correct, wrongs, max = 4) {
 /* ---------- ציורים ---------- */
 export const mt = s => minus(s).replace(/[a-z]/g, c => `<tspan class="ex-i">${c}</tspan>`); // חשבון בתוך ציור
 export const pt = (x, y) => `(${x}, ${y})`; // נקודה, בתוך $...$ או tx()
-// חשבון בתוך HTML (טבלה, שורות של חישוב), גם עם קו שבר
+// שבר, חזקה ושורש ב־HTML:  {3/4}   5^2   (-3)^2   ({2/3})^2   √25   √(9 + 16)   √{9/16}.  leaf: איך כותבים את כל השאר.
+// הסוגריים שאחרי √ לא מוצגים, כי הקו שמעל המספרים מראה עד איפה מגיע השורש
+const MATH = /√(\([^()]*\)|\{[^{}]*\}|\d+(?:,\d{3})*(?:\.\d+)?|\?)|\((-?\{[^{}]*\})\)\^(\d+)|\^(\d+|\?)|\{([^{}]*)\/([^{}]*)\}/g;
+export function mathHTML(s, leaf) {
+  let html = '', last = 0;
+  const go = t => mathHTML(t, leaf);
+  for (const m of s.matchAll(MATH)) {
+    html += leaf(s.slice(last, m.index));
+    if (m[1]) html += `<span class="rt"><svg viewBox="0 0 10 20" preserveAspectRatio="none" role="img" aria-label="שורש"><path d="M.6,12.4 L2.9,11 L5.6,19 L10,0"/></svg><span>${go(m[1].replace(/^\((.*)\)$/, '$1'))}</span></span>`;
+    else if (m[2]) html += `<span class="pb">(</span>${go(m[2])}<span class="pb">)</span><sup class="hi">${m[3]}</sup>`; // סוגריים גבוהים סביב שבר
+    else html += m[4] ? `<sup>${m[4]}</sup>` : `<span class="fr"><span class="nu">${go(m[5])}</span><span class="de">${go(m[6])}</span></span>`;
+    last = m.index + m[0].length;
+  }
+  return html + leaf(s.slice(last));
+}
+// חשבון בתוך HTML (טבלה, שורות של חישוב), גם עם קו שבר, חזקה ושורש
 const mhp = s => minus(s).replace(/[a-z<>]/g, c => (c === '<' ? '&lt;' : c === '>' ? '&gt;' : `<i>${c}</i>`));
-export const mh = s => `<span class="m" dir="ltr">${String(s).split(/\{([^{}]*\/[^{}]*)\}/).map((p, i) => { if (!(i % 2)) return mhp(p); const [a, b] = p.split('/'); return `<span class="fr"><span class="nu">${mhp(a)}</span><span class="de">${mhp(b)}</span></span>`; }).join('')}</span>`;
+export const mh = s => `<span class="m" dir="ltr">${mathHTML(String(s), mhp)}</span>`;
 // חישוב של כמה שורות, כששואלים עליו: מספר השורה בצד והחישוב במרכז, כדי שמספר השורה לא יתערבב עם החישוב (לבקשת ליה)
 export const numbered = (lines, aria = 'חישוב, שורה אחרי שורה') => `<div class="lines" role="group" aria-label="${aria}">${lines.map((l, i) => `<div class="ln"><span class="ln-n">שורה ${i + 1}</span><span class="ln-m">${mh(l)}</span></div>`).join('')}</div>`;
 // טבלה של x ו־y, משמאל לימין כמו בחשבון. on: השורה המודגשת, או רשימה של שורות

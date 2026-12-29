@@ -63,6 +63,7 @@ function gridWidget(ex) {
 
 /* ---------- כמה תיבות ביחד ----------
    ex.boxes: { layout: 'point' } קואורדינטות של נקודה, { layout: 'eqs', names: ['x', 'y'] } לכל אות תיבה,
+   { layout: 'pow' } בסיס, ומעריך בתיבה קטנה שלמעלה, { layout: 'words', words: ['בין', 'ל־'], names } תיבה אחרי כל מילה,
    { layout: 'table', head, rows } טבלה. תא שהוא null הוא תיבה.  dot, slash: מקשים נוספים.  noMinus: בלי מקש מינוס */
 function boxesWidget(ex, rich) {
   const B = ex.boxes, KEY = { '-': ['−', 'מינוס'], '/': ['/', 'קו שבר'], '.': ['.', 'נקודה עשרונית'] };
@@ -75,6 +76,10 @@ function boxesWidget(ex, rich) {
     ? `<div class="ans-row side" dir="ltr"><span class="nbox" dir="ltr">${lab('(')}${cell('קואורדינטת ה־x')}${lab(',')}${cell('קואורדינטת ה־y')}${lab(')')}</span>${keys}</div>`
     : B.layout === 'eqs'
       ? `<div class="ans-row side" dir="ltr"><span class="nbox" dir="ltr">${names.map(n => `${lab(`${n} =`)}${cell(`הערך של ${n}`)}`).join('<span class="gap"></span>')}</span>${keys}</div>`
+      : B.layout === 'pow'
+      ? `<div class="ans-row side" dir="ltr"><span class="nbox pow" dir="ltr">${cell('הבסיס')}${cell('המעריך')}</span>${keys}</div>`
+      : B.layout === 'words'
+      ? `<div class="ans-row" dir="rtl"><span class="nbox">${B.words.map((w, k) => `<span class="lab">${w}</span>${cell(names[k])}`).join('')}</span>${keys}</div>`
       : `<div class="scroll"><table class="tbl xy fill" dir="ltr"><thead><tr>${B.head.map(h => `<th scope="col">${rich(h)}</th>`).join('')}</tr></thead><tbody>${B.rows.map(r => `<tr>${r.map((c, j) => (c == null ? `<td>${cell(`${B.head[j].replace(/\$/g, '')}, בשורה ${r.find(x => x != null)?.replace(/\$/g, '') ?? ''}`)}</td>` : `<td>${rich(c)}</td>`)).join('')}</tr>`).join('')}</tbody></table></div>${keys ? `<div class="ans-row" dir="rtl">${keys}</div>` : ''}`;
   let list = [], last = null;
   return {

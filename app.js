@@ -2,6 +2,7 @@
 import { UNITS, unitById } from './units.js';
 import { checkAnswer, exprLetters, pick } from './exercises.js';
 import { widgetFor } from './widgets.js';
+import { mathHTML } from './helpers.js';
 import * as sync from './sync.js';
 
 const app = document.getElementById('app');
@@ -23,16 +24,7 @@ function inl(s) {
   }
   return o;
 }
-function renderMath(s) {
-  let html = '', last = 0, m;
-  const re = /\{([^{}]*)\/([^{}]*)\}/g;
-  while ((m = re.exec(s))) {
-    html += inl(s.slice(last, m.index));
-    html += `<span class="fr"><span class="nu">${inl(m[1])}</span><span class="de">${inl(m[2])}</span></span>`;
-    last = re.lastIndex;
-  }
-  return html + inl(s.slice(last));
-}
+const renderMath = s => mathHTML(String(s), inl); // גם שברים, חזקות ושורשים
 // ביטוי ארוך: במסך צר הוא יורד שורה לפני הסימן = (ואם גם זה לא מספיק, לפני + או −), ולא נחתך. במסך רחב הוא נשאר שורה אחת
 const NB = '\u00a0';
 const pieces = s => s.replace(/ (?=[=<>≤≥≠] )/g, '\n').replace(/, (?![^()]*\))/g, ',\n').split('\n')
@@ -591,7 +583,7 @@ function runPractice(host, { n, pass, quick = 0, stopEarly = false, make, onFini
     const $ = sel => card.querySelector(sel);
     const btn = a => $(`[data-a="${a}"]`);
     const input = W ? null : $('input.ans'), fb = $('.fb'), sol = $('.sol');
-    const say = (msg, kind) => { fb.className = `fb ${kind}`; fb.textContent = msg; };
+    const say = (msg, kind) => { fb.className = `fb ${kind}`; fb.innerHTML = mathHTML(String(msg), esc); }; // טקסט רגיל. רק חזקה ושורש מוצגים כמו בתרגיל
     const setRes = r => { S.res[S.q] = r; drawDots(); };
     const revealSol = () => { sol.innerHTML = solHTML(ex.solution); sol.hidden = false; };
     const markChoices = () => card.querySelectorAll('.choice').forEach(c => { if (+c.dataset.k === ex.correct) c.classList.add('right'); });
