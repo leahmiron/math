@@ -11,10 +11,13 @@ const who = document.getElementById('who');
 
 /* ---------- טקסט ומתמטיקה ---------- */
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// הסימן של זווית מצויר, כי לא בכל מחשב יש גופן שכולל אותו
+const ANGLE = { '∢': 'M18 3 L2 9.5 L18 16 M11.5 5.6 A8 8 0 0 1 11.5 13.4', '∠': 'M17 3 L3 16 L18 16' };
 function inl(s) {
   let o = '';
   for (const ch of s) {
     if (/[a-zA-Z]/.test(ch)) o += `<i>${ch}</i>`;
+    else if (ANGLE[ch]) o += `<svg class="ang" viewBox="0 0 20 19" role="img" aria-label="זווית"><path d="${ANGLE[ch]}"/></svg>`;
     else if (ch === '-') o += '−';
     else if (ch === '*') o += '·';
     else if (ch === '<') o += '&lt;';

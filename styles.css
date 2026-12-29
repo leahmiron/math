@@ -559,3 +559,38 @@ main.wrap { padding-top: 26px; padding-bottom: 40px; outline: none; }
   .dots { gap: 4px; }
   .dot { width: 26px; height: 26px; font-size: 13px; }
 }
+
+/* זוויות, משולשים, מרובעים וישרים; מד־זווית ושעון (shapes.js) */
+.an-l { fill: none; stroke: var(--ink); stroke-width: 2.6; stroke-linecap: round; }
+.an-l.dash { stroke: var(--muted); stroke-width: 2.2; stroke-dasharray: 7 6; }
+.an-l.on { stroke: var(--arrow); stroke-width: 3.4; }
+.an-k { fill: none; stroke: var(--ink); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.an-arc, .an-sq { fill: none; stroke: var(--arrow); stroke-width: 2.6; stroke-linejoin: round; }
+.an-arc.alt, .an-sq.alt { stroke: var(--arrow-2); }
+.an-arc.c3, .an-sq.c3 { stroke: var(--brand); }
+.an-w { fill: var(--arrow); fill-opacity: .2; }
+.an-w.alt { fill: var(--arrow-2); fill-opacity: .28; }
+.an-w.c3 { fill: var(--brand); fill-opacity: .26; }
+.an-f { fill: var(--arrow); fill-opacity: .13; }
+.an-f.alt { fill: var(--arrow-2); fill-opacity: .17; }
+.an-f.paper { fill: var(--card); fill-opacity: .82; stroke: var(--muted); stroke-width: 1.5; }
+.an-t { fill: var(--ink); font: 600 17px "Rubik", Arial, sans-serif; }
+.an-t.alt { font-weight: 700; }
+.an-n { fill: var(--ink); font: 700 17px "Rubik", Arial, sans-serif; }
+.an-cap { fill: var(--ink); font: 600 15px "Rubik", Arial, sans-serif; direction: rtl; unicode-bidi: plaintext; }
+.an-dot { fill: var(--ink); }
+.an-pb { fill: var(--card); stroke: var(--metal); stroke-width: 2; }
+.an-pl { fill: none; stroke: var(--metal-2); stroke-width: 1.3; }
+.an-pt { stroke: var(--metal); stroke-width: 1.5; }
+.an-pn { fill: var(--ink); font: 600 11.5px Arial, sans-serif; paint-order: stroke; stroke: var(--card); stroke-width: 3px; stroke-linejoin: round; }
+.an-pn.in { fill: var(--muted); font-size: 11px; }
+.an-face { fill: var(--card); stroke: var(--metal); stroke-width: 3; }
+.an-cn { fill: var(--ink); font: 600 15px "Rubik", Arial, sans-serif; }
+.an-hand { stroke: var(--ink); stroke-width: 4; stroke-linecap: round; }
+.an-hand.hour { stroke-width: 6.5; }
+.an-row { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: 10px 26px; padding: 6px 4px; }
+.an-row > div { max-width: 100%; text-align: center; font-weight: 600; text-wrap: balance; }
+.visual:has(.an-row) { max-width: 540px; }
+.choices.pics:has(.an) { grid-template-columns: 1fr 1fr; }
+.pics .choice:has(.an) { flex-direction: column; padding: 10px 8px; }
+.ang { width: .88em; height: .79em; margin-inline-end: .1em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; vertical-align: -.02em; }
