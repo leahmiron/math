@@ -1,5 +1,5 @@
 // סורק את כל היחידות: שורות עם תרגיל באמצע משפט, או עם כמה תרגילים בשורה אחת. בודק גם שלמספרים של נקודה קוראים "קואורדינטות" ולא "שיעורים",
-// ושאותו קטע של סרטון לא מופיע פעמיים
+// שאותו קטע של סרטון לא מופיע פעמיים, ושהתגובות אחרי טעות נפוצה (known) הן משפטים רגילים
 import { readFileSync } from 'node:fs';
 import { UNITS } from '../../units.js';
 const only = process.argv[2] || '';
@@ -7,6 +7,14 @@ const isEq = m => /[=<>≤≥]/.test(m) && !/^\s*[=<>≤≥]\s*$/.test(m); // ס
 const hits = new Map();
 const OLD = /שיעורי? ה־|השיעורים (של|שונים|חיוביים|שליליים)|(אותו|כל|איזה) שיעור \$|שיעורי ה?נקוד/, NOTE = 'רק בשם אחר'; // NOTE: המשפט היחיד שמספר שיש גם שם אחר
 const word = (where, line) => { if (OLD.test(line) && !line.includes(NOTE)) hits.set(where + ' | שיעור', line.trim().slice(0, 150)); };
+// תגובה אחרי טעות מוצגת כמו שהיא: סימון כמו $ או {3/4} היה נראה לילד בתור סימנים מוזרים
+const MANY = 'חלקים|חתיכות|משולשים|קוביות|פרוסות|ילדים|תלמידים|שקלים|שלמים|מקומות|ספרות|קטעים|מעלות|צעדים|עמודות|ריבועים|שנים|שאלות|מטרים|קילומטרים|קבוצות|ליטרים|דקות|שעות|ימים';
+const ONE = new RegExp(`(^|[^\\d.,/])1 (${MANY})`);
+function reply(where, msg) {
+  const m = String(msg).replace(/[\u2066\u2069\u200e]/g, '');
+  const why = /[$*{}]|undefined|NaN|null|\[object/.test(m) ? 'סימון בתגובה' : ONE.test(m) ? '1 עם רבים' : !/[א-ת]/.test(m) || !/[.!?:]$/.test(m) ? 'לא משפט שלם' : /  | [.,]/.test(m) ? 'רווח מיותר' : '';
+  if (why) hits.set(`${where} | ${why}`, m.slice(0, 150));
+}
 function scan(where, s) {
   if (typeof s !== 'string') return;
   for (const line of s.split('\n')) {
@@ -31,7 +39,7 @@ for (const u of UNITS) {
       const ex = fn(lv, { i: i % 10, bag });
       scan(`${u.id}/${g} prompt`, ex.prompt);
       for (const h of ex.hints) scan(`${u.id}/${g} hint`, h);
-      for (const k of ex.known || []) word(`${u.id}/${g} known`, k.msg || '');
+      for (const k of ex.known || []) { word(`${u.id}/${g} known`, k.msg || ''); reply(`${u.id}/${g} known`, k.msg); }
       for (const st of ex.solution) { scan(`${u.id}/${g} sol`, st.t); scan(`${u.id}/${g} ok`, st.ok); }
       for (const c of ex.kind === 'choice' && !ex.choiceMath ? ex.choices : []) scan(`${u.id}/${g} choice`, c);
     }
