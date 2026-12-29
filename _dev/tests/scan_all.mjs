@@ -38,7 +38,7 @@ for (const u of UNITS) {
   }
 }
 // סרטונים: מאיזו שנייה ועד איזו שנייה רואים בכל שלב. חפיפה של יותר מכמה שניות היא חזרה
-const KNOWN = ['iHc1UOdBTwE']; // 0:22 עד 2:30 מופיע גם ב"ביטויים אלגבריים" וגם ב"משוואות עם שברים", עוד מלפני הבדיקה הזו
+const KNOWN = ['iHc1UOdBTwE']; // 0:22 עד 2:30 מופיע גם ב"ביטויים אלגבריים" וגם ב"משוואות עם שברים". אלה יחידות רחוקות זו מזו, וליה ביקשה להשאיר את החזרה
 const shown = [], secs = d => { const [m, s] = d.split(':').map(Number); return m * 60 + s; };
 for (const u of UNITS) u.steps.forEach(({ video: v }, i) => {
   if (!v) return;

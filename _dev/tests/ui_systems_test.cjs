@@ -54,6 +54,10 @@ runUnitUI({
     i = await findQ(1, q => q.layout === 'table'); await fillBoxes(page, i.boxes); await check(); await passes('table rejected'); await shot('01-table');
     i = await findQ(1, q => /הערך של \$k\$/.test(q.prompt)); await page.fill('input.ans', i.ans); await check(); await passes('k rejected'); await shot('01-k');
     i = await findQ(7, q => /הערך של \$k\$/.test(q.prompt) && /אינסוף/.test(q.prompt)); await page.fill('input.ans', i.known[0].v); await check(); if (await good()) err('a wrong k accepted'); await page.fill('input.ans', i.ans); await check(); await passes('k rejected');
+    // חישוב עם מספרי שורות: המספרים בצד, והחישוב בדיוק במרכז (לבקשת ליה)
+    await findQ(3, q => /באיזו שורה/.test(q.prompt)); await shot('03-lines');
+    const gaps = await page.$$eval('.ln', l => l.map(e => { const [r, n, m] = [e, e.querySelector('.ln-n'), e.querySelector('.m')].map(x => x.getBoundingClientRect()); return [n.left - m.right, Math.abs(m.left + m.right - r.left - r.right) / 2]; }));
+    if (gaps.length !== 4 || gaps.some(([d, off]) => d < 24 || off > 2)) err('the numbers of the lines: ' + JSON.stringify(gaps));
     // תשובות שהן שתי משוואות: כל משוואה בשורה משלה
     i = await findQ(8, q => q.kind === 'choice' && /אילו שתי משוואות/.test(q.prompt));
     const rows = await page.$$eval('.choices .choice', l => l.map(c => c.querySelectorAll('br').length)); if (rows.some(n => n !== 1) || rows.length !== i.n) err('two equations in a choice: ' + rows);

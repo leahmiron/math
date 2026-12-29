@@ -3,7 +3,7 @@
 import { GEN, TEST_PLAN, UNIT } from '../../systems.js';
 import { checkAnswer } from '../../exercises.js';
 import { plane } from '../../plane.js';
-import { N, only, run, finish, fail, ev, close, letters, lastLine, mathParts, splitRel, checkNumbers, checkNumber, checkChoiceList, checkGridQ, checkBoxesQ, checkLineExpr, readPlane, readRows, readPts, picSlips, outSlips } from './lib_check.mjs';
+import { N, only, run, finish, fail, ev, close, letters, lastLine, mathParts, splitRel, checkNumbers, checkNumber, checkChoiceList, checkGridQ, checkBoxesQ, checkLineExpr, readPlane, readRows, readLines, readPts, picSlips, outSlips } from './lib_check.mjs';
 
 const seen = {}; // כמה פעמים נבדק כל סוג של שאלה
 const hit = k => { seen[k] = (seen[k] || 0) + 1; };
@@ -248,7 +248,7 @@ function choice(g, lv, ex) {
     return pickOne('after', C.map(c => { const s = sides(c); return want.every((w, q) => alike(w, s[q])); }));
   }
   if (/יש טעות\. באיזו שורה\?/.test(p)) {
-    const L = [...p.matchAll(/שורה (\d): \$([^$]*)\$/g)].map(m => m[2]), e = E[0].m.split('=')[1], S = sides(E[1].m).map(f => x => f(x, ev(e, { x }))), same = (a, b) => [0, 1, 2, 5].every(x => close(a(x), b(x))), F = L.map(sides), fn = m => m.map(f => x => f(x, 0));
+    const L = readLines(ex.visual), e = E[0].m.split('=')[1], S = sides(E[1].m).map(f => x => f(x, ev(e, { x }))), same = (a, b) => [0, 1, 2, 5].every(x => close(a(x), b(x))), F = L.map(sides), fn = m => m.map(f => x => f(x, 0));
     const ok = [fn(F[0]).every((f, i) => same(f, S[i])), ...[1, 2].map(i => fn(F[i]).every((f, q) => same(f, fn(F[i - 1])[q]))), sameLine(eqOf(L[2]), eqOf(L[3]))]; // כל שורה מול השורה שלפניה
     hit(`subst fix ${ok.indexOf(false) + 1}`);
     const own = mathParts(ex.solution.filter(b => b.m).map(b => `$${b.m}$`).join(' ')), v = solve(...E); if (!own.filter(isEq).every(m => on(eqOf(m), v))) bad('the corrected lines do not lead to the solution');

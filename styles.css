@@ -421,7 +421,15 @@ main.wrap { padding-top: 26px; padding-bottom: 40px; outline: none; }
 .fn-box { fill: var(--box); }
 .fn-t { fill: #fff; font: 600 20px "Rubik", Arial, sans-serif; }
 
-/* כמה תיבות ביחד: שיעורים של נקודה, או תאים של טבלה */
+/* חישוב של כמה שורות: מספר השורה בצד, והחישוב במרכז */
+.visual:has(.lines) { max-width: 520px; padding: 4px 14px; }
+.ln { display: grid; grid-template-columns: 4em 1fr 4em; align-items: center; padding: 9px 0; }
+.ln + .ln { border-top: 1px solid color-mix(in srgb, var(--brand) 22%, transparent); }
+.ln-n { color: var(--muted); font-size: 15px; font-weight: 600; }
+.ln-m { text-align: center; font-size: 20px; }
+@media (max-width: 480px) { .ln { grid-template-columns: 1fr; gap: 2px; } .ln-m { font-size: 19px; } }
+
+/* כמה תיבות ביחד: הקואורדינטות של נקודה, או תאים של טבלה */
 .ans-row .nbox .lab { flex: none; }
 .nbox .gap { width: 14px; }
 .ans.cell { width: 4.6ch; padding-inline: 6px; }

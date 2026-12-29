@@ -8,7 +8,7 @@
 
 import { rnd, rndNZ, pick, shuffle, term, expr, Q, Poly, SPECIAL_OPTS } from './exercises.js';
 import { plane } from './plane.js';
-import { abs, r1, kind, kid, g, neg, sg, side, put, tx, pt, num, exprQ, pairQ, tableQ, gridQ, cho, choT, choP, fixed, choose, mt, txt, svgw, xyTable } from './helpers.js';
+import { abs, r1, kind, kid, g, neg, sg, side, put, tx, pt, num, exprQ, pairQ, tableQ, gridQ, cho, choT, choP, fixed, choose, mt, txt, svgw, xyTable, numbered } from './helpers.js';
 import { val, P, spot, S4, line, gridOf, apart, near, why } from './lines.js';
 import { swapCards } from './expressions.js';
 
@@ -419,7 +419,7 @@ function fixQ() {
     const right4 = [`${q.one} = ${E.c}`, open(k * m, k * n), row(h + k * m, k * n, E.c), `${term(h + k * m, 'x')} = ${E.c - k * n}`];
     if (R[w] === right4[w] || new Set(R).size < 4) continue;
     return choT({
-      prompt: `${who.n} ${who.did} מערכת משוואות, ובאחת מהשורות יש טעות. באיזו שורה?\n${both(S, E)}\n${R.map((r, i) => `שורה ${i + 1}: $${r}$`).join('\n')}`, ...fixed(['שורה 1', 'שורה 2', 'שורה 3', 'שורה 4'], w), check: { fix: w },
+      prompt: `${who.n} ${who.did} את מערכת המשוואות הזו:\n${both(S, E)}\nבאחת מהשורות של הפתרון יש טעות. באיזו שורה?`, visual: numbered(R, 'הפתרון, שורה אחרי שורה'), ...fixed(['שורה 1', 'שורה 2', 'שורה 3', 'שורה 4'], w), check: { fix: w },
       hints: ['בודקים כל שורה מול השורה שלפניה. בשורה 1 בודקים את ההצבה: האם הביטוי של $y$ נכנס בדיוק במקום $y$?', 'בשורה 2 פותחים סוגריים, בשורה 3 מכנסים איברים דומים, ובשורה 4 עושים אותו הדבר בשני האגפים. איפה זה לא נעשה נכון?'],
       solution: [{ t: why }, { m: right4[w] }, ...(w < 3 ? [{ t: 'ממשיכים מכאן:' }, ...right4.slice(w + 1).map(m => ({ m }))] : []), ...solve1(h + k * m, 0, E.c - k * n, 'x').slice(0, 2), { t: `לכן התשובה היא: שורה ${w + 1}.` }],
     });

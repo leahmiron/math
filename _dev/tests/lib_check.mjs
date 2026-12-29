@@ -200,6 +200,8 @@ export function chainSlips(blocks) {
   }
   return out;
 }
+// חישוב עם שורות ממוספרות (numbered ב־helpers.js): מה שכתוב בכל שורה. המספרים בצד צריכים להיות לפי הסדר
+export const readLines = html => [...html.matchAll(/<span class="ln-n">(.*?)<\/span><span class="ln-m"><span class="m" dir="ltr">(.*?)<\/span><\/span>(?=<\/div>)/g)].map((m, i) => { if (m[1] !== `שורה ${i + 1}`) throw new Error('the line numbers are not in order'); return plain(m[2].replace(/<span class="nu">(.*?)<\/span><span class="de">(.*?)<\/span>/g, '{$1/$2}')).replace(/·/g, '*').replace(/&lt;/g, '<').replace(/&gt;/g, '>'); });
 // שורות של טבלה שמצוירת ב־HTML, כמספרים ("?" נשאר כמו שהוא)
 export const readRows = html => [...html.matchAll(/<tr[^>]*>(.*?)<\/tr>/g)].map(r => [...r[1].matchAll(/<td>(.*?)<\/td>/g)].map(c => plain(c[1])).map(v => (v === '?' ? v : +v))).filter(r => r.length);
 export const readPts = s => [...String(s).replace(/\u2212/g, '-').matchAll(/\((-?[\d.]+), (-?[\d.]+)\)/g)].map(m => [+m[1], +m[2]]);

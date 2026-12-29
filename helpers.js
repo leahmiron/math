@@ -93,7 +93,11 @@ export function choose(correct, wrongs, max = 4) {
 /* ---------- ציורים ---------- */
 export const mt = s => minus(s).replace(/[a-z]/g, c => `<tspan class="ex-i">${c}</tspan>`); // חשבון בתוך ציור
 export const pt = (x, y) => `(${x}, ${y})`; // נקודה, בתוך $...$ או tx()
-export const mh = s => `<span class="m" dir="ltr">${minus(s).replace(/[a-z]/g, c => `<i>${c}</i>`)}</span>`; // חשבון בתוך טבלה
+// חשבון בתוך HTML (טבלה, שורות של חישוב), גם עם קו שבר
+const mhp = s => minus(s).replace(/[a-z<>]/g, c => (c === '<' ? '&lt;' : c === '>' ? '&gt;' : `<i>${c}</i>`));
+export const mh = s => `<span class="m" dir="ltr">${String(s).split(/\{([^{}]*\/[^{}]*)\}/).map((p, i) => { if (!(i % 2)) return mhp(p); const [a, b] = p.split('/'); return `<span class="fr"><span class="nu">${mhp(a)}</span><span class="de">${mhp(b)}</span></span>`; }).join('')}</span>`;
+// חישוב של כמה שורות, כששואלים עליו: מספר השורה בצד והחישוב במרכז, כדי שמספר השורה לא יתערבב עם החישוב (לבקשת ליה)
+export const numbered = (lines, aria = 'חישוב, שורה אחרי שורה') => `<div class="lines" role="group" aria-label="${aria}">${lines.map((l, i) => `<div class="ln"><span class="ln-n">שורה ${i + 1}</span><span class="ln-m">${mh(l)}</span></div>`).join('')}</div>`;
 // טבלה של x ו־y, משמאל לימין כמו בחשבון. on: השורה המודגשת, או רשימה של שורות
 export const xyTable = (rows, { head = ['x', 'y'], on = -1, aria = 'טבלה של הערכים של x ושל y' } = {}) => `<div class="scroll" role="group" aria-label="${aria}"><table class="tbl xy" dir="ltr"><thead><tr>${head.map(h => `<th scope="col">${mh(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((r, i) => `<tr${[].concat(on).includes(i) ? ' class="on"' : ''}>${r.map(c => `<td>${mh(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 // טבלה עם חצים: בכמה כל עמודה משתנה משורה לשורה
