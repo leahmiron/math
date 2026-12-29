@@ -26,6 +26,8 @@ const questions = async ([id, n, cutSrc]) => {
       const ex = u.gen[step.gen](lv, { i: i % 10, bag }), W = widgetFor(ex, rich), type = Object.values(bag.last || {})[0] ?? ex.kind;
       host.innerHTML = `<div class="qcard"><div class="prompt">${rich(ex.prompt)}</div>${ex.visual ? `<div class="visual">${ex.visual}</div>` : ''}${W ? W.html : ex.kind === 'choice' ? choicesHTML(ex) : ex.ineq ? ineqHTML(ex) : inputHTML(ex)}${ex.hints.map(h => `<div class="hint"><b>רמז:</b> ${rich(h)}</div>`).join('')}<div class="sol">${solHTML(ex.solution)}</div></div>`;
       if (W) { W.bind(host, { enter() {} }); W.fill(); W.lock(); }
+      const ans = host.querySelector('#ans'); // התשובה, כמו שהיא מוצגת אחרי "הצגת הפתרון"
+      if (ans) { ans.value = ex.ineq ? ex.answer.v.toText() : ex.answerText || ex.answer.toText(); if (ans.scrollWidth > ans.clientWidth + 1) bad[`שלב ${k + 1}, ${type}, רמה ${lv}, תיבת התשובה`] ??= `המספר לא נכנס לתיבה: ${ans.value}`; }
       const r = host.getBoundingClientRect(), pad = parseFloat(getComputedStyle(host).paddingLeft);
       for (const x of cut(host, r.left + pad, r.right - pad)) bad[`שלב ${k + 1}, ${type}, רמה ${lv}`] ??= x;
     }

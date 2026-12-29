@@ -5,8 +5,8 @@ const { chromium } = require('/opt/npm-tools/node_modules/playwright');
 const HOME = require('./home_titles.cjs');
 const BASE = 'http://127.0.0.1:8765/index.html';
 
-// video: { מספר השלב: [מזהה הסרטון, האורך שמוצג] }.  tips: הקישורים ליחידות שלפני
-exports.runUnitUI = async ({ id, title, steps, video, tips, extra = async () => {} }) => {
+// video: { מספר השלב: [מזהה הסרטון, האורך שמוצג] }.  tips: הקישורים ליחידות שלפני.  final: כמה שאלות יש במבחן הסיכום
+exports.runUnitUI = async ({ id, title, steps, video, tips, final = 10, extra = async () => {} }) => {
   const OUT = `/home/claude/tests/shots/${id}`;
   require('fs').mkdirSync(OUT, { recursive: true });
   const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
@@ -27,7 +27,7 @@ exports.runUnitUI = async ({ id, title, steps, video, tips, extra = async () => 
     const a = ex.answer;
     return { kind: ex.kind, correct: ex.correct, n: ex.choices ? ex.choices.length : 0, pics: !!ex.choiceSvg, ineq: ex.ineq || null, op: a && a.op, num: a && a.v && a.v.toText ? a.v.toText() : null,
       grid: ex.grid ? { mode: ex.grid.mode || 'point', pts: a.pts } : null, boxes: ex.boxes ? a.vals.map(v => v.toText()) : null, layout: ex.boxes ? ex.boxes.layout : null, expr: !!ex.expr,
-      prompt: ex.prompt, hints: ex.hints.length, visual: !!ex.visual, ans: ex.answerText || (a && a.toText ? a.toText() : null), known: (ex.known || []).map(k => ({ v: k.v.toText ? k.v.toText() : String(k.v), pts: k.v.pts, vals: k.v.vals ? k.v.vals.map(v => v.toText()) : null, msg: k.msg })) };
+      prompt: ex.prompt, label: ex.label || '', hints: ex.hints.length, visual: !!ex.visual, ans: ex.answerText || (a && a.toText ? a.toText() : null), known: (ex.known || []).map(k => ({ v: k.v.toText ? k.v.toText() : String(k.v), pts: k.v.pts, vals: k.v.vals ? k.v.vals.map(v => v.toText()) : null, msg: k.msg })) };
   };
   const info = (p = page) => p.evaluate(`(${describe})(window.__ex)`);
   // לוחצים על נקודות במערכת הצירים שמסמנים בה: בעכבר, ובטלפון באצבע
@@ -146,7 +146,7 @@ exports.runUnitUI = async ({ id, title, steps, video, tips, extra = async () => 
     // 5. מבחן הסיכום
     await page.goto(BASE + `#${id}/test`);
     await page.click('#start');
-    for (let q = 0; q < 10; q++) { await page.waitForSelector('.qcard'); await answer(true); if (!(await good())) err(`test q${q + 1}: ${await fb()} :: ${(await info()).prompt}`); await page.click('[data-a="next"]'); }
+    for (let q = 0; q < final; q++) { await page.waitForSelector('.qcard'); await answer(true); if (!(await good())) err(`test q${q + 1}: ${await fb()} :: ${(await info()).prompt}`); await page.click('[data-a="next"]'); }
     await page.waitForSelector('.result');
     if (!/עברת/.test(await page.textContent('.result'))) err('test not passed');
     await page.goto(BASE + `#${id}`);

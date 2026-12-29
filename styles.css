@@ -188,6 +188,7 @@ main.wrap { padding-top: 26px; padding-bottom: 40px; outline: none; }
 .ans:focus { border-color: var(--brand); outline: none; box-shadow: 0 0 0 3px var(--brand-soft); }
 .ans[readonly] { opacity: .85; }
 .ans.expr { width: 13ch; max-width: 100%; }
+@supports (field-sizing: content) { .ans-row > .ans:not(.expr) { field-sizing: content; width: auto; min-width: 8.5ch; max-width: 100%; } } /* מספר ארוך, כמו 1,000,000: התיבה מתרחבת */
 .suffix { font-size: 18px; color: var(--muted); }
 .suffix.pct { font-size: 26px; font-weight: 600; color: var(--ink); }
 .keys { display: inline-flex; gap: 6px; }

@@ -1,5 +1,6 @@
 // בדיקת הכניסה והשמירה בכרום אמיתי, מול "גיליון" מדומה שמריץ את Code.gs עצמו.
 const { chromium } = require('/opt/npm-tools/node_modules/playwright');
+const HOME = require('./home_titles.cjs'), card = title => `.unit-card:nth-child(${HOME.indexOf(title) + 1})`; // הכרטיס של יחידה בדף הבית, לפי השם שלה
 const { makeEnv } = require('./gas_mock.cjs');
 const BASE = 'http://127.0.0.1:8765/index.html';
 const API = 'https://api.test/exec';
@@ -142,13 +143,14 @@ let offline = false, calls = [];
   await page.reload();
   await page.waitForFunction(() => /2 מתוך 10/.test(document.querySelector('.overall')?.textContent || ''), null, { timeout: 8000 });
   await page.goto(BASE);
-  await page.waitForFunction(() => /1 מתוך 11/.test(document.querySelector('.unit-card:nth-child(6) .overall')?.textContent || ''), null, { timeout: 8000 });
+  await page.waitForFunction(sel => /1 מתוך 11/.test(document.querySelector(sel)?.textContent || ''), `${card('מספרים שליליים')} .overall`, { timeout: 8000 });
   await page.screenshot({ path: `${OUT}/29-home-logged-in.png`, fullPage: true });
 
   // 8. יציאה: חוזר לכרטיס הכניסה, בלי ההתקדמות של הילד
   await page.click('#logout');
   await page.waitForSelector('.login-card');
-  if (!/0 מתוך 10/.test(await text(page, '.unit-card:nth-child(8) .overall'))) fail('guest view after logout: ' + await text(page, '.unit-card:nth-child(8) .overall'));
+  const guest = await text(page, `${card('משוואות עם נעלם אחד')} .overall`);
+  if (!/0 מתוך 10/.test(guest)) fail('guest view after logout: ' + guest);
   if (!/כניסה/.test(await text(page, '#who'))) fail('header after logout');
   const leftovers = await page.evaluate(() => Object.keys(sessionStorage).concat(Object.keys(localStorage)).filter(k => /:u:|bekesev:user/.test(k)));
   if (leftovers.length) fail('data left after logout: ' + leftovers);
