@@ -88,7 +88,19 @@ const byYears = t => (t === 1 ? 'בשנה' : t === 2 ? 'בשנתיים' : `ב־$
 const moveTerm = (c, v = 'x') => (c > 0 ? `נחסר $${term(c, v)}$ משני האגפים` : `נוסיף $${term(-c, v)}$ לשני האגפים`);
 const moveConst = b => (b > 0 ? `נחסר $${b}$ משני האגפים` : `נוסיף $${-b}$ לשני האגפים`);
 export const SIGN_NOTE = 'שימו לב לסימנים: מינוס חלקי מינוס נותן פלוס, ופלוס חלקי מינוס נותן מינוס.';
-const BOTH = 'וכל מה שעושים באגף אחד, עושים גם באגף השני.';
+const SIGN_WORDS = SIGN_NOTE.split(': ')[1]; // אותו כלל, בלי הפתיחה
+const BOTH = 'וכל מה שעושים באגף אחד עושים גם באגף השני.';
+// תגובה אחרי טעות היא טקסט פשוט, בלי $. ביטוי או מספר שלילי בתוכה: בידוד משמאל לימין, אחרת הסדר מתהפך
+const tx = s => LTR(String(s).replace(/-/g, '\u2212').replace(/\*/g, '·'));
+// טעויות נפוצות, בלי כאלה שיוצאות במקרה בדיוק התשובה ובלי כפולות
+function slips(ans, list) {
+  const out = [];
+  for (const k of list) { const v = Q.of(k.v); if (!v.eq(ans) && !out.some(o => o.v.eq(v))) out.push({ v, msg: k.msg }); }
+  return out;
+}
+const signSlip = ans => ({ v: Q.of(ans).mul(-1), msg: 'המספר נכון, אבל הסימן לא. חשבו שוב: התשובה חיובית או שלילית?' });
+// טעות באיבר שצריך לבטל: הוסיפו אותו במקום לחסר, או להפך
+const undoMsg = (c, v) => (c > 0 ? `כדי לבטל את ${term(c, v)} מחסרים אותו משני האגפים, ולא מוסיפים.` : `במשוואה כתוב ${tx(term(c, v))}. כדי לבטל אותו מוסיפים ${term(-c, v)} לשני האגפים.`);
 
 export function make(o) {
   return { kind: 'input', label: 'x =', labelDir: 'ltr', hints: [], solution: [], ...o };
@@ -107,7 +119,7 @@ export function solveLin({ a, b, c, d }, { v = 'x', strategy = 'smaller', mixed 
   let k, r, side;
   if (strategy === 'smaller' && c > a) { // הנעלם נשאר באגף ימין
     if (a !== 0) {
-      S.push({ t: moveTerm(a, v) + (note && a > 0 ? ` (זה האיבר עם המקדם הקטן יותר, וכך המקדם של $${v}$ יישאר חיובי)` : '') + ':' });
+      S.push({ t: moveTerm(a, v) + (note && a > 0 ? ` (ולא $${term(c, v)}$, כדי שלא יישאר מינוס לפני $${v}$)` : '') + ':' });
       if (explicit) S.push({ m: `${expr([[a, v], [b]])} ${sgn(-a)} ${term(Math.abs(a), v)} = ${expr([[c, v], [d]])} ${sgn(-a)} ${term(Math.abs(a), v)}` });
       S.push({ m: `${N(b)} = ${expr([[c - a, v], [d]])}` });
     }
@@ -115,7 +127,7 @@ export function solveLin({ a, b, c, d }, { v = 'x', strategy = 'smaller', mixed 
     k = c - a; r = b - d; side = 'right';
   } else if (strategy === 'smaller') { // הנעלם נשאר באגף שמאל
     if (c !== 0) {
-      S.push({ t: moveTerm(c, v) + (note && c > 0 ? ` (זה האיבר עם המקדם הקטן יותר, וכך המקדם של $${v}$ יישאר חיובי)` : '') + ':' });
+      S.push({ t: moveTerm(c, v) + (note && c > 0 ? ` (ולא $${term(a, v)}$, כדי שלא יישאר מינוס לפני $${v}$)` : '') + ':' });
       if (explicit) S.push({ m: `${expr([[a, v], [b]])} ${sgn(-c)} ${term(Math.abs(c), v)} = ${expr([[c, v], [d]])} ${sgn(-c)} ${term(Math.abs(c), v)}` });
       S.push({ m: `${expr([[a - c, v], [b]])} = ${N(d)}` });
     }
@@ -148,7 +160,7 @@ export function solveLin({ a, b, c, d }, { v = 'x', strategy = 'smaller', mixed 
 function addSub(level) {
   const v = level === 1 ? 'x' : pick(['x', 'x', 'x', 'a', 'y', 'm']);
   const form = pick(level === 1 ? ['plus', 'minus'] : level === 2 ? ['plus', 'aplus', 'minusNeg', 'minusNeg'] : ['rightPlus', 'plusNeg', 'minusNeg', 'rightMinus']);
-  const isMinus = form === 'minus' || form === 'minusNeg' || form === 'rightMinus';
+  const isMinus = form === 'minus' || form === 'minusNeg' || form === 'rightMinus', onRight = form === 'rightPlus' || form === 'rightMinus';
   let a, x, b;
   for (;;) {
     a = rnd(2, 15);
@@ -159,57 +171,31 @@ function addSub(level) {
     b = isMinus ? x - a : x + a;
     if (b !== 0) break;
   }
-  const goal = `המטרה: לבודד את $${v}$, כלומר להשאיר אותו לבד באגף אחד של המשוואה.`;
-  let q, hints, sol, chk;
-  if (form === 'plus' || form === 'plusNeg' || form === 'aplus') {
-    const L = form === 'aplus' ? `${a} + ${v}` : `${v} + ${a}`;
-    q = `${L} = ${b}`;
-    hints = [goal, `כדי להיפטר מה־$+ ${a}$ נחסר $${a}$. ${BOTH}`, `$${v} = ${expr([[b], [-a]])}$`];
-    sol = [
-      { t: `נחסר $${a}$ משני אגפי המשוואה, כדי להשאיר את $${v}$ לבד:` },
-      { m: `${L} - ${a} = ${expr([[b], [-a]])}` },
-      { t: `ה־$+ ${a}$ וה־$- ${a}$ מתבטלים, ונשארים עם:` },
+  const L = form === 'aplus' ? `${a} + ${v}` : `${v} ${isMinus ? '-' : '+'} ${a}`, side = s => (onRight ? `${b} = ${s}` : `${s} = ${b}`);
+  const calc = expr([[b], [isMinus ? a : -a]]), undo = `${L} ${isMinus ? '+' : '-'} ${a}`; // מה שנשאר באגף השני, והאגף של הנעלם אחרי הפעולה
+  const put = form === 'aplus' ? `${a} + ${P(x)}` : `${N(x)} ${isMinus ? '-' : '+'} ${a}`;
+  return make({
+    prompt: `פתרו את המשוואה:\n$${side(L)}$`, label: `${v} =`, answer: Q.of(x), v,
+    known: slips(x, [
+      { v: isMinus ? b - a : b + a, msg: isMinus ? `כאן חיסרתם ${a}. כדי לבטל חיסור צריך להוסיף ${a}, ובשני האגפים.` : `כאן הוספתם ${a}. כדי לבטל חיבור צריך לחסר ${a}, ובשני האגפים.` },
+      { v: b, msg: `${tx(b)} הוא מה שיוצא אחרי ש${isMinus ? 'מחסרים' : 'מוסיפים'} ${a}. איזה מספר היה שם לפני זה?` },
+      signSlip(x),
+    ]),
+    hints: [
+      onRight ? `הפעם $${v}$ נמצא באגף ימין. גם כאן רוצים להשאיר אותו לבד. איזה מספר נמצא איתו?` : `רוצים להשאיר את $${v}$ לבד באגף שמאל. איזה מספר נמצא איתו?`,
+      isMinus ? `מ־$${v}$ מחסרים $${a}$. כדי לבטל את זה מוסיפים $${a}$, ${BOTH}` : `ל־$${v}$ מוסיפים $${a}$. כדי לבטל את זה מחסרים $${a}$, ${BOTH}`,
+      `נשאר לחשב:\n$${onRight ? `${calc} = ${v}` : `${v} = ${calc}`}$`,
+    ],
+    solution: [
+      { t: `${isMinus ? `נוסיף $${a}$ לשני אגפי המשוואה` : `נחסר $${a}$ משני אגפי המשוואה`}, כדי להשאיר את $${v}$ לבד:` },
+      { m: onRight ? `${calc} = ${undo}` : `${undo} = ${calc}` },
+      { t: `${isMinus ? `לחסר $${a}$ ואז להוסיף $${a}$` : `להוסיף $${a}$ ואז לחסר $${a}$`} זה כמו לא לעשות כלום, ולכן $${v}$ נשאר לבד:` },
+      ...(onRight ? [{ m: `${x} = ${v}` }, { t: 'זו אותה משוואה כמו:' }] : []),
       { m: `${v} = ${x}` },
-      { ok: `בדיקה: $${form === 'aplus' ? `${a} + ${P(x)}` : `${N(x)} + ${a}`} = ${b}$ ✓` },
-    ];
-    chk = { a: 1, b: a, c: 0, d: b };
-  } else if (form === 'minus' || form === 'minusNeg') {
-    q = `${v} - ${a} = ${b}`;
-    hints = [goal, `כדי להיפטר מה־$- ${a}$ נוסיף $${a}$. ${BOTH}`, `$${v} = ${expr([[b], [a]])}$`];
-    sol = [
-      { t: `נוסיף $${a}$ לשני אגפי המשוואה:` },
-      { m: `${v} - ${a} + ${a} = ${expr([[b], [a]])}` },
-      { t: `ה־$- ${a}$ וה־$+ ${a}$ מתבטלים:` },
-      { m: `${v} = ${x}` },
-      { ok: `בדיקה: $${N(x)} - ${a} = ${b}$ ✓` },
-    ];
-    chk = { a: 1, b: -a, c: 0, d: b };
-  } else if (form === 'rightPlus') {
-    q = `${b} = ${v} + ${a}`;
-    hints = [`הפעם $${v}$ נמצא באגף ימין. גם כאן המטרה היא להשאיר אותו לבד.`, `נחסר $${a}$ משני האגפים.`, `$${expr([[b], [-a]])} = ${v}$`];
-    sol = [
-      { t: `נחסר $${a}$ משני אגפי המשוואה:` },
-      { m: `${expr([[b], [-a]])} = ${v} + ${a} - ${a}` },
-      { m: `${x} = ${v}` },
-      { t: 'זו אותה משוואה כמו:' },
-      { m: `${v} = ${x}` },
-      { ok: `בדיקה: $${b} = ${N(x)} + ${a}$ ✓` },
-    ];
-    chk = { a: 0, b, c: 1, d: a };
-  } else { // rightMinus
-    q = `${b} = ${v} - ${a}`;
-    hints = [`הפעם $${v}$ נמצא באגף ימין. גם כאן המטרה היא להשאיר אותו לבד.`, `נוסיף $${a}$ לשני האגפים.`, `$${expr([[b], [a]])} = ${v}$`];
-    sol = [
-      { t: `נוסיף $${a}$ לשני אגפי המשוואה:` },
-      { m: `${expr([[b], [a]])} = ${v} - ${a} + ${a}` },
-      { m: `${x} = ${v}` },
-      { t: 'זו אותה משוואה כמו:' },
-      { m: `${v} = ${x}` },
-      { ok: `בדיקה: $${b} = ${N(x)} - ${a}$ ✓` },
-    ];
-    chk = { a: 0, b, c: 1, d: -a };
-  }
-  return make({ prompt: `פתרו את המשוואה:\n$${q}$`, label: `${v} =`, answer: Q.of(x), hints, solution: sol, check: chk, v });
+      { ok: `בדיקה: $${side(put)}$ ✓` },
+    ],
+    check: onRight ? { a: 0, b, c: 1, d: isMinus ? -a : a } : { a: 1, b: isMinus ? -a : a, c: 0, d: b },
+  });
 }
 
 /* ======================================================================
@@ -217,43 +203,50 @@ function addSub(level) {
    ====================================================================== */
 function mulDiv(level) {
   const form = pick(level === 1 ? ['mul'] : level === 2 ? ['mul', 'div'] : ['mulNeg', 'divNeg', 'rightMul']);
-  let a, x, b, q, hints, sol, chk;
   if (form === 'mul' || form === 'mulNeg' || form === 'rightMul') {
-    a = form === 'mulNeg' ? rnd(-9, -2) : rnd(2, 9);
-    x = level === 1 ? rnd(1, 12) : rndNZ(-9, 12);
-    b = a * x;
-    const ax = term(a, 'x');
-    const right = form === 'rightMul';
-    q = right ? `${b} = ${ax}` : `${ax} = ${b}`;
-    const recip = a > 0 ? fr(1, a) : `-${fr(1, -a)}`;
-    hints = [
-      `$x$ מוכפל ב־$${P(a)}$. המספר $${a}$ נקרא המקדם של $x$.`,
-      `כדי לבודד את $x$ נחלק את שני האגפים ב־$${P(a)}$ (זה כמו להכפיל אותם ב־$${recip}$).`,
-      right ? `$${fr(b, a)} = x$` : `$x = ${fr(b, a)}$`,
-    ];
-    sol = [
-      { t: `$x$ מוכפל ב־$${P(a)}$. נחלק את שני אגפי המשוואה ב־$${P(a)}$` + (a < 0 ? `. ${SIGN_NOTE}` : ':') },
-      { m: right ? `${fr(b, a)} = ${fr(ax, a)}` : `${fr(ax, a)} = ${fr(b, a)}` },
-      ...(right ? [{ m: `${x} = x` }, { t: 'כלומר:' }] : []),
-      { m: `x = ${x}` },
-      { ok: `בדיקה: $${a} * ${P(x)} = ${b}$ ✓` },
-    ];
-    chk = right ? { a: 0, b, c: a, d: 0 } : { a, b: 0, c: 0, d: b };
-  } else { // div, divNeg:  x/a = b
-    a = rnd(2, 9);
-    b = form === 'divNeg' ? rnd(-9, -1) : rnd(1, 12);
-    x = a * b;
-    q = `${fr('x', a)} = ${b}`;
-    hints = [`$x$ מחולק ב־$${a}$.`, `הפעולה ההפוכה לחילוק היא כפל: נכפיל את שני האגפים ב־$${a}$.`, `$x = ${a} * ${P(b)}$`];
-    sol = [
-      { t: `$x$ מחולק ב־$${a}$. נכפיל את שני אגפי המשוואה ב־$${a}$:` },
+    const a = form === 'mulNeg' ? rnd(-9, -2) : rnd(2, 9), x = level === 1 ? rnd(1, 12) : rndNZ(-9, 12), b = a * x;
+    const ax = term(a, 'x'), right = form === 'rightMul';
+    return make({
+      prompt: `פתרו את המשוואה:\n$${right ? `${b} = ${ax}` : `${ax} = ${b}`}$`, answer: Q.of(x),
+      known: slips(x, [
+        { v: b - a, msg: `${tx(a)} כופל את x. כדי לבטל כפל צריך לחלק, ולא לחסר.` },
+        { v: b * a, msg: `כאן כפלתם עוד פעם ב־${tx(a)}. כדי לבטל כפל צריך לחלק.` },
+        a < 0 ? { v: -x, msg: `המספר נכון, אבל הסימן לא. ${SIGN_WORDS}` } : signSlip(x),
+      ]),
+      hints: [
+        `$${ax}$ זה $${P(a)}$ כפול $x$. המספר שכופל את $x$ נקרא **המקדם** של $x$, וכאן הוא $${a}$.`,
+        `כדי לבטל כפל מחלקים. נחלק את שני האגפים ב־$${P(a)}$.`,
+        `נשאר לחשב:\n$${right ? `${fr(b, a)} = x` : `x = ${fr(b, a)}`}$`,
+      ],
+      solution: [
+        { t: `$x$ מוכפל ב־$${P(a)}$. כדי להישאר עם $x$ לבד, נחלק את שני אגפי המשוואה ב־$${P(a)}$` + (a < 0 ? `. ${SIGN_NOTE}` : ':') },
+        { m: right ? `${fr(b, a)} = ${fr(ax, a)}` : `${fr(ax, a)} = ${fr(b, a)}` },
+        ...(right ? [{ m: `${x} = x` }, { t: 'כלומר:' }] : []),
+        { m: `x = ${x}` },
+        { ok: `בדיקה: $${a} * ${P(x)} = ${b}$ ✓` },
+      ],
+      check: right ? { a: 0, b, c: a, d: 0 } : { a, b: 0, c: 0, d: b },
+    });
+  }
+  // div, divNeg:  x/a = b
+  const a = rnd(2, 9), b = form === 'divNeg' ? rnd(-9, -1) : rnd(1, 12), x = a * b;
+  return make({
+    prompt: `פתרו את המשוואה:\n$${fr('x', a)} = ${b}$`, answer: Q.of(x),
+    known: slips(x, [
+      { v: new Q(b, a), msg: `כאן חילקתם עוד פעם ב־${a}. כדי לבטל חילוק צריך לכפול.` },
+      { v: b + a, msg: `x מחולק ב־${a}. כדי לבטל חילוק צריך לכפול, ולא להוסיף.` },
+      { v: b, msg: `${tx(b)} הוא מה שיוצא אחרי שמחלקים את x ב־${a}. איזה מספר היה שם לפני החילוק?` },
+      signSlip(x),
+    ]),
+    hints: [`קו השבר הוא סימן של חילוק: $x$ מחולק ב־$${a}$.`, `כדי לבטל חילוק כופלים. נכפיל את שני האגפים ב־$${a}$.`, `נשאר לחשב:\n$x = ${a} * ${P(b)}$`],
+    solution: [
+      { t: `$x$ מחולק ב־$${a}$. כדי להישאר עם $x$ לבד, נכפיל את שני אגפי המשוואה ב־$${a}$:` },
       { m: `${a} * ${fr('x', a)} = ${a} * ${P(b)}` },
       { m: `x = ${x}` },
       { ok: `בדיקה: $${fr(N(x), a)} = ${b}$ ✓` },
-    ];
-    chk = { a: new Q(1, a), b: 0, c: 0, d: b };
-  }
-  return make({ prompt: `פתרו את המשוואה:\n$${q}$`, answer: Q.of(x), hints, solution: sol, check: chk });
+    ],
+    check: { a: new Q(1, a), b: 0, c: 0, d: b },
+  });
 }
 
 /* ======================================================================
@@ -261,71 +254,78 @@ function mulDiv(level) {
    ====================================================================== */
 function twoStep(level) {
   const form = pick(level === 1 ? ['axb'] : level === 2 ? ['axmb', 'xdivb'] : ['cxdivb', 'baxc', 'cxdivb']);
+  const TWO = first => `יש כאן שני שלבים: קודם נשאיר את $${first}$ לבד, ואחר כך את $x$.`;
   for (;;) {
-    let q, hints, sol, chk, x;
+    let q, hints, sol, chk, x, known;
     if (form === 'axb' || form === 'axmb') {
       const a = rnd(2, level === 1 ? 6 : 8);
       x = level === 1 ? rnd(1, 10) : rndNZ(-5, 10);
       const bAbs = rnd(1, level === 1 ? 15 : 12), b = form === 'axb' ? bAbs : -bAbs;
-      const c = a * x + b;
+      const c = a * x + b, rest = expr([[c], [-b]]);
       q = `${lin(a, b)} = ${c}`;
-      hints = [
-        `יש כאן שני שלבים: קודם נבודד את $${a}x$, ואחר כך את $x$.`,
-        `${moveConst(b)}: $${a}x = ${expr([[c], [-b]])}$`,
-        `עכשיו נחלק את שני האגפים ב־$${a}$.`,
+      hints = [TWO(`${a}x`), `${moveConst(b)}, ונשאר:\n$${a}x = ${rest}$`, `עכשיו נחלק את שני האגפים ב־$${a}$.`];
+      known = [
+        { v: c - b, msg: `זה ${a}x. נשאר עוד שלב: מחלקים ב־${a}.` },
+        { v: new Q(c + b, a), msg: b > 0 ? `כאן הוספתם ${b}. כדי לבטל חיבור צריך לחסר ${b}.` : `כאן חיסרתם ${-b}. כדי לבטל חיסור צריך להוסיף ${-b}.` },
+        { v: new Q(c, a).sub(b), msg: `קודם ${b > 0 ? 'מחסרים' : 'מוסיפים'} ${bAbs}, ורק אחר כך מחלקים. אם מחלקים קודם, צריך לחלק ב־${a} גם את ${bAbs}.` },
+        { v: new Q(c, a), msg: `לא לשכוח את ${tx(`${sgn(b)} ${bAbs}`)}. קודם מבטלים אותו, ורק אחר כך מחלקים.` },
+        { v: c - b - a, msg: `${a} כופל את x, ולכן בשלב השני מחלקים ולא מחסרים.` },
       ];
       sol = [
         { t: `שלב 1: ${moveConst(b)}:` },
-        { m: `${a}x = ${expr([[c], [-b]])}` },
+        { m: `${a}x = ${rest}` },
         { m: `${a}x = ${c - b}` },
         { t: `שלב 2: נחלק את שני האגפים ב־$${a}$:` },
         { m: `${fr(a + 'x', a)} = ${fr(c - b, a)}` },
         { m: `x = ${x}` },
-        { ok: `בדיקה: $${a} * ${P(x)} ${sgn(b)} ${Math.abs(b)} = ${c}$ ✓` },
+        { ok: `בדיקה: $${a} * ${P(x)} ${sgn(b)} ${bAbs} = ${c}$ ✓` },
       ];
       chk = { a, b, c: 0, d: c };
-    } else if (form === 'xdivb') {
-      const a = rnd(2, 6), qv = rndNZ(-6, 8), b = rnd(1, 10), c = qv + b;
+    } else if (form === 'xdivb' || form === 'cxdivb') { // x/a + b = c, או כמו בסרטון: c = x/a + b
+      const right = form === 'cxdivb', a = right ? rnd(2, 8) : rnd(2, 6), qv = right ? rndNZ(-10, 10) : rndNZ(-6, 8), b = right ? rndNZ(-6, 10) : rnd(1, 10), c = qv + b;
+      if (right && c === 0) continue;
       x = a * qv;
-      q = `${fr('x', a)} + ${b} = ${c}`;
-      hints = [`קודם נבודד את $${fr('x', a)}$: נחסר $${b}$ משני האגפים.`, `$${fr('x', a)} = ${expr([[c], [-b]])}$`, `עכשיו נכפיל את שני האגפים ב־$${a}$.`];
-      sol = [
-        { t: `שלב 1: נחסר $${b}$ משני האגפים:` },
-        { m: `${fr('x', a)} = ${expr([[c], [-b]])}` },
-        { m: `${fr('x', a)} = ${qv}` },
-        { t: `שלב 2: נכפיל את שני האגפים ב־$${a}$:` },
-        { m: `x = ${a} * ${P(qv)}` },
-        { m: `x = ${x}` },
-        { ok: `בדיקה: $${fr(N(x), a)} + ${b} = ${P(qv)} + ${b} = ${c}$ ✓` },
+      const xa = fr('x', a), full = `${xa} ${sgn(b)} ${Math.abs(b)}`, rest = expr([[c], [-b]]), eq = (l, r) => (right ? `${r} = ${l}` : `${l} = ${r}`);
+      q = eq(full, c);
+      hints = [
+        `${right ? 'הנעלם נמצא הפעם באגף ימין. ' : ''}${TWO(xa)}`,
+        `${moveConst(b)}, ונשאר:\n$${eq(xa, rest)}$`,
+        `עכשיו נכפיל את שני האגפים ב־$${a}$.`,
       ];
-      chk = { a: new Q(1, a), b, c: 0, d: c };
-    } else if (form === 'cxdivb') { // כמו בסרטון: c = x/a + b
-      const a = rnd(2, 8), qv = rndNZ(-10, 10), b = rndNZ(-6, 10), c = qv + b;
-      if (c === 0) continue;
-      x = a * qv;
-      q = `${c} = ${fr('x', a)} ${sgn(b)} ${Math.abs(b)}`;
-      hints = [`הנעלם נמצא באגף ימין. קודם נבודד את $${fr('x', a)}$: ${moveConst(b)}.`, `$${expr([[c], [-b]])} = ${fr('x', a)}$`, `עכשיו נכפיל את שני האגפים ב־$${a}$.`];
+      known = [
+        { v: qv, msg: `זה מה שיוצא אחרי שמחלקים את x ב־${a}. נשאר עוד שלב: כופלים ב־${a}.` },
+        { v: a * (c + b), msg: b > 0 ? `כאן הוספתם ${b}. כדי לבטל חיבור צריך לחסר ${b}.` : `כאן חיסרתם ${-b}. כדי לבטל חיסור צריך להוסיף ${-b}.` },
+        { v: a * c - b, msg: `קודם ${b > 0 ? 'מחסרים' : 'מוסיפים'} ${Math.abs(b)}, ורק אחר כך כופלים. אם כופלים קודם, צריך לכפול ב־${a} גם את ${Math.abs(b)}.` },
+        { v: a * c, msg: `לא לשכוח את ${tx(`${sgn(b)} ${Math.abs(b)}`)}. קודם מבטלים אותו, ורק אחר כך כופלים.` },
+        { v: new Q(qv, a), msg: `כדי לבטל חילוק כופלים, ולא מחלקים עוד פעם.` },
+      ];
       sol = [
         { t: `שלב 1: ${moveConst(b)}:` },
-        { m: `${expr([[c], [-b]])} = ${fr('x', a)}` },
-        { m: `${qv} = ${fr('x', a)}` },
+        { m: eq(xa, rest) },
+        { m: eq(xa, qv) },
         { t: `שלב 2: נכפיל את שני האגפים ב־$${a}$:` },
-        { m: `${a} * ${P(qv)} = x` },
-        { m: `${x} = x` },
-        { t: 'כלומר:' },
+        { m: eq('x', `${a} * ${P(qv)}`) },
+        ...(right ? [{ m: `${x} = x` }, { t: 'כלומר:' }] : []),
         { m: `x = ${x}` },
         { ok: `בדיקה: $${fr(N(x), a)} ${sgn(b)} ${Math.abs(b)} = ${P(qv)} ${sgn(b)} ${Math.abs(b)} = ${c}$ ✓` },
       ];
-      chk = { a: 0, b: c, c: new Q(1, a), d: b };
+      chk = right ? { a: 0, b: c, c: new Q(1, a), d: b } : { a: new Q(1, a), b, c: 0, d: c };
     } else { // baxc:  b − ax = c
       const a = rnd(2, 7), b = rnd(5, 20);
       x = rndNZ(-6, 9);
-      const c = b - a * x;
+      const c = b - a * x, rest = expr([[c], [-b]]);
       q = `${b} - ${a}x = ${c}`;
-      hints = [`קודם נבודד את $-${a}x$: נחסר $${b}$ משני האגפים.`, `$-${a}x = ${expr([[c], [-b]])}$`, `עכשיו נחלק את שני האגפים ב־$(-${a})$. ${SIGN_NOTE}`];
+      hints = [`${TWO(`-${a}x`)} שימו לב: המינוס שייך ל־$${a}x$.`, `נחסר $${b}$ משני האגפים, ונשאר:\n$-${a}x = ${rest}$`, `עכשיו נחלק את שני האגפים ב־$(-${a})$. ${SIGN_NOTE}`];
+      known = [
+        { v: -x, msg: `המספר נכון, אבל הסימן לא. לפני ${a}x יש מינוס, ולכן מחלקים ב־${tx(-a)}.` },
+        { v: c - b, msg: `זה ${tx(`-${a}x`)}. נשאר עוד שלב: מחלקים ב־${tx(-a)}.` },
+        { v: b - c, msg: `זה ${a}x. נשאר עוד שלב: מחלקים ב־${a}.` },
+        { v: new Q(c + b, a), msg: `כאן חיברתם את ${b} ואת ${tx(c)}. כדי לבטל את ${b} צריך לחסר אותו משני האגפים.` },
+        { v: new Q(c + b, -a), msg: `כאן חיברתם את ${b} ואת ${tx(c)}. כדי לבטל את ${b} צריך לחסר אותו משני האגפים.` },
+      ];
       sol = [
-        { t: `שלב 1: נחסר $${b}$ משני האגפים:` },
-        { m: `-${a}x = ${expr([[c], [-b]])}` },
+        { t: `שלב 1: נחסר $${b}$ משני האגפים. המינוס שלפני $${a}x$ נשאר:` },
+        { m: `-${a}x = ${rest}` },
         { m: `-${a}x = ${c - b}` },
         { t: `שלב 2: נחלק את שני האגפים ב־$(-${a})$. ${SIGN_NOTE}` },
         { m: `${fr(`-${a}x`, -a)} = ${fr(c - b, -a)}` },
@@ -334,7 +334,7 @@ function twoStep(level) {
       ];
       chk = { a: -a, b, c: 0, d: c };
     }
-    return make({ prompt: `פתרו את המשוואה:\n$${q}$`, answer: Q.of(x), hints, solution: sol, check: chk });
+    return make({ prompt: `פתרו את המשוואה:\n$${q}$`, answer: Q.of(x), known: slips(x, [...known, signSlip(x)]), hints, solution: sol, check: chk });
   }
 }
 
@@ -353,6 +353,8 @@ export function choicesFrom(correct, wrong, fallback = []) {
 
 function likeSimplify(level) {
   const v = pick(['x', 'a', 'y', 'm']);
+  const times = n => (n === 1 ? `פעם אחת $${v}$` : n === 2 ? `פעמיים $${v}$` : `$${n}$ פעמים $${v}$`), apples = n => (n === 1 ? 'תפוח אחד' : n === 2 ? 'שני תפוחים' : `${n} תפוחים`);
+  const ASK = 'איזה ביטוי מקבלים אחרי שמכנסים את האיברים הדומים?';
   if (level === 1) {
     const p = rnd(2, 9), q = rnd(1, 8);
     const plus = p <= q || Math.random() < 0.6;
@@ -362,13 +364,15 @@ function likeSimplify(level) {
     const { choices, correct: ci } = choicesFrom(correct, wrong, [term(p + q + 2, v), term(p + q - 1 || 11, v)]);
     return make({
       kind: 'choice', choiceMath: true, choices, correct: ci,
-      prompt: `פשטו את הביטוי (כנסו איברים דומים):\n$${e}$`,
+      prompt: `${ASK}\n$${e}$`,
       hints: [
-        `איברים דומים הם איברים עם אותו משתנה, למשל $3${v}$ ו־$2${v}$.`,
-        plus ? `$${p}$ פעמים $${v}$, ועוד $${q}$ פעמים $${v}$. כמה פעמים $${v}$ יש ביחד?` : `$${p}$ פעמים $${v}$, ומורידים $${q}$ מהם. כמה נשאר?`,
+        `איברים דומים הם איברים עם אותה אות, למשל $3${v}$ ו־$2${v}$. אפשר לחבר אותם ולחסר אותם.`,
+        plus ? `יש כאן ${times(p)}, ועוד ${times(q)}. כמה פעמים $${v}$ יש ביחד?` : `יש כאן ${times(p)}, ומורידים ${q === 1 ? 'אחד' : q === 2 ? 'שניים' : `$${q}$`} מהם. כמה נשאר?`,
       ],
       solution: [
-        { t: plus ? `כמו ש־${p} תפוחים ועוד ${q} תפוחים הם ${p + q} תפוחים, כך $${p}$ פעמים $${v}$ ועוד $${q}$ פעמים $${v}$ הם $${p + q}$ פעמים $${v}$:` : `כמו שאם יש ${p} תפוחים ומורידים ${q}, נשארים ${p - q} תפוחים, כך:` },
+        { t: plus
+          ? `חשבו על תפוחים: ${apples(p)} ועוד ${apples(q)} הם ביחד ${apples(p + q)}. גם כאן, ${times(p)} ועוד ${times(q)} הם ביחד ${times(p + q)}:`
+          : `חשבו על תפוחים: היו ${apples(p)}, הורידו ${q === 1 ? 'אחד' : q === 2 ? 'שניים' : q}, ${p - q === 1 ? 'ונשאר תפוח אחד' : `ונשארו ${apples(p - q)}`}. אותו דבר עם $${v}$:` },
         { m: `${e} = ${correct}` },
       ],
       check: { kind: 'simplify' },
@@ -383,18 +387,18 @@ function likeSimplify(level) {
     const { choices, correct: ci } = choicesFrom(correct, wrong, [expr([[p + q + 1, v], [c + d]]), expr([[p + q, v], [c + d + 1]])]);
     return make({
       kind: 'choice', choiceMath: true, choices, correct: ci,
-      prompt: `פשטו את הביטוי (כנסו איברים דומים):\n$${e}$`,
+      prompt: `${ASK}\n$${e}$`,
       hints: [
-        `יש כאן שני סוגים של איברים: איברים עם $${v}$, ומספרים בלי משתנה. נכנס כל סוג בנפרד.`,
-        `האיברים עם $${v}$: $${expr([[p, v], [q, v]])} = ${term(p + q, v)}$`,
-        `המספרים: $${expr([[c], [d]])} = ${c + d}$`,
+        `יש כאן שני סוגים של איברים: איברים עם $${v}$, ומספרים לבד. מכנסים כל סוג לחוד, והסימן שלפני כל איבר הולך איתו.`,
+        `האיברים עם $${v}$:\n$${expr([[p, v], [q, v]])} = ${term(p + q, v)}$`,
+        `והמספרים:\n$${expr([[c], [d]])} = ${c + d}$`,
       ],
       solution: [
-        { t: 'נסדר את האיברים כך שהאיברים הדומים יהיו זה ליד זה (שימו לב: כל איבר זז יחד עם הסימן שלפניו):' },
+        { t: 'נסדר את האיברים כך שהאיברים הדומים יהיו זה ליד זה. כל איבר זז יחד עם הסימן שלפניו:' },
         { m: expr([[p, v], [q, v], [c], [d]]) },
         { t: `נכנס את האיברים עם $${v}$:` },
         { m: `${expr([[p, v], [q, v]])} = ${term(p + q, v)}` },
-        { t: 'נכנס את המספרים:' },
+        { t: 'נחשב את המספרים:' },
         { m: `${expr([[c], [d]])} = ${c + d}` },
         { t: 'ולכן:' },
         { m: `${e} = ${correct}` },
@@ -407,31 +411,40 @@ function likeSimplify(level) {
 function likeSolve(level) {
   for (;;) {
     if (level <= 2) {
-      const p = rnd(1, 7), q = rnd(1, 7), x = rnd(1, 9), c = (p + q) * x;
+      const p = rnd(1, 7), q = rnd(1, 7), x = rnd(1, 9), k = p + q, c = k * x;
       const e = expr([[p, 'x'], [q, 'x']]);
-      const r = solveLin({ a: p + q, b: 0, c: 0, d: c });
+      const r = solveLin({ a: k, b: 0, c: 0, d: c });
+      const only = (n, m) => (n > 1 ? [{ v: new Q(c, n), msg: m === 1 ? 'x לבד הוא פעם אחת x, וצריך לספור גם אותו.' : `כאן חילקתם רק ב־${n}. קודם מכנסים: ביחד יש ${k} פעמים x.` }] : []);
       return make({
         prompt: `פתרו את המשוואה:\n$${e} = ${c}$`, answer: Q.of(x),
-        hints: [`קודם נכנס את האיברים הדומים באגף שמאל: $${e} = ${term(p + q, 'x')}$`, `עכשיו המשוואה היא $${term(p + q, 'x')} = ${c}$.`, `נחלק את שני האגפים ב־$${p + q}$.`],
-        solution: [{ t: 'נכנס איברים דומים באגף שמאל:' }, { m: `${term(p + q, 'x')} = ${c}` }, ...r.steps, checkLine([[p, 'x'], [q, 'x']], [[c]], x)],
-        check: { a: p + q, b: 0, c: 0, d: c },
+        known: slips(x, [...only(p, q), ...only(q, p), { v: new Q(c, p * q), msg: 'מחברים את המספרים שלפני ה־x, ולא כופלים אותם.' }, { v: c - k, msg: `${k} כופל את x, ולכן מחלקים ולא מחסרים.` }]),
+        hints: ['באגף שמאל יש שני איברים עם $x$. קודם מכנסים אותם לאיבר אחד.', `אחרי שמכנסים, המשוואה היא:\n$${term(k, 'x')} = ${c}$`, `עכשיו נחלק את שני האגפים ב־$${k}$.`],
+        solution: [{ t: 'נכנס איברים דומים באגף שמאל:' }, { m: `${term(k, 'x')} = ${c}` }, ...r.steps, checkLine([[p, 'x'], [q, 'x']], [[c]], x)],
+        check: { a: k, b: 0, c: 0, d: c },
       });
     }
-    const p = rnd(2, 8), q = rndNZ(-6, 6), x = rndNZ(-5, 9), c = rndNZ(-12, 12);
-    if (p + q <= 0 || p + q === 1 && Math.random() < 0.7) continue;
-    const d = (p + q) * x + c;
+    const p = rnd(2, 8), q = rndNZ(-6, 6), x = rndNZ(-5, 9), c = rndNZ(-12, 12), k = p + q;
+    if (k <= 0 || k === 1 && Math.random() < 0.7) continue;
+    const d = k * x + c;
     if (Math.abs(d) > 60) continue;
     const left = [[p, 'x'], [c], [q, 'x']];
-    const r = solveLin({ a: p + q, b: c, c: 0, d });
+    const r = solveLin({ a: k, b: c, c: 0, d });
     return make({
       prompt: `פתרו את המשוואה:\n$${expr(left)} = ${d}$`, answer: Q.of(x),
+      known: slips(x, [
+        { v: new Q(d, k), msg: `לא לשכוח את ${tx(`${sgn(c)} ${Math.abs(c)}`)} שבאגף שמאל. קודם מבטלים אותו.` },
+        { v: new Q(d + c, k), msg: undoMsg(c) },
+        ...(k > 1 ? [{ v: d - c, msg: `זה ${k}x. נשאר עוד שלב: מחלקים ב־${k}.` }] : []),
+        ...(p !== q ? [{ v: new Q(d - c, p - q), msg: `בדקו את הסימן שלפני ${term(Math.abs(q), 'x')}: ${q < 0 ? 'יש שם מינוס, ולכן מחסרים אותו' : 'יש שם פלוס, ולכן מחברים אותו'}.` }] : []),
+        signSlip(x),
+      ]),
       hints: [
-        `קודם נכנס את האיברים הדומים באגף שמאל: $${expr([[p, 'x'], [q, 'x']])} = ${term(p + q, 'x')}$`,
-        `עכשיו זו משוואה בשני שלבים:\n$${lin(p + q, c)} = ${d}$`,
-        `${moveConst(c)}, ואחר כך נחלק ב־$${p + q}$.`,
+        'באגף שמאל יש שני איברים עם $x$. קודם מכנסים אותם, וכל אחד לוקח איתו את הסימן שלפניו.',
+        `אחרי שמכנסים, המשוואה היא:\n$${lin(k, c)} = ${d}$`,
+        `${moveConst(c)}${k > 1 ? `, ואחר כך נחלק את שני האגפים ב־$${k}$` : ''}.`,
       ],
-      solution: [{ t: 'נכנס איברים דומים באגף שמאל:' }, { m: `${lin(p + q, c)} = ${d}` }, ...r.steps, checkLine(left, [[d]], x)],
-      check: { a: p + q, b: c, c: 0, d },
+      solution: [{ t: 'נכנס איברים דומים באגף שמאל:' }, { m: `${lin(k, c)} = ${d}` }, ...r.steps, checkLine(left, [[d]], x)],
+      check: { a: k, b: c, c: 0, d },
     });
   }
 }
@@ -458,8 +471,9 @@ function balanceParams(level) {
 
 // ציור מאזניים: משמאל a קופסאות ו־b קוביות, מימין c קופסאות ו־d קוביות
 export function balanceSVG(a, b, c, d, v = 'y') {
+  const load = (x, n) => [x ? (x === 1 ? 'קופסה אחת' : `${x} קופסאות`) : '', n ? (n === 1 ? 'קובייה אחת' : `${n} קוביות`) : ''].filter(Boolean).join(' ועוד ');
   const W = 420, H = 232, cx = 210, beamY = 52, panY = 168, arm = 128;
-  const out = [`<svg class="balance" viewBox="0 0 ${W} ${H}" role="img" aria-label="מאזניים מאוזנים. בצד שמאל ${a} קופסאות ו־${b} קוביות, ובצד ימין ${c} קופסאות ו־${d} קוביות.">`];
+  const out = [`<svg class="balance" viewBox="0 0 ${W} ${H}" role="img" aria-label="מאזניים מאוזנים. בצד שמאל ${load(a, b)}, ובצד ימין ${load(c, d)}.">`];
   out.push(`<path class="bl-stand" d="M${cx - 44},${H - 4} L${cx + 44},${H - 4} L${cx + 9},${beamY + 6} L${cx - 9},${beamY + 6} Z"/>`);
   out.push(`<rect class="bl-beam" x="${cx - arm - 12}" y="${beamY - 6}" width="${2 * arm + 24}" height="12" rx="6"/>`);
   out.push(`<circle class="bl-pin" cx="${cx}" cy="${beamY}" r="7"/>`);
@@ -495,7 +509,7 @@ function balance(level, ctx = {}) {
   const { a, b, c, d, y } = balanceParams(level);
   const v = 'y', L = lin(a, b, v), R = lin(c, d, v);
   const visual = balanceSVG(a, b, c, d, v);
-  const legend = `המאזניים מאוזנים. בכל קופסה יש אותה מסה, $${v}$ ק״ג, וכל קובייה קטנה שוקלת 1 ק״ג.`;
+  const legend = `המאזניים מאוזנים. כל הקופסאות שוקלות אותו דבר, $${v}$ ק״ג כל אחת, וכל קובייה קטנה שוקלת קילוגרם אחד.`;
   const big = Math.max(a, c), small = Math.min(a, c), leftBig = a > c;
   const sBig = leftBig ? b : d, sSmall = leftBig ? d : b;
   const boxes = n => (n === 1 ? 'קופסה אחת' : `${n} קופסאות`), cubes = n => (n === 1 ? 'קובייה אחת' : `${n} קוביות`);
@@ -511,7 +525,7 @@ function balance(level, ctx = {}) {
   const each = n => (n === 1 ? `שוקלת $${v}$ ק״ג` : `כל אחת שוקלת $${v}$ ק״ג`);
   const read = { t: `בצד שמאל יש ${boxes(a)} (${each(a)})${b ? ` ועוד ${cubes(b)}` : ''}, ובצד ימין ${boxes(c)}${d ? ` ועוד ${cubes(d)}` : ''}. המאזניים מאוזנים, ולכן:` };
 
-  if (i === 0 || i === 3) { // איזו משוואה מתארת את המאזניים?
+  if (i === 0 || i === 3) { // איזו משוואה מתאימה למאזניים?
     const correct = `${L} = ${R}`;
     const cand = [[a, d, c, b], [b, a, d, c], [a, b, c, d + 1], [a - 1, b, c, d], [a + c, b, 0, d], [a, b + 1, c, d]]
       .filter(([A, B, C, D]) => A >= 0 && C >= 0 && !(A === C && B === D) && !(A !== C && new Q(D - B, A - C).eq(y)))
@@ -519,15 +533,21 @@ function balance(level, ctx = {}) {
     const { choices, correct: ci } = choicesFrom(correct, shuffle(cand));
     return make({
       kind: 'choice', choiceMath: true, choices, correct: ci, visual,
-      prompt: `${legend}\nאיזו משוואה מתארת את המאזניים?`,
-      hints: [`כמה קופסאות וכמה קוביות יש בצד שמאל? כל קופסה היא $${v}$ ק״ג, כל קובייה היא 1 ק״ג.`, `בצד שמאל: $${L}$ ק״ג.`, `בצד ימין: $${R}$ ק״ג. המאזניים מאוזנים, אז שני הצדדים שווים.`],
+      prompt: `${legend}\nאיזו משוואה מתאימה למאזניים?`,
+      hints: [`כמה קופסאות וכמה קוביות יש בצד שמאל? כל קופסה היא $${v}$, וכל קובייה היא $1$.`, `בצד שמאל, בקילוגרמים, יש:\n$${L}$`, `ובצד ימין יש:\n$${R}$\nהמאזניים מאוזנים, ולכן שני הצדדים שווים.`],
       solution: [read, { m: correct }, { t: 'ואם רוצים גם לפתור:' }, ...solve, okL],
       check: { a, b, c, d, kind: 'balance-eq', y },
     });
   }
   return make({
     visual, label: `${v} =`, suffix: 'ק״ג', answer: Q.of(y),
-    prompt: `${legend}\nהמשוואה של המאזניים: $${L} = ${R}$\nכמה שוקלת קופסה אחת?`,
+    prompt: `${legend} המשוואה של המאזניים היא:\n$${L} = ${R}$\nכמה שוקלת קופסה אחת?`,
+    known: slips(y, [
+      ...(big - small > 1 ? [{ v: sSmall - sBig, msg: `זה המשקל של ${boxes(big - small)} ביחד. כמה שוקלת קופסה אחת?` }] : []),
+      ...(sBig ? [{ v: new Q(sSmall, big - small), msg: `לא לשכוח להוריד גם ${cubes(sBig)} מכל צד.` }] : []),
+      { v: new Q(sSmall - sBig, big + small), msg: 'יש קופסאות בשני הצדדים. לא מחברים אותן, אלא מורידים מכל צד אותו מספר של קופסאות.' },
+      { v: new Q(sSmall + sBig, big - small), msg: 'מורידים קוביות מכל צד, ולא מוסיפים.' },
+    ]),
     hints: [
       `נוריד ${boxes(small)} מכל צד, כך שהקופסאות יישארו רק בצד אחד.`,
       sBig > 0 ? `עכשיו נוריד ${cubes(sBig)} מכל צד.` : 'עכשיו נשארו רק קוביות בצד אחד.',
@@ -566,14 +586,22 @@ function bothSides(level) {
     const left = [[a, 'x'], [b]], right = [[c, 'x'], [d]];
     const r = solveLin({ a, b, c, d }, { strategy: 'smaller', mixed: true, explicit: true, note: true });
     if (!r.answer.eq(xq)) throw new Error('bothSides: answer mismatch');
-    const smallC = Math.min(a, c);
+    const small = Math.min(a, c), k = Math.abs(a - c), near = c > a ? d : b, far = c > a ? b : d; // near: המספר שנשאר באגף של x
     return make({
       prompt: `פתרו את המשוואה:\n$${expr(left)} = ${expr(right)}$`, answer: xq,
       note: 'אפשר לכתוב שבר, למשל 5/3, או מספר מעורב, למשל \u20661 2/3\u2069.', // בידוד משמאל לימין, אחרת מוצג "2/3 1"
+      known: slips(xq, [
+        { v: new Q(d - b, a + c), msg: `האיברים עם x נמצאים בשני אגפים. כדי שיישארו רק באגף אחד מחסרים ${term(small, 'x')} משני האגפים, ולא מחברים.` },
+        { v: new Q(b - d, a + c), msg: `האיברים עם x נמצאים בשני אגפים. כדי שיישארו רק באגף אחד מחסרים ${term(small, 'x')} משני האגפים, ולא מחברים.` },
+        { v: new Q(far + near, k), msg: undoMsg(near) },
+        ...(k > 1 ? [{ v: far - near, msg: `זה ${k}x. נשאר עוד שלב: מחלקים ב־${k}.` }, { v: new Q(far, k), msg: `לא לשכוח את ${tx(`${sgn(near)} ${Math.abs(near)}`)}. קודם מבטלים אותו, ורק אחר כך מחלקים.` }] : []),
+        ...(xq.isInt() || far === near ? [] : [{ v: new Q(k, far - near), msg: 'השבר הפוך. מחלקים במספר שלפני x, ולכן הוא צריך להיות למטה.' }]),
+        signSlip(xq),
+      ]),
       hints: [
-        `הנעלם $x$ מופיע בשני האגפים. נרצה שהוא יופיע רק באגף אחד. ${moveTerm(smallC)} (את האיבר עם המקדם הקטן יותר).`,
-        'עכשיו נעביר את המספרים לאגף השני, כך שבאגף של $x$ יישאר רק $x$ עם המקדם שלו.',
-        'בסוף נחלק במקדם של $x$. אם יוצא שבר, זה בסדר גמור.',
+        `$x$ מופיע בשני האגפים, ורוצים שיישאר רק באחד מהם. ${moveTerm(small)}.`,
+        `אחרי זה המשוואה היא:\n$${c > a ? `${N(b)} = ${lin(k, d)}` : `${lin(k, b)} = ${N(d)}`}$`,
+        `עכשיו ${moveConst(near)}${k > 1 ? `, ובסוף נחלק את שני האגפים ב־$${k}$${level > 1 ? '. אם יוצא שבר, זה בסדר גמור' : ''}` : ''}.`,
       ],
       solution: [...r.steps, checkLine(left, right, xq)],
       check: { a, b, c, d },
@@ -591,7 +619,7 @@ function negatives(level) {
     else if (level === 2) { a = -rnd(2, 9); c = rnd(2, 9); x = rnd(1, 6); b = rnd(5, 25); }
     else { a = rndNZ(-9, 9); c = rndNZ(-9, 9); x = rnd(-6, -1); b = rndNZ(-15, 15); }
     if (a === c) continue;
-    const d = (a - c) * x + b;
+    const d = (a - c) * x + b, k = a - c;
     if (d === 0 || Math.abs(d) > 45) continue;
     if (level === 2 && d > 0) continue; // הצורה מהסרטון: 20 − 7x = 6x − 6
     const left = level === 2 || Math.random() < 0.35 ? [[b], [a, 'x']] : [[a, 'x'], [b]];
@@ -599,10 +627,16 @@ function negatives(level) {
     const r = solveLin({ a, b, c, d }, { strategy: 'xLeft' });
     return make({
       prompt: `פתרו את המשוואה:\n$${expr(left)} = ${expr(right)}$`, answer: Q.of(x),
+      known: slips(x, [
+        k < 0 ? { v: -x, msg: `המספר נכון, אבל הסימן לא. ${SIGN_WORDS}` } : signSlip(x),
+        ...(a + c ? [{ v: new Q(d - b, a + c), msg: undoMsg(c, 'x') }] : []),
+        { v: new Q(d + b, k), msg: undoMsg(b) },
+        ...(k !== 1 && k !== -1 ? [{ v: d - b, msg: `זה ${tx(term(k, 'x'))}. נשאר עוד שלב: מחלקים ב־${tx(k)}.` }] : []),
+      ]),
       hints: [
-        'נעביר את כל המספרים לאגף אחד, ואת כל האיברים עם $x$ לאגף השני.',
+        'רוצים שכל המספרים יהיו באגף אחד, וכל האיברים עם $x$ באגף השני.',
         `${moveConst(b)}, ואחר כך ${moveTerm(c)}.`,
-        `אמורה לצאת המשוואה:\n$${term(a - c, 'x')} = ${d - b}$\nעכשיו מחלקים.${a - c < 0 ? ' ' + SIGN_NOTE : ''}`,
+        `אחרי זה המשוואה היא:\n$${term(k, 'x')} = ${d - b}$${k === 1 ? '' : `\nעכשיו נחלק את שני האגפים ב־$${P(k)}$.${k < 0 ? ` ${SIGN_NOTE}` : ''}`}`,
       ],
       solution: [...r.steps, checkLine(left, right, x)],
       check: { a, b, c, d },
@@ -631,15 +665,19 @@ function numberPuzzle() {
     return make({
       label: 'המספר:', labelDir: 'rtl', answer: Q.of(x),
       prompt: `${A.n} ו${B.n} ממציאים חידת מספרים.\n${A.n} ${A.g.omer}: ״חשבו על מספר, כפלו אותו ב־${k1}, והחסירו מהתוצאה ${m1}.״\n${B.n} ${B.g.omer}: ״חשבו על מספר, הוסיפו לו ${m2}, וכפלו את התוצאה ב־${k2}.״\nיש מספר אחד שבשתי הדרכים יוצאת ממנו אותה תוצאה. מהו המספר?`,
+      known: slips(x, [
+        { v: new Q(m1 + m2, k1 - k2), msg: `לפי ${B.n} כופלים ב־${k2} את כל התוצאה, גם את ${m2}. לכן צריך סוגריים.` },
+        { v: k1 * x - m1, msg: 'זו התוצאה שיוצאת בשתי הדרכים. השאלה היא על המספר שחשבו עליו בהתחלה.' },
+      ]),
       hints: [
-        `נסמן את המספר ב־$x$. בדרך של ${A.n} מקבלים $${k1}x - ${m1}$.`,
-        `בדרך של ${B.n} מקבלים $${k2}(x + ${m2})$. התוצאות שוות, אז אפשר לכתוב משוואה.`,
-        `$${k1}x - ${m1} = ${k2}(x + ${m2})$\nנפתח את הסוגריים ונפתור.`,
+        `נכתוב $x$ במקום המספר. לפי ${A.n} כופלים אותו ב־$${k1}$, ואז מחסרים $${m1}$:\n$${k1}x - ${m1}$`,
+        `לפי ${B.n} קודם מוסיפים $${m2}$, ורק אחר כך כופלים את כל התוצאה ב־$${k2}$. לכן צריך סוגריים:\n$${k2}(x + ${m2})$`,
+        `שתי התוצאות שוות, ולכן המשוואה היא:\n$${k1}x - ${m1} = ${k2}(x + ${m2})$\nעכשיו פותחים את הסוגריים ופותרים.`,
       ],
       solution: [
         { t: `נסמן את המספר ב־$x$. בדרך של ${A.n} מקבלים $${k1}x - ${m1}$, ובדרך של ${B.n} מקבלים $${k2}(x + ${m2})$. התוצאות שוות, ולכן:` },
         { m: `${k1}x - ${m1} = ${k2}(x + ${m2})` },
-        { t: `נפתח את הסוגריים (תכונת הפילוג): נכפיל ב־$${k2}$ כל אחד מהאיברים שבתוך הסוגריים:` },
+        { t: `נפתח את הסוגריים (חוק הפילוג): נכפיל ב־$${k2}$ כל אחד מהאיברים שבתוכם:` },
         { m: `${k1}x - ${m1} = ${k2}x + ${k2 * m2}` },
         ...r.steps,
         { ok: `בדיקה:\nבדרך של ${A.n}: $${k1} * ${x} - ${m1} = ${k1 * x - m1}$\nבדרך של ${B.n}: $${k2} * (${x} + ${m2}) = ${k2 * (x + m2)}$ ✓` },
@@ -658,13 +696,20 @@ function parens(level) {
       const r = solveLin({ a: p, b: p * q, c: 0, d: n });
       return make({
         prompt: `פתרו את המשוואה:\n$${p}(${lin(1, q)}) = ${n}$`, answer: Q.of(x),
+        known: slips(x, [
+          { v: new Q(n - q, p), msg: `ה־${p} שלפני הסוגריים כופל גם את ${Math.abs(q)}, ולא רק את x.` },
+          { v: x + q, msg: `זה מה שיוצא בתוך הסוגריים. ומה הוא x?` },
+          { v: n - p * q, msg: `זה ${p}x. נשאר עוד שלב: מחלקים ב־${p}.` },
+          { v: new Q(n + p * q, p), msg: undoMsg(p * q) },
+          signSlip(x),
+        ]),
         hints: [
-          `נפתח את הסוגריים: נכפיל ב־$${p}$ כל אחד מהאיברים שבתוך הסוגריים (תכונת הפילוג).`,
-          `$${p}(${lin(1, q)}) = ${lin(p, p * q)}$`,
-          `עכשיו פותרים כמו משוואה בשני שלבים:\n$${lin(p, p * q)} = ${n}$`,
+          `קודם פותחים את הסוגריים: $${p}$ כופל כל אחד מהאיברים שבתוכם. לזה קוראים חוק הפילוג.`,
+          `אחרי שפותחים את הסוגריים מקבלים:\n$${p}(${lin(1, q)}) = ${lin(p, p * q)}$`,
+          `עכשיו זו משוואה בשני שלבים:\n$${lin(p, p * q)} = ${n}$`,
         ],
         solution: [
-          { t: `נפתח את הסוגריים (תכונת הפילוג): נכפיל ב־$${p}$ כל אחד מהאיברים שבתוך הסוגריים:` },
+          { t: `נפתח את הסוגריים (חוק הפילוג): נכפיל ב־$${p}$ כל אחד מהאיברים שבתוכם:` },
           { m: `${distrib(p, q)} = ${n}` },
           { m: `${lin(p, p * q)} = ${n}` },
           ...r.steps,
@@ -679,16 +724,22 @@ function parens(level) {
     if (num % rr !== 0) continue;
     const s = num / rr;
     if (s === 0 || Math.abs(s) > 9) continue;
-    const r = solveLin({ a: p, b: p * q, c: rr, d: rr * s });
+    const r = solveLin({ a: p, b: p * q, c: rr, d: rr * s }), k = Math.abs(p - rr);
     return make({
       prompt: `פתרו את המשוואה:\n$${p}(${lin(1, q)}) = ${rr}(${lin(1, s)})$`, answer: Q.of(x),
+      known: slips(x, [
+        { v: new Q(s - q, p - rr), msg: 'המספר שלפני הסוגריים כופל כל אחד מהאיברים שבתוכם: גם את x וגם את המספר.' },
+        { v: x + q, msg: `זה מה שיוצא בתוך הסוגריים שבאגף שמאל. ומה הוא x?` },
+        ...(k > 1 ? [{ v: k * x, msg: `זה ${k}x. נשאר עוד שלב: מחלקים ב־${k}.` }] : []),
+        signSlip(x),
+      ]),
       hints: [
-        'קודם נפתח את הסוגריים בשני האגפים (תכונת הפילוג).',
-        `$${lin(p, p * q)} = ${lin(rr, rr * s)}$`,
-        'עכשיו נעביר את האיברים עם $x$ לאגף אחד ואת המספרים לאגף השני, כמו בשלבים הקודמים.',
+        'קודם פותחים את הסוגריים בשני האגפים: המספר שלפני הסוגריים כופל כל אחד מהאיברים שבתוכם. לזה קוראים חוק הפילוג.',
+        `אחרי שפותחים את הסוגריים, המשוואה היא:\n$${lin(p, p * q)} = ${lin(rr, rr * s)}$`,
+        `עכשיו פותרים כמו בשלבים הקודמים. קודם ${moveTerm(Math.min(p, rr))}.`,
       ],
       solution: [
-        { t: 'נפתח את הסוגריים בשני האגפים (תכונת הפילוג): כל מספר שלפני סוגריים כופל כל אחד מהאיברים שבתוכם.' },
+        { t: 'נפתח את הסוגריים בשני האגפים (חוק הפילוג). כל מספר שלפני סוגריים כופל כל אחד מהאיברים שבתוכם:' },
         { m: `${distrib(p, q)} = ${distrib(rr, s)}` },
         { m: `${lin(p, p * q)} = ${lin(rr, rr * s)}` },
         ...r.steps,
@@ -743,7 +794,7 @@ function specialEq(level, type) {
       return {
         eq: `${left} = ${expr(right)}`, A, B, C, D,
         simp: [
-          { t: `נפשט כל אגף. באגף שמאל נפתח את הסוגריים (תכונת הפילוג), ובאגף ימין נכנס איברים דומים:` },
+          { t: `נקצר כל אגף. באגף שמאל נפתח את הסוגריים (חוק הפילוג), ובאגף ימין נכנס איברים דומים:` },
           { m: `${lin(A, B)} = ${lin(C, D)}` },
         ],
       };
@@ -757,7 +808,7 @@ function specialEq(level, type) {
     if (t === 'one' && !new Q(D - B, A - C).isInt()) continue;
     return {
       eq: `${k}(${lin(m, n)}) = ${h}(${lin(g, f)})`, A, B, C, D,
-      simp: [{ t: 'נפתח את הסוגריים בשני האגפים (תכונת הפילוג):' }, { m: `${lin(A, B)} = ${lin(C, D)}` }],
+      simp: [{ t: 'נפתח את הסוגריים בשני האגפים (חוק הפילוג):' }, { m: `${lin(A, B)} = ${lin(C, D)}` }],
     };
   }
 }
@@ -769,21 +820,21 @@ function special(level, ctx = {}) {
   const { eq, A, B, C, D, simp } = specialEq(level, type);
   const sol = [...simp];
   if (A === C) {
-    sol.push({ t: moveTerm(A) + ':' }, { m: `${B} = ${D}` });
+    sol.push({ t: moveTerm(A) + '. $x$ נעלם משניהם, ונשאר:' }, { m: `${B} = ${D}` });
     sol.push(B === D
-      ? { t: 'קיבלנו טענה שתמיד נכונה, בלי קשר ל־$x$. לכן כל מספר הוא פתרון: **אינסוף פתרונות**.' }
-      : { t: 'קיבלנו טענה שאף פעם לא נכונה. אין אף ערך של $x$ שהופך אותה לנכונה, ולכן **אין פתרון**.' });
+      ? { t: 'השוויון הזה תמיד נכון, לא משנה איזה מספר כותבים במקום $x$. לכן כל מספר הוא פתרון: **אינסוף פתרונות**.' }
+      : { t: 'השוויון הזה אף פעם לא נכון, לא משנה איזה מספר כותבים במקום $x$. לכן אין מספר שמתאים: **אין פתרון**.' });
   } else {
     const r = solveLin({ a: A, b: B, c: C, d: D });
-    sol.push(...r.steps, { t: `יש פתרון אחד: $x = ${r.answer.toMath()}$.` });
+    sol.push(...r.steps, { t: `$x$ לא נעלם, ולכן יש למשוואה פתרון אחד: $x = ${r.answer.toMath()}$.` });
   }
   return make({
     kind: 'choice', choices: SPECIAL_OPTS, correct: SPECIAL_IDX[type],
     prompt: `כמה פתרונות יש למשוואה?\n$${eq}$`,
     hints: [
-      level === 1 ? 'נפשט כל אגף (אם צריך, נכנס איברים דומים), ונשווה את האיברים עם $x$ בשני האגפים.' : 'נפשט כל אגף: נפתח סוגריים ונכנס איברים דומים.',
-      'נחסר את האיברים עם $x$ משני האגפים. מה נשאר?',
-      'יש אינסוף פתרונות אם נשארה טענה שתמיד נכונה, כמו $5 = 5$.\nאין פתרון אם נשארה טענה שאף פעם לא נכונה, כמו $80 = -14$.\nויש פתרון אחד אם נשאר $x$.',
+      level === 1 ? 'מסתכלים על כל אגף לחוד. אם יש בו איברים דומים, מכנסים אותם. כמה פעמים $x$ יש בכל אגף?' : `קודם מקצרים כל אגף: פותחים סוגריים${level === 2 ? ', ומכנסים איברים דומים' : ''}. כמה פעמים $x$ יש בכל אגף?`,
+      'מחסרים את האיבר עם $x$ משני האגפים. האם $x$ נשאר, או שנעלם?',
+      'אם $x$ נשאר, יש פתרון אחד.\nאם $x$ נעלם ונשאר שוויון שתמיד נכון, יש אינסוף פתרונות. למשל:\n$5 = 5$\nאם $x$ נעלם ונשאר שוויון שאף פעם לא נכון, אין פתרון. למשל:\n$80 = -14$',
     ],
     solution: sol,
     check: { a: A, b: B, c: C, d: D, kind: 'special', type },
@@ -797,12 +848,21 @@ const AGE = { label: 'גיל:', labelDir: 'rtl', noKeys: true };
 
 function ageT1() { // בעוד t שנים הגיל יהיה פי k מהגיל היום
   const A = person(), k = rnd(2, 5);
-  let x, t; do { x = rnd(1, 12); t = (k - 1) * x; } while (t > 30);
+  let x, t; do { x = rnd(2, 12); t = (k - 1) * x; } while (t > 30);
   const r = solveLin({ a: 1, b: t, c: k, d: 0 });
   return make({
     ...AGE, answer: Q.of(x),
     prompt: `בעוד ${years(t)}, הגיל של ${A.n} יהיה פי ${k} מהגיל ${A.g.shel} היום.\n${A.g.ben} כמה ${A.n} היום?`,
-    hints: [`נסמן ב־$x$ את הגיל של ${A.n} היום. ${A.g.ben} כמה ${A.n} ${A.g.yihye} בעוד ${years(t)}?`, `בעוד ${years(t)}: $x + ${t}$. לפי השאלה זה פי ${k} מהגיל היום, כלומר $${k}x$.`, `$x + ${t} = ${k}x$`],
+    known: slips(x, [
+      { v: x + t, msg: `זה הגיל של ${A.n} בעוד ${years(t)}. השאלה היא על הגיל היום.` },
+      { v: new Q(t, k), msg: `${t} הוא לא פי ${k} מהגיל היום. פי ${k} מהגיל היום זה הגיל היום ועוד ${t}.` },
+      { v: t, msg: `${t} הוא מספר השנים שיעברו, ולא הגיל.` },
+    ]),
+    hints: [
+      `נסמן ב־$x$ את הגיל של ${A.n} היום. ${A.g.ben} כמה ${A.n} ${A.g.yihye} בעוד ${years(t)}?`,
+      `בעוד ${years(t)} הגיל יהיה $x + ${t}$. לפי השאלה זה פי ${k} מהגיל היום, כלומר $${k}x$.`,
+      `לכן המשוואה היא:\n$x + ${t} = ${k}x$`,
+    ],
     solution: [
       { t: `נסמן ב־$x$ את הגיל של ${A.n} היום.` },
       { t: `בעוד ${years(t)} ${A.n} ${A.g.yihye} ${A.g.ben} $x + ${t}$. לפי השאלה זה פי ${k} מהגיל היום, כלומר $${k}x$:` },
@@ -815,19 +875,24 @@ function ageT1() { // בעוד t שנים הגיל יהיה פי k מהגיל ה
 }
 
 function ageT2() { // A מבוגר מ־B ב־d שנים; לפני t שנים A היה פי k מ־B
-  const [A, B] = twoPeople(), k = rnd(2, 5), b0 = rnd(1, 6), t = rnd(1, 6);
+  const [A, B] = twoPeople(), k = rnd(2, 5), b0 = rnd(2, 6), t = rnd(1, 6);
   const d = (k - 1) * b0, X = k * b0 + t;
   const r = solveLin({ a: 1, b: -t, c: k, d: -k * (d + t) });
   return make({
     ...AGE, answer: Q.of(X),
     prompt: `${A.n} ${A.g.mevugar} מ${B.n} ${byYears(d)}. לפני ${years(t)}, הגיל של ${A.n} היה פי ${k} מהגיל של ${B.n}.\n${A.g.ben} כמה ${A.n} היום?`,
+    known: slips(X, [
+      { v: X - d, msg: `זה הגיל של ${B.n} היום. השאלה היא על ${A.n}.` },
+      { v: X - t, msg: `זה הגיל של ${A.n} לפני ${years(t)}. השאלה היא על הגיל היום.` },
+      { v: X - d - t, msg: `זה הגיל של ${B.n} לפני ${years(t)}. השאלה היא על ${A.n}, ועל הגיל היום.` },
+    ]),
     hints: [
       `נסמן ב־$x$ את הגיל של ${A.n} היום. אז הגיל של ${B.n} היום הוא $x - ${d}$.`,
-      `לפני ${years(t)}: ${A.n} ${A.g.haya} ${A.g.ben} $x - ${t}$, ו${B.n} ${B.g.haya} ${B.g.ben} $x - ${d + t}$.`,
-      `$x - ${t} = ${k}(x - ${d + t})$`,
+      `לפני ${years(t)} ${A.n} ${A.g.haya} ${A.g.ben} $x - ${t}$, ו${B.n} ${B.g.haya} ${B.g.ben} $x - ${d + t}$.`,
+      `הגיל של ${A.n} היה אז פי ${k} מהגיל של ${B.n}, ולכן המשוואה היא:\n$x - ${t} = ${k}(x - ${d + t})$`,
     ],
     solution: [
-      { t: `נסמן ב־$x$ את הגיל של ${A.n} היום. ${B.n} ${B.g.tzair} מ${A.n} ${byYears(d)}, ולכן הגיל של ${B.n} היום הוא $x - ${d}$. נבנה טבלה, כמו בסרטון:` },
+      { t: `נסמן ב־$x$ את הגיל של ${A.n} היום. ${B.n} ${B.g.tzair} מ${A.n} ${byYears(d)}, ולכן הגיל של ${B.n} היום הוא $x - ${d}$. לפני ${years(t)} שניהם היו צעירים יותר ${byYears(t)}:` },
       { table: { head: ['', 'היום', `לפני ${years(t)}`], rows: [[A.n, '$x$', `$x - ${t}$`], [B.n, `$x - ${d}$`, `$x - ${d + t}$`]] } },
       { t: `לפני ${years(t)}, הגיל של ${A.n} היה פי ${k} מהגיל של ${B.n}:` },
       { m: `x - ${t} = ${k}(x - ${d + t})` },
@@ -846,7 +911,17 @@ function ageT3() { // סכום הגילים
   return make({
     ...AGE, answer: Q.of(x),
     prompt: `סכום הגילים של ${A.n} ושל ${B.n} הוא ${S}. ${A.n} ${A.g.mevugar} מ${B.n} ${byYears(d)}.\n${B.g.ben} כמה ${B.n}?`,
-    hints: [`נסמן ב־$x$ את הגיל של ${B.n}. ${A.g.ben} כמה ${A.n}?`, `${A.n} ${A.g.ben} $x + ${d}$. סכום הגילים הוא ${S}.`, `$x + (x + ${d}) = ${S}$`],
+    known: slips(x, [
+      { v: x + d, msg: `זה הגיל של ${A.n}. השאלה היא על ${B.n}.` },
+      { v: 2 * x, msg: `זה פעמיים הגיל של ${B.n}. נשאר עוד שלב: מחלקים ב־2.` },
+      { v: S - d === 2 * x ? S : S - d, msg: `${S} הוא סכום הגילים של שניהם ביחד.` },
+      { v: new Q(S, 2), msg: `חצי מהסכום מתאים רק אם שניהם באותו גיל. אבל ${A.n} ${A.g.mevugar} ${byYears(d)}.` },
+    ]),
+    hints: [
+      `נסמן ב־$x$ את הגיל של ${B.n}. ${A.g.ben} כמה ${A.n}?`,
+      `${A.n} ${A.g.ben} $x + ${d}$. עכשיו מחברים את שני הגילים.`,
+      `סכום הגילים הוא $${S}$, ולכן המשוואה היא:\n$x + (x + ${d}) = ${S}$`,
+    ],
     solution: [
       { t: `נסמן ב־$x$ את הגיל של ${B.n}. ${A.n} ${A.g.mevugar} מ${B.n} ${byYears(d)}, ולכן ${A.g.ben} $x + ${d}$. סכום הגילים:` },
       { m: `x + (x + ${d}) = ${S}` },
@@ -866,16 +941,25 @@ function ageT4() { // A פי k מ־B; בעוד t שנים פי 2
   return make({
     ...AGE, answer: Q.of(x),
     prompt: `הגיל של ${A.n} היום הוא פי ${k} מהגיל של ${B.n}. בעוד ${years(t)}, הגיל של ${A.n} יהיה פי 2 מהגיל של ${B.n}.\n${B.g.ben} כמה ${B.n} היום?`,
-    hints: [`נסמן ב־$x$ את הגיל של ${B.n} היום. אז הגיל של ${A.n} הוא $${k}x$.`, `בעוד ${years(t)}: ${B.n} $x + ${t}$, ו${A.n} $${k}x + ${t}$.`, `$${k}x + ${t} = 2(x + ${t})$`],
+    known: slips(x, [
+      { v: k * x, msg: `זה הגיל של ${A.n} היום. השאלה היא על ${B.n}.` },
+      { v: x + t, msg: `זה הגיל של ${B.n} בעוד ${years(t)}. השאלה היא על הגיל היום.` },
+      { v: k * x + t, msg: `זה הגיל של ${A.n} בעוד ${years(t)}. השאלה היא על ${B.n}, ועל הגיל היום.` },
+    ]),
+    hints: [
+      `נסמן ב־$x$ את הגיל של ${B.n} היום. אז הגיל של ${A.n} היום הוא $${k}x$.`,
+      `בעוד ${years(t)} ${B.n} ${B.g.yihye} ${B.g.ben} $x + ${t}$, ו${A.n} ${A.g.yihye} ${A.g.ben} $${k}x + ${t}$.`,
+      `הגיל של ${A.n} יהיה אז פי 2 מהגיל של ${B.n}, ולכן המשוואה היא:\n$${k}x + ${t} = 2(x + ${t})$`,
+    ],
     solution: [
-      { t: `נסמן ב־$x$ את הגיל של ${B.n} היום. אז הגיל של ${A.n} היום הוא $${k}x$. נבנה טבלה:` },
+      { t: `נסמן ב־$x$ את הגיל של ${B.n} היום. אז הגיל של ${A.n} היום הוא $${k}x$. בעוד ${years(t)} שניהם יהיו מבוגרים יותר ${byYears(t)}:` },
       { table: { head: ['', 'היום', `בעוד ${years(t)}`], rows: [[B.n, '$x$', `$x + ${t}$`], [A.n, `$${k}x$`, `$${k}x + ${t}$`]] } },
       { t: `בעוד ${years(t)}, הגיל של ${A.n} יהיה פי 2 מהגיל של ${B.n}:` },
       { m: `${k}x + ${t} = 2(x + ${t})` },
       { t: 'נפתח את הסוגריים:' },
       { m: `${k}x + ${t} = 2x + ${2 * t}` },
       ...r.steps,
-      { ok: `בדיקה: היום ${B.n} ${B.g.ben} ${x} ו${A.n} ${A.g.ben} ${k * x}. בעוד ${years(t)}: ${x + t} ו־${k * x + t}, ו־${k * x + t} הוא באמת פי 2 מ־${x + t} ✓` },
+      { ok: `בדיקה: היום ${B.n} ${B.g.ben} ${x} ו${A.n} ${A.g.ben} ${k * x}. בעוד ${years(t)} הגילים יהיו ${x + t} ו־${k * x + t}, ו־${k * x + t} הוא באמת פי 2 מ־${x + t} ✓` },
     ],
     check: { a: k, b: t, c: 2, d: 2 * t, kind: 'age' },
   });

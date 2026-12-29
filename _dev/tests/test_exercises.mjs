@@ -34,6 +34,15 @@ for (const [name, gen] of Object.entries(GEN)) {
       total++;
       try { ex = gen(level, ctx); } catch (e) { fail(name, `throw L${level}: ${e.message}`); continue; }
       const key = `${name} L${level}`;
+      for (const h of ex.hints) if (!/[א-ת]/.test(h.replace(/\$[^$]*\$/g, ''))) fail(name, 'hint without words: ' + h, ex);
+      for (const [j, q] of (ex.known || []).entries()) { // תגובה אחרי טעות: טקסט פשוט, לא על התשובה הנכונה, וכל טעות פעם אחת
+        if (!(q.v instanceof Q)) { fail(name, 'known value is not Q', ex); continue; }
+        if (/[$*{}]|undefined|NaN/.test(q.msg) || !/[א-ת]/.test(q.msg)) fail(name, 'known text: ' + q.msg, ex);
+        if (/(^|[^\u2066])-\d/.test(q.msg)) fail(name, 'negative number without tx: ' + q.msg, ex);
+        if (q.v.eq(ex.answer)) fail(name, 'known is the right answer: ' + q.msg, ex);
+        if (ex.known.slice(0, j).some(o => o.v.eq(q.v))) fail(name, 'known twice: ' + q.msg, ex);
+        if (checkAnswer(ex, q.v.toText()).msg !== q.msg) fail(name, 'reply not shown: ' + q.msg, ex);
+      }
       if (!ex.prompt || ex.hints.length < 2 || ex.solution.length < 2) fail(name, 'structure', ex);
       for (const t of allStrings(ex)) {
         if (/undefined|NaN|\[object|Infinity|null/.test(t)) fail(name, 'bad text: ' + t, ex);
