@@ -117,12 +117,12 @@ require('fs').mkdirSync(OUT, { recursive: true });
     if (!/כמספר מעורב/.test(await fb()) || !(await page.$('.fb.bad'))) errors.push('mixed rule message: ' + await fb());
     await page.screenshot({ path: `${OUT}/rule-mixed.png` });
   }
-  // ד. טעות נפוצה: חיבור המכנים
+  // ד. טעות נפוצה: חיבור המכנים (או חיסור שלהם, בתרגיל חיסור)
   i = await findQ('fractions-2', 3, x => x.kind === 'input' && x.known.length > 0);
   if (!i) errors.push('no known-mistake question');
   else {
     await page.fill('input.ans', i.known[0]); await page.click('[data-a="check"]');
-    if (!/לא מחברים את המכנים/.test(await fb())) errors.push('known mistake message: ' + await fb());
+    if (!/לא (מחברים|מחסרים) את המכנים/.test(await fb())) errors.push('known mistake message: ' + await fb());
     await page.screenshot({ path: `${OUT}/rule-known.png` });
   }
 

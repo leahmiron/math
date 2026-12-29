@@ -540,7 +540,7 @@ function balance(level, ctx = {}) {
     });
   }
   return make({
-    visual, label: `${v} =`, suffix: 'ק״ג', answer: Q.of(y),
+    visual, label: `${v} =`, suffix: 'ק״ג', noMinus: true, answer: Q.of(y),
     prompt: `${legend} המשוואה של המאזניים היא:\n$${L} = ${R}$\nכמה שוקלת קופסה אחת?`,
     known: slips(y, [
       ...(big - small > 1 ? [{ v: sSmall - sBig, msg: `זה המשקל של ${boxes(big - small)} ביחד. כמה שוקלת קופסה אחת?` }] : []),

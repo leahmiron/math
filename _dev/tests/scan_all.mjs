@@ -1,5 +1,5 @@
 // סורק את כל היחידות: שורות עם תרגיל באמצע משפט, או עם כמה תרגילים בשורה אחת. בודק גם שלמספרים של נקודה קוראים "קואורדינטות" ולא "שיעורים",
-// שאותו קטע של סרטון לא מופיע פעמיים, ושהתגובות אחרי טעות נפוצה (known) הן משפטים רגילים
+// שאותו קטע של סרטון לא מופיע פעמיים, שהתגובות אחרי טעות נפוצה (known) הן משפטים רגילים, ושליד כל תיבת תשובה כתוב משהו
 import { readFileSync } from 'node:fs';
 import { UNITS } from '../../units.js';
 const only = process.argv[2] || '';
@@ -38,6 +38,7 @@ for (const u of UNITS) {
     for (let i = 0; i < 250; i++) {
       const ex = fn(lv, { i: i % 10, bag });
       scan(`${u.id}/${g} prompt`, ex.prompt);
+      if (ex.kind !== 'choice' && !ex.label && !ex.boxes && !ex.ineq && !ex.grid) hits.set(`${u.id}/${g} label | בלי תווית`, ex.prompt.slice(0, 150)); // תיבה בלי תווית עומדת לבד בצד שמאל
       for (const h of ex.hints) scan(`${u.id}/${g} hint`, h);
       for (const k of ex.known || []) { word(`${u.id}/${g} known`, k.msg || ''); reply(`${u.id}/${g} known`, k.msg); }
       for (const st of ex.solution) { scan(`${u.id}/${g} sol`, st.t); scan(`${u.id}/${g} ok`, st.ok); }

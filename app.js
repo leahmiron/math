@@ -328,7 +328,7 @@ function stepItem(u, s, i, nx) {
   return `<li class="step ${cls}"><a href="${stepHref(u, i)}">
     <span class="num" aria-hidden="true">${p.done ? '✓' : i + 1}</span>
     <span class="st-main"><span class="st-title">${esc(s.title)}</span>
-    <span class="st-meta">${s.video ? `סרטון ${s.video.dur} דק׳` : (s.lesson || []).some(b => b.svg) ? 'הסבר קצר עם ציורים' : 'הסבר קצר'} · עד ${u.practice.n} שאלות${p.best ? ` · התוצאה הכי טובה: ${p.best} מתוך ${p.of || u.practice.n}` : ''}</span></span>
+    <span class="st-meta">${s.video ? `סרטון ${s.video.dur} דק׳` : (s.lesson || []).some(b => b.svg) ? 'הסבר קצר עם ציורים' : 'הסבר קצר'}${NB}· עד ${u.practice.n} שאלות${p.best ? `${NB}· התוצאה הכי טובה: ${p.best} מתוך ${p.of || u.practice.n}` : ''}</span></span>
     ${chip ? `<span class="chip">${chip}</span>` : ''}
   </a></li>`;
 }
@@ -337,7 +337,7 @@ function testCard(u) {
   return `<a class="test-card ${t.done ? 'done' : ''}" href="${testHref(u)}">
     <span class="num" aria-hidden="true">${t.done ? '✓' : '★'}</span>
     <span class="st-main"><span class="st-title">${u.test.title}</span>
-    <span class="st-meta">${u.test.n} שאלות מכל השלבים. כדי לעבור צריך ${u.test.pass} נכונות${t.best ? ` · התוצאה הכי טובה: ${t.best} מתוך ${u.test.n}` : ''}</span></span>
+    <span class="st-meta">${u.test.n} שאלות מכל השלבים. כדי לעבור צריך ${u.test.pass} נכונות${t.best ? `${NB}· התוצאה הכי טובה: ${t.best} מתוך ${u.test.n}` : ''}</span></span>
     ${t.done ? '<span class="chip">עבר ✓</span>' : ''}
   </a>`;
 }
