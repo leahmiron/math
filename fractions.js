@@ -187,7 +187,7 @@ function numDen(level, ctx = {}) {
     const d = rnd(2, 12), n = rnd(1, d - 1), askNum = Math.random() < 0.5;
     return inp({
       prompt: `מה ה${askNum ? 'מונה' : 'מכנה'} של השבר $${fr(n, d)}$?`, label: askNum ? 'המונה:' : 'המכנה:', answer: askNum ? n : d, check: { val: String(askNum ? n : d) },
-      hints: [askNum ? 'המונה הוא המספר שמעל קו השבר.' : 'המכנה הוא המספר שמתחת לקו השבר.'],
+      hints: [askNum ? 'המונה הוא המספר שמעל קו השבר.' : 'המכנה הוא המספר שמתחת לקו השבר.', 'למשל, בשבר ${3/4}$ המונה הוא $3$, והמכנה הוא $4$.'],
       solution: [{ m: fr(n, d) }, { t: `המונה (המספר שמעל הקו) הוא $${n}$, והמכנה (המספר שמתחת לקו) הוא $${d}$.` }, { t: `לכן ה${askNum ? 'מונה' : 'מכנה'} הוא $${askNum ? n : d}$.` }],
     });
   }
@@ -241,7 +241,7 @@ function numDen(level, ctx = {}) {
   const { choices, correct } = choose(right, shuffle([askDen ? 'כמה חלקים מהעוגה נאכלו' : 'לכמה חלקים שווים חילקו את העוגה', 'כמה חלקים מהעוגה נשארו', 'כמה עוגות יש']));
   return cho({
     prompt: `דנה אכלה $${fr(n, d)}$ מהעוגה. מה אומר ה${askDen ? 'מכנה' : 'מונה'}, $${askDen ? d : n}$?`, choices, correct, check: { words: true },
-    hints: [askDen ? 'המכנה הוא המספר שמתחת לקו השבר: לכמה חלקים שווים חילקו את השלם.' : 'המונה הוא המספר שמעל קו השבר: כמה חלקים לקחו.'],
+    hints: [askDen ? 'המכנה הוא המספר שמתחת לקו השבר: לכמה חלקים שווים חילקו את השלם.' : 'המונה הוא המספר שמעל קו השבר: כמה חלקים לקחו.', askDen ? 'כאן השלם הוא העוגה. לכמה חלקים שווים חילקו אותה?' : 'כאן השלם הוא העוגה, ו"לקחו" זה "אכלו". כמה חלקים נאכלו?'],
     solution: [{ t: `בשבר $${fr(n, d)}$ המכנה ($${d}$) הוא מספר החלקים השווים שהעוגה חולקה להם, והמונה ($${n}$) הוא מספר החלקים שנאכלו.` }, { t: `לכן ה${askDen ? 'מכנה' : 'מונה'} אומר: ${right}.` }],
   });
 }
@@ -317,7 +317,7 @@ function equiv(level, ctx = {}) {
     const [a, b] = base(), k = rnd(2, 9);
     return inp({
       prompt: `כפלו את המונה ואת המכנה של $${fr(a, b)}$ באותו מספר, וקיבלו $${fr(a * k, b * k)}$. באיזה מספר כפלו?`, answer: k, check: { val: `${b * k}/${b}`, noEnd: true },
-      hints: [`במה כופלים את $${b}$ כדי לקבל $${b * k}$?`, `$${b} * ${k} = ${b * k}$`],
+      hints: [`במה כופלים את $${b}$ כדי לקבל $${b * k}$?`, `מנסים לכפול ב־$${k}$:\n$${b} * ${k} = ${b * k}$`],
       solution: [{ m: `${b} * ${k} = ${b * k}` }, { m: `${a} * ${k} = ${a * k}` }, { t: `כפלו ב־$${k}$.` }],
     });
   }
@@ -341,7 +341,7 @@ function simplify(level, ctx = {}) {
     const A = a * k, B = b * k;
     return inp({
       prompt: `מהו המספר הגדול ביותר שנכנס (בלי שארית) גם ב־$${A}$ וגם ב־$${B}$?`, answer: k, check: { val: String(gcd(A, B)), noEnd: true },
-      hints: [`רושמים את המספרים שנכנסים ב־$${A}$, ובודקים מי מהם נכנס גם ב־$${B}$.`, `$${A} = ${a} * ${k}$\n$${B} = ${b} * ${k}$`],
+      hints: [`רושמים את המספרים שנכנסים ב־$${A}$, ובודקים מי מהם נכנס גם ב־$${B}$.`, `מנסים את $${k}$:\n$${A} = ${a} * ${k}$\n$${B} = ${b} * ${k}$`],
       solution: [{ m: `${A} = ${a} * ${k}` }, { m: `${B} = ${b} * ${k}` }, { t: `ל־$${a}$ ול־$${b}$ אין מספר משותף שנכנס בשניהם (חוץ מ־$1$), ולכן המספר הגדול ביותר שנכנס בשניהם הוא $${k}$.` }],
     });
   }
@@ -440,7 +440,7 @@ function compare(level, ctx = {}) {
     const choices = shuffle(arr.map(e => e[0]));
     return cho({
       prompt: 'איזה שבר הכי גדול?', choices, correct: choices.indexOf(max[0]), choiceMath: true, check: { max: true },
-      hints: [`אפשר לכתוב את כל השברים עם המכנה $${d}$, ואז להשוות את המונים.`],
+      hints: [`אפשר לכתוב את כל השברים עם המכנה $${d}$, ואז להשוות את המונים.`, 'כשהמכנים שווים, השבר עם המונה הגדול ביותר הוא הגדול ביותר.'],
       solution: [{ t: `כותבים את כל השברים עם המכנה $${d}$:` }, ...toDen(arr, d), { t: `המונה הגדול ביותר הוא $${max[1].n * (d / max[1].d)}$, ולכן השבר הכי גדול הוא $${max[0]}$.` }],
     });
   }
@@ -513,7 +513,7 @@ function toImproper(level, ctx = {}) {
     const { choices, correct } = choose(right, shuffle([fr(w * d + n, d), fr(n, d), String(w + 1), fr(w, d + 1)]));
     return cho({
       prompt: 'איזה מהמספרים הוא מספר מעורב?', choices, correct, choiceMath: true, check: { isMixed: true },
-      hints: ['מספר מעורב הוא מספר שלם ושבר יחד, כמו שתיים וחצי.'],
+      hints: ['מספר מעורב הוא מספר שלם ושבר יחד, כמו שתיים וחצי.', 'חפשו מספר שכתוב בו קודם מספר שלם, ומיד אחריו שבר.'],
       solution: [{ t: `$${right}$ הוא מספר שלם ($${w}$) ועוד שבר ($${fr(n, d)}$): זה מספר מעורב.` }],
     });
   }
@@ -529,7 +529,7 @@ function toImproper(level, ctx = {}) {
   if (t === 'num') {
     return inp({
       prompt: `כותבים את $${mixed(w, n, d)}$ כשבר מדומה עם המכנה $${d}$. מה יהיה המונה?`, label: 'המונה:', answer: N, check: { val: `(${w}+${n}/${d})*${d}`, noEnd: true },
-      hints: ['כופלים את המספר השלם במכנה, ומוסיפים את המונה.', `$${w} * ${d} + ${n}$`],
+      hints: ['כופלים את המספר השלם במכנה, ומוסיפים את המונה.', `מחשבים:\n$${w} * ${d} + ${n}$`],
       solution: sol,
     });
   }
@@ -537,14 +537,14 @@ function toImproper(level, ctx = {}) {
     const p = who();
     return inp({
       prompt: `ל${p.n} יש $${w}$ פיצות שלמות ועוד $${fr(n, d)}$ פיצה. כל פיצה חתוכה ל־$${d}$ משולשים שווים. כמה משולשים יש ל${p.n}?`, label: 'משולשים:', answer: N, check: { val: `(${w}+${n}/${d})*${d}` },
-      hints: [`בכל פיצה שלמה יש $${d}$ משולשים.`, `$${w} * ${d} + ${n}$`],
+      hints: [`בכל פיצה שלמה יש $${d}$ משולשים.`, `המשולשים של $${w}$ הפיצות השלמות, ועוד $${n}$ משולשים:\n$${w} * ${d} + ${n}$`],
       solution: [{ t: `בכל פיצה $${d}$ משולשים. כמה משולשים יש ב־$${w}$ פיצות שלמות, ועוד $${n}$ משולשים?` }, { m: `${w} * ${d} + ${n} = ${N}` }, { t: `כלומר $${mixed(w, n, d)} = ${fr(N, d)}$.` }],
     });
   }
   return inp({
     prompt: `כתבו את $${mixed(w, n, d)}$ כשבר מדומה.`, label: 'שבר מדומה:', answer: F(N, d), note: NOTE_IMPROPER, want: { form: 'improper' }, check: { val: `${w}+${n}/${d}` },
     ...(level === 1 ? { visual: wholes(N, d) } : {}),
-    hints: ['המכנה לא משתנה. את המונה מקבלים כך: כופלים את המספר השלם במכנה, ומוסיפים את המונה.', `$${w} * ${d} + ${n} = ${N}$`],
+    hints: ['המכנה לא משתנה. את המונה מקבלים כך: כופלים את המספר השלם במכנה, ומוסיפים את המונה.', `המונה של השבר המדומה:\n$${w} * ${d} + ${n} = ${N}$`],
     solution: sol,
   });
 }
@@ -558,7 +558,7 @@ function toMixed(level, ctx = {}) {
     const W = rnd(2, 9), D = rnd(2, 9);
     return inp({
       prompt: `השבר $${fr(W * D, D)}$ שווה למספר שלם. לאיזה?`, answer: W, check: { val: `${W * D}/${D}` },
-      hints: [`כמה פעמים $${D}$ נכנס ב־$${W * D}$?`],
+      hints: [`כמה פעמים $${D}$ נכנס ב־$${W * D}$?`, `זה תרגיל חילוק:\n$${W * D} : ${D}$`],
       solution: [{ t: `$${D}$ נכנס ב־$${W * D}$ בדיוק $${W}$ פעמים, בלי שארית ($${W} * ${D} = ${W * D}$):` }, { m: `${fr(W * D, D)} = ${W}` }],
     });
   }
@@ -567,7 +567,7 @@ function toMixed(level, ctx = {}) {
     const { choices, correct } = choose(right, shuffle([`בין $${w - 1}$ ל־$${w}$`, `בין $${w + 1}$ ל־$${w + 2}$`, `בין $${d}$ ל־$${d + 1}$`, `בין $${r}$ ל־$${r + 1}$`]));
     return cho({
       prompt: `בין אילו שני מספרים שלמים נמצא השבר $${fr(N, d)}$?`, choices, correct, check: { between: F(N, d) },
-      hints: [`כתבו את $${fr(N, d)}$ כמספר מעורב.`, `$${fr(N, d)} = ${mixed(w, r, d)}$`],
+      hints: [`כתבו את $${fr(N, d)}$ כמספר מעורב.`, `כמספר מעורב:\n$${fr(N, d)} = ${mixed(w, r, d)}$`],
       solution: [...sol, { t: `זה יותר מ־$${w}$ ופחות מ־$${w + 1}$.` }],
     });
   }
@@ -605,7 +605,7 @@ function ofQty(level, ctx = {}) {
   if (t === 'unit' || t === 'nonunit') {
     return inp({
       prompt: `כמה זה $${fr(a, b)}$ מ־$${T}$?`, ...(level === 1 && T <= 24 ? { visual: dotGroups(T, b, a) } : {}), answer: part, check: { val: `${a}/${b}*${T}` },
-      hints: [`$${fr(1, b)}$ מ־$${T}$: מחלקים את $${T}$ ל־$${b}$ חלקים שווים.`, `$${T} : ${b} = ${s}$${a > 1 ? `\nועכשיו לוקחים $${a}$ חלקים כאלה.` : ''}`],
+      hints: [`$${fr(1, b)}$ מ־$${T}$: מחלקים את $${T}$ ל־$${b}$ חלקים שווים.`, `כל חלק הוא:\n$${T} : ${b} = ${s}$${a > 1 ? `\nועכשיו לוקחים $${a}$ חלקים כאלה.` : ''}`],
       solution: [...core, { ok: `$${fr(a, b)}$ מ־$${T}$ זה $${part}$ ✓` }],
     });
   }
@@ -685,7 +685,7 @@ function sameDen(level, ctx = {}) {
     const a = rnd(1, d - 1);
     return inp({
       prompt: `חשבו:\n$1 - ${fr(a, d)}$`, answer: F(d - a, d), want: { simplest: 'nudge' }, check: { val: `1-${a}/${d}` },
-      hints: [`שלם אחד הוא $${fr(d, d)}$: כל $${d}$ החלקים.`, `$${fr(d, d)} - ${fr(a, d)}$`],
+      hints: [`שלם אחד הוא $${fr(d, d)}$: כל $${d}$ החלקים.`, `עכשיו המכנים שווים, ומחסרים:\n$${fr(d, d)} - ${fr(a, d)}$`],
       solution: [{ t: `שלם אחד הוא $${fr(d, d)}$. עכשיו המכנים שווים:` }, { m: `1 - ${fr(a, d)} = ${fr(d, d)} - ${fr(a, d)} = ${fr(d - a, d)}` }, ...tidy(d - a, d)],
     });
   }
@@ -697,7 +697,7 @@ function sameDen(level, ctx = {}) {
     prompt: `${p1.n} ${g(p1, 'אכל', 'אכלה')} $${fr(a, d)}$ מהפיצה, ו${p2.n} ${g(p2, 'אכל', 'אכלה')} $${fr(b, d)}$ מהפיצה. ${left ? 'איזה חלק מהפיצה נשאר?' : 'איזה חלק מהפיצה נאכל בסך הכול?'}`,
     answer: F(r, d), want: { simplest: 'nudge' }, check: { val: left ? `1-${a}/${d}-${b}/${d}` : `${a}/${d}+${b}/${d}` },
     known: left ? [{ v: F(a + b, d), msg: 'זה החלק שנאכל. השאלה היא כמה מהפיצה נשאר.' }] : [{ v: F(a + b, 2 * d), msg: SAME_DEN_MSG }],
-    hints: [`כמה נאכל בסך הכול?\n$${fr(a, d)} + ${fr(b, d)} = ${fr(a + b, d)}$`, ...(left ? [`הפיצה כולה היא $${fr(d, d)}$. כמה נשאר?`] : [])],
+    hints: [...(left ? [] : ['מחברים את שני החלקים שנאכלו. המכנים שווים, ולכן מחברים רק את המונים.']), `כמה נאכל בסך הכול?\n$${fr(a, d)} + ${fr(b, d)} = ${fr(a + b, d)}$`, ...(left ? [`הפיצה כולה היא $${fr(d, d)}$. כמה נשאר?`] : [])],
     solution: left
       ? [{ t: 'קודם מחשבים כמה נאכל:' }, { m: `${fr(a, d)} + ${fr(b, d)} = ${fr(a + b, d)}` }, { t: `הפיצה כולה היא $${fr(d, d)}$, ולכן נשאר:` }, { m: `${fr(d, d)} - ${fr(a + b, d)} = ${fr(r, d)}` }, ...tidy(r, d)]
       : opSol([a, b], ['+'], r),
@@ -797,7 +797,7 @@ function diffDen(level, ctx = {}) {
   }
   return inp({
     prompt: `חשבו:\n$${fr(a, b)} ${op} ${fr(c, d)}$`, answer: ans, want: { simplest: 'nudge' }, check: { val: `${a}/${b}${op}${c}/${d}` }, known,
-    hints: ['קודם כותבים את שני השברים עם אותו מכנה (מכנה משותף).', `המכנה המשותף הקטן ביותר של $${b}$ ו־$${d}$ הוא $${L}$.`, [b !== L ? `$${fr(a, b)} = ${fr(a * (L / b), L)}$` : '', d !== L ? `$${fr(c, d)} = ${fr(c * (L / d), L)}$` : ''].filter(Boolean).join('\n')],
+    hints: ['קודם כותבים את שני השברים עם אותו מכנה (מכנה משותף).', `המכנה המשותף הקטן ביותר של $${b}$ ו־$${d}$ הוא $${L}$.`, 'כותבים עם המכנה המשותף:\n' + [b !== L ? `$${fr(a, b)} = ${fr(a * (L / b), L)}$` : '', d !== L ? `$${fr(c, d)} = ${fr(c * (L / d), L)}$` : ''].filter(Boolean).join('\n')],
     solution: steps,
   });
 }
@@ -854,7 +854,7 @@ function mixedOps(level, ctx = {}) {
   }
   const base = { answer: ans, note: NOTE_MIXED, want: { simplest: 'nudge', mixedNudge: true }, check: { val: `(${w1}+${a}/${b})${op}(${w2}+${c}/${d})` } };
   const hints = borrowNeeded
-    ? [`$${fr(a, b)}$ קטן מ־$${fr(c, d)}$, ולכן אי אפשר לחסר את השברים לחוד. כדאי להפוך את שני המספרים לשברים מדומים.`, `$${A} = ${fr(w1 * b + a, b)}$\n$${C} = ${fr(w2 * d + c, d)}$`]
+    ? [`$${fr(a, b)}$ קטן מ־$${fr(c, d)}$, ולכן אי אפשר לחסר את השברים לחוד. כדאי להפוך את שני המספרים לשברים מדומים.`, `כשברים מדומים:\n$${A} = ${fr(w1 * b + a, b)}$\n$${C} = ${fr(w2 * d + c, d)}$`]
     : [`${isSub ? 'מחסרים' : 'מחברים'} את השלמים לחוד ואת השברים לחוד.`, b === d ? `השברים: $${fr(a, b)} ${op} ${fr(c, d)}$` : `לשברים צריך מכנה משותף: $${L}$.`];
   if (t === 'story') {
     const p = who(), q = who(p);
@@ -875,7 +875,7 @@ function wholeTimes(level, ctx = {}) {
     const b = rnd(2, 9), a = coprimeTo(b), T = b * rnd(2, level === 3 ? 12 : 6), first = Math.random() < 0.5;
     return inp({
       prompt: `חשבו:\n$${first ? `${fr(a, b)} * ${T}` : `${T} * ${fr(a, b)}`}$`, answer: F(a * T, b), want: { simplest: 'nudge' }, check: { val: `${a}/${b}*${T}` },
-      hints: [`$${fr(a, b)} * ${T}$ זה $${fr(a, b)}$ מ־$${T}$, כמו שלמדנו ב"שבר מכמות".`, `$${T} : ${b} = ${T / b}$${a > 1 ? `\nועכשיו לוקחים $${a}$ חלקים כאלה.` : ''}`],
+      hints: [`$${fr(a, b)} * ${T}$ זה $${fr(a, b)}$ מ־$${T}$, כמו שלמדנו ב"שבר מכמות".`, `כל חלק הוא:\n$${T} : ${b} = ${T / b}$${a > 1 ? `\nועכשיו לוקחים $${a}$ חלקים כאלה.` : ''}`],
       solution: [{ m: `${fr(a, b)} * ${T} = ${fr(`${a} * ${T}`, b)} = ${fr(a * T, b)} = ${(a * T) / b}` }, { t: 'או בדרך של שבר מכמות:' }, { m: `${T} : ${b} = ${T / b}` }, ...(a > 1 ? [{ m: `${a} * ${T / b} = ${(a * T) / b}` }] : [])],
     });
   }
@@ -883,7 +883,7 @@ function wholeTimes(level, ctx = {}) {
     const d = rnd(2, 6), n = coprimeTo(d), w = rnd(1, 4), k = rnd(2, 5), N = w * d + n;
     return inp({
       prompt: `חשבו:\n$${k} * ${mixed(w, n, d)}$`, answer: F(k * N, d), want: { simplest: 'nudge' }, check: { val: `${k}*(${w}+${n}/${d})` },
-      hints: [`קודם הופכים את $${mixed(w, n, d)}$ לשבר מדומה: $${fr(N, d)}$.`, `$${k} * ${fr(N, d)} = ${fr(k * N, d)}$`],
+      hints: [`קודם הופכים את $${mixed(w, n, d)}$ לשבר מדומה: $${fr(N, d)}$.`, `עכשיו כופלים:\n$${k} * ${fr(N, d)} = ${fr(k * N, d)}$`],
       solution: [{ t: 'הופכים את המספר המעורב לשבר מדומה:' }, { m: `${mixed(w, n, d)} = ${fr(N, d)}` }, ...timesSol(k, N, d), { t: 'דרך אחרת: כופלים לחוד את השלמים ואת השבר, ומחברים:' }, { m: `${k} * ${w} = ${k * w}` }, { m: `${k} * ${fr(n, d)} = ${fr(k * n, d)}` }, { m: `${k * w} + ${fr(k * n, d)} = ${MX(F(k * N, d))}` }],
     });
   }
@@ -924,7 +924,7 @@ function fracTimes(level, ctx = {}) {
     const k = pick([2, 2, 3, 4]), b = rnd(2, 9), a = coprimeTo(b), word = { 2: 'חצי', 3: 'שליש', 4: 'רבע' }[k];
     return inp({
       prompt: `כמה זה ${word} מ־$${fr(a, b)}$?`, answer: F(a, k * b), want: { simplest: 'nudge' }, check: { val: `${a}/${b}/${k}` },
-      hints: [`כדי למצוא ${word} ממספר, כופלים אותו ב־$${fr(1, k)}$.`, `$${fr(1, k)} * ${fr(a, b)}$`],
+      hints: [`כדי למצוא ${word} ממספר, כופלים אותו ב־$${fr(1, k)}$.`, `התרגיל הוא:\n$${fr(1, k)} * ${fr(a, b)}$`],
       solution: [{ t: `${word} מ־$${fr(a, b)}$ זה:` }, ...mulSol(1, k, a, b)],
     });
   }
@@ -932,7 +932,7 @@ function fracTimes(level, ctx = {}) {
     const d = rnd(2, 5), n = coprimeTo(d), w = rnd(1, 3), N = w * d + n, bb = rnd(2, 9), aa = coprimeTo(bb);
     return inp({
       prompt: `חשבו:\n$${mixed(w, n, d)} * ${fr(aa, bb)}$`, answer: F(N * aa, d * bb), want: { simplest: 'nudge' }, check: { val: `(${w}+${n}/${d})*${aa}/${bb}` },
-      hints: [`קודם הופכים את $${mixed(w, n, d)}$ לשבר מדומה: $${fr(N, d)}$.`, `$${fr(N, d)} * ${fr(aa, bb)}$`],
+      hints: [`קודם הופכים את $${mixed(w, n, d)}$ לשבר מדומה: $${fr(N, d)}$.`, `עכשיו כופלים:\n$${fr(N, d)} * ${fr(aa, bb)}$`],
       solution: [{ m: `${mixed(w, n, d)} = ${fr(N, d)}` }, ...mulSol(N, d, aa, bb)],
     });
   }
@@ -962,7 +962,7 @@ function fracTimes(level, ctx = {}) {
   }
   return inp({
     prompt: `חשבו:\n$${fr(a, b)} * ${fr(c, d)}$`, answer: F(a * c, b * d), want: { simplest: 'nudge' }, check: { val: `${a}/${b}*${c}/${d}` },
-    hints: ['כופלים מונה במונה ומכנה במכנה. בכפל לא צריך מכנה משותף.', `$${fr(`${a} * ${c}`, `${b} * ${d}`)}$`, ...(gcd(a, d) > 1 || gcd(c, b) > 1 ? ['אפשר לצמצם לפני שכופלים, ואז המספרים קטנים יותר.'] : [])],
+    hints: ['כופלים מונה במונה ומכנה במכנה. בכפל לא צריך מכנה משותף.', `כלומר:\n$${fr(`${a} * ${c}`, `${b} * ${d}`)}$`, ...(gcd(a, d) > 1 || gcd(c, b) > 1 ? ['אפשר לצמצם לפני שכופלים, ואז המספרים קטנים יותר.'] : [])],
     solution: mulSol(a, b, c, d),
   });
 }
@@ -984,7 +984,7 @@ function fracDiv(level, ctx = {}) {
       return inp({ prompt: `מה ההופכי של $${mixed(w, n, d)}$?`, answer: F(d, N), note: NOTE_FRAC, check: { val: `1/(${w}+${n}/${d})` }, hints: ['קודם כותבים את המספר המעורב כשבר מדומה.', `$${mixed(w, n, d)} = ${fr(N, d)}$\nעכשיו מחליפים בין המונה למכנה.`], solution: [{ t: 'כותבים את המספר המעורב כשבר מדומה:' }, { m: `${mixed(w, n, d)} = ${fr(N, d)}` }, { t: 'מחליפים בין המונה למכנה, וזה ההופכי:' }, { m: fr(d, N) }] });
     }
     const b = rnd(2, 12), a = coprimeTo(b);
-    return inp({ prompt: `מה ההופכי של $${fr(a, b)}$?`, answer: F(b, a), check: { val: `${b}/${a}` }, hints: ['כדי למצוא את ההופכי של שבר, מחליפים בין המונה למכנה.'], solution: [{ t: 'מחליפים בין המונה למכנה, וזה ההופכי:' }, { m: `${fr(a, b)} \u2192 ${fr(b, a)}` }, ...(a > 1 && b > a ? [{ t: `אפשר לכתוב את זה גם כמספר מעורב: $${MX(F(b, a))}$.` }] : []), { ok: `בדיקה: $${fr(a, b)} * ${fr(b, a)} = 1$ ✓` }] });
+    return inp({ prompt: `מה ההופכי של $${fr(a, b)}$?`, answer: F(b, a), check: { val: `${b}/${a}` }, hints: ['כדי למצוא את ההופכי של שבר, מחליפים בין המונה למכנה.', `המונה החדש הוא $${b}$. מה המכנה החדש?`], solution: [{ t: 'מחליפים בין המונה למכנה, וזה ההופכי:' }, { m: `${fr(a, b)} \u2192 ${fr(b, a)}` }, ...(a > 1 && b > a ? [{ t: `אפשר לכתוב את זה גם כמספר מעורב: $${MX(F(b, a))}$.` }] : []), { ok: `בדיקה: $${fr(a, b)} * ${fr(b, a)} = 1$ ✓` }] });
   }
   if (t === 'wholeByUnit') {
     const d = rnd(2, level === 1 ? 4 : 8), k = rnd(2, level === 1 ? 3 : 6);
@@ -999,7 +999,7 @@ function fracDiv(level, ctx = {}) {
     b = rnd(2, 9); a = coprimeTo(b); const k = rnd(2, 6);
     return inp({
       prompt: `חשבו:\n$${fr(a, b)} : ${k}$`, answer: F(a, b * k), want: { simplest: 'nudge' }, check: { val: `${a}/${b}/${k}` }, known: [{ v: F(a * k, b), msg: 'בחילוק לא כופלים במספר, אלא בהופכי שלו.' }],
-      hints: [`$${k}$ זה $${fr(k, 1)}$, וההופכי שלו הוא $${fr(1, k)}$.`, `$${fr(a, b)} * ${fr(1, k)}$`],
+      hints: [`$${k}$ זה $${fr(k, 1)}$, וההופכי שלו הוא $${fr(1, k)}$.`, `כופלים בהופכי:\n$${fr(a, b)} * ${fr(1, k)}$`],
       solution: [{ m: `${k} = ${fr(k, 1)}` }, ...divSol(a, b, k, 1)],
     });
   }
@@ -1012,13 +1012,13 @@ function fracDiv(level, ctx = {}) {
       return inp({
         prompt: juice ? `בסיר יש $${K}$ ליטר מיץ. ממלאים ממנו בקבוקים של $${fr(c, d)}$ ליטר. כמה בקבוקים אפשר למלא?` : `חבל באורך $${K}$ מטר חותכים לחתיכות של $${fr(c, d)}$ מטר. כמה חתיכות יוצאות?`,
         label: juice ? 'בקבוקים:' : 'חתיכות:', answer: ansS, want: { simplest: 'nudge' }, check: { val: `${K}/(${c}/${d})` }, known: noFlip(K, 1, c, d),
-        hints: [`זה התרגיל $${K} : ${fr(c, d)}$: כמה פעמים $${fr(c, d)}$ נכנס ב־$${K}$?`, `$${K} : ${fr(c, d)} = ${K} * ${fr(d, c)}$`],
+        hints: [`זה התרגיל $${K} : ${fr(c, d)}$: כמה פעמים $${fr(c, d)}$ נכנס ב־$${K}$?`, `במקום לחלק, כופלים בהופכי:\n$${K} : ${fr(c, d)} = ${K} * ${fr(d, c)}$`],
         solution: [{ t: `בודקים כמה פעמים $${fr(c, d)}$ נכנס ב־$${K}$:` }, { m: `${K} : ${fr(c, d)}` }, ...divSol(K, 1, c, d).map(s => (s.m ? { m: s.m.replaceAll(fr(K, 1), String(K)) } : s))],
       });
     }
     return inp({
       prompt: `חשבו:\n$${k} : ${fr(c, d)}$`, answer: F(k * d, c), want: { simplest: 'nudge' }, check: { val: `${k}/(${c}/${d})` }, known: noFlip(k, 1, c, d),
-      hints: [RECIP, `$${k} * ${fr(d, c)}$`],
+      hints: [RECIP, `כופלים בהופכי:\n$${k} * ${fr(d, c)}$`],
       solution: [{ m: `${k} = ${fr(k, 1)}` }, ...divSol(k, 1, c, d)],
     });
   }
@@ -1034,7 +1034,7 @@ function fracDiv(level, ctx = {}) {
   do { b = rnd(2, 9); d = rnd(2, 9); a = coprimeTo(b); c = coprimeTo(d); } while (F(a, b).eq(F(c, d)));
   return inp({
     prompt: `חשבו:\n$${fr(a, b)} : ${fr(c, d)}$`, answer: F(a * d, b * c), want: { simplest: 'nudge' }, check: { val: `(${a}/${b})/(${c}/${d})` }, known: noFlip(a, b, c, d),
-    hints: [RECIP, `ההופכי של $${fr(c, d)}$ הוא $${fr(d, c)}$.`, `$${fr(a, b)} * ${fr(d, c)}$`],
+    hints: [RECIP, `ההופכי של $${fr(c, d)}$ הוא $${fr(d, c)}$.`, `כופלים בהופכי:\n$${fr(a, b)} * ${fr(d, c)}$`],
     solution: divSol(a, b, c, d),
   });
 }
