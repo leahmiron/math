@@ -76,7 +76,7 @@ export function tableQ({ head = ['$x$', '$y$'], rows, boxes, ...o }) { // טבל
 }
 export function ratioQ({ boxes, ...o }) { // תשובה שהיא יחס: answer: [2, 3]. names: של מי כל מספר. lowest: מצומצם עד הסוף
   const a = new Ratio(o.answer);
-  return make({ ...o, label: '', boxes: { layout: 'ratio', noMinus: true, ...boxes }, answer: a, known: knownOf(o.known, a) });
+  return make({ ...o, label: '', boxes: { layout: 'ratio', noMinus: true, wide: o.answer.length === 2 && o.answer.some(v => v >= 1000), ...boxes }, answer: a, known: knownOf(o.known, a) });
 }
 export function gridQ({ view, mode = 'point', pts, line, ...o }) { // מסמנים במערכת הצירים view: נקודה אחת, כל הנקודות pts, או שתי נקודות על הישר line
   const a = new Marks(mode, pts, line);

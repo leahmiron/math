@@ -83,7 +83,7 @@ function boxesWidget(ex, rich) {
       : B.layout === 'words'
       ? `<div class="ans-row" dir="rtl"><span class="nbox">${B.words.map((w, k) => `<span class="lab">${w}</span>${cell(names[k])}`).join('')}</span>${keys}</div>`
       : B.layout === 'ratio'
-      ? `<div class="ans-row" dir="rtl"><span class="lab">${B.label || 'היחס:'}</span><span class="nbox" dir="ltr">${ex.answer.vals.map((_, k) => cell(`המספר ${NTH[k]} ביחס`)).join(lab(':'))}</span>${keys}</div>`
+      ? `<div class="ans-row" dir="rtl"><span class="lab">${B.label || 'היחס:'}</span><span class="nbox ratio" dir="ltr">${ex.answer.vals.map((_, k) => cell(`המספר ${NTH[k]} ביחס`)).join(lab(':'))}</span>${keys}</div>`
       : `<div class="scroll"><table class="tbl xy fill" dir="ltr"><thead><tr>${B.head.map(h => `<th scope="col">${rich(h)}</th>`).join('')}</tr></thead><tbody>${B.rows.map(r => `<tr>${r.map((c, j) => (c == null ? `<td>${cell([B.head[j], r.find(x => x != null)].filter(Boolean).join(', בשורה ').replace(/\$/g, ''))}</td>` : `<td>${rich(c)}</td>`)).join('')}</tr>`).join('')}</tbody></table></div>${keys ? `<div class="ans-row" dir="rtl">${keys}</div>` : ''}`;
   let list = [], last = null;
   return {

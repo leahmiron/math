@@ -518,7 +518,10 @@ main.wrap { padding-top: 26px; padding-bottom: 40px; outline: none; }
 .nbox.pow .ans { margin-top: 24px; }
 .nbox.pow .ans + .ans { margin-top: 0; font-size: 18px; width: 3.8ch; padding: 5px 4px; }
 .ans.cell { width: 4.6ch; padding-inline: 6px; }
-.ans.cell.wide { width: 7.4ch; }
+.ans.cell.wide { width: 8.8ch; }
+.nbox.ratio { max-width: 100%; }
+.nbox.ratio .ans { min-width: 4.6ch; }
+@supports (field-sizing: content) { .nbox.ratio .ans { field-sizing: content; width: auto; } .nbox.ratio .ans.wide { min-width: 6ch; } } /* יחס: התיבה מתרחבת למספר ארוך, כמו 1,000,000 */
 .ans.bad { border-color: var(--bad); background: var(--bad-soft); }
 .tbl.xy { font-size: 19px; }
 .tbl.xy th, .tbl.xy td { padding: 5px 20px; }
