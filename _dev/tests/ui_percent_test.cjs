@@ -118,9 +118,9 @@ require('fs').mkdirSync(OUT, { recursive: true });
         if (keys.includes('-')) errors.push(`${u} step ${s}: minus key shown`);
         if (i.want.form === 'dec' && (!keys.includes('.') || keys.includes('/'))) errors.push(`${u} step ${s}: keys ${keys.join(' ')}`);
         if (i.want.simplest && (!keys.includes('/') || keys.includes('.'))) errors.push(`${u} step ${s}: fraction keys ${keys.join(' ')}`);
-        const box = await page.$eval('input.ans', e => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, y: r.top + r.height / 2 }; });
+        await page.evaluate(() => Promise.all(document.getAnimations().map(a => a.finished.catch(() => {})))); // השאלה מפסיקה לזוז לפני שמודדים
+        const [box, sign] = await page.evaluate(() => ['input.ans', '.suffix.pct'].map(q => { const e = document.querySelector(q), r = e && e.getBoundingClientRect(); return r && { l: r.left, r: r.right, y: r.top + r.height / 2, t: e.textContent }; })); // שתי המדידות ביחד, כי הדף אולי עוד גולל
         if (i.pct) {
-          const sign = await page.$eval('.suffix.pct', e => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, y: r.top + r.height / 2, t: e.textContent }; }).catch(() => null);
           if (!sign || sign.t !== '%') errors.push(`${u} step ${s}: no % sign`);
           else if (sign.l < box.r - 1 || sign.l > box.r + 30 || Math.abs(sign.y - box.y) > 12) errors.push(`${u} step ${s}: % sign not right of the box ${JSON.stringify([sign, box])}`);
           if (!shotPct.done) { shotPct.done = true; await (await page.$('.qcard')).screenshot({ path: `${OUT}/04-pct-question.png` }); }

@@ -34,7 +34,7 @@ export const holds = (m, vars) => { const p = splitRel(m); if (!p) throw new Err
 /* ---------- הטקסט ---------- */
 const braceOk = m => !/[{}]/.test(m.replace(/\{[^{}]*\/[^{}]*\}/g, ''));
 export const mathParts = str => String(str).split('$').filter((_, i) => i % 2);
-const cells = st => (st.table ? [...st.table.head, ...st.table.rows.flat()] : []);
+const cells = st => (st.table ? [...st.table.head, ...st.table.rows.flat()] : st.frac || []);
 export const strings = ex => [ex.prompt, ex.label, ex.note, ...(ex.hints || []), ...(ex.choiceSvg ? [] : ex.choices || []), ...(ex.solution || []).flatMap(st => [st.t, st.m, st.ok, ...cells(st)]), ...(ex.boxes?.head || []), ...(ex.boxes?.rows || []).flat()].filter(v => v != null).map(String);
 export const maths = ex => [...strings(ex).flatMap(mathParts), ...(ex.solution || []).filter(s => s.m).map(s => s.m), ...(ex.choiceMath ? ex.choices : [])];
 const PLURAL = 'ריבועים|תלמידים|שאלות|עמודים|ילדים|שקלים|חלקים|סוכריות|פעמים|קילומטרים|מדבקות|כיסאות|נקודות|חבילות|קופסאות|שקיות|מחברות|עפרונות|שנים|שבועות|קלפים|חברים|כדורים|ליטרים|דקות|שעות|ימים|ארגזים|פרקים|אוטובוסים|כניסות|השקיות|משבצות|יחידות|צעדים|כרטיסים|חולצות|מטבעות|שוקולדים|מספריים';
@@ -44,6 +44,7 @@ const flipped = msg => /(^|[^\da-z\u2066])\d+\s*[-+\u2212·*:=<>≤≥]\s*[\da-z
 const BAD = /undefined|NaN|null|\[object|Infinity/;
 
 export function checkText(g, lv, ex) {
+  if (/מה נכון/.test(ex.prompt)) fail(g, lv, 'a vague question, ask directly', ex);
   for (const str of strings(ex)) {
     if (BAD.test(str)) { fail(g, lv, 'bad text: ' + str.slice(0, 160), ex); break; }
     if ((str.split('$').length - 1) % 2) { fail(g, lv, 'unbalanced $: ' + str.slice(0, 160), ex); break; }
@@ -140,7 +141,7 @@ export function readPlane(svg) {
   for (const t of tags) if (points.length) { const p = points.reduce((b, q) => (gap(t, [q.px, q.py]) < gap(t, [b.px, b.py]) ? q : b)); if (gap(t, [p.px, p.py]) < 16) { if (p.tag) throw new Error('two names for one point'); p.tag = t.s; t.used = 1; } }
   const ltags = T.filter(t => /^pl-ltag/.test(t.cls)), seg = (t, [[a, b], [c, d]]) => { const [cx, cy] = mid(t), L = (c - a) ** 2 + (d - b) ** 2, k = Math.max(0, Math.min(1, ((cx - a) * (c - a) + (cy - b) * (d - b)) / L)); return Math.hypot(cx - a - k * (c - a), cy - b - k * (d - b)); };
   const all = [...polys.map(p => ({ o: p, d: t => Math.min(...p.raw.slice(1).map((q, i) => seg(t, [p.raw[i], q]))) })), ...lines.map(l => ({ o: l, d: t => seg(t, l.raw) }))];
-  for (const t of ltags) { const n = all.reduce((b, q) => (q.d(t) < b.d(t) ? q : b)); if (n.o.tag) throw new Error('two names for one line'); n.o.tag = t.s; }
+  for (const t of ltags) { const d = Math.min(...all.map(q => q.d(t))), c = all.filter(q => q.d(t) < d + 0.5), n = c.find(q => !q.o.tag); if (!n) throw new Error('two names for one line'); n.o.tag = t.s; } // שני ישרים באותו מקום: שם לכל אחד
   const parts = tags.filter(t => !t.used && /^[א-ה]$/.test(t.s)).map(t => { const p = polys[0], ds = p.raw.slice(1).map((q, i) => seg(t, [p.raw[i], q])); return { name: t.s, k: ds.indexOf(Math.min(...ds)) }; });
   if (tags.some(t => !t.used && !/^[א-ה]$/.test(t.s))) throw new Error('a name far from its point');
   // הדרך בין שתי נקודות: ההתחלה, הסוף, והמספרים שליד החצים
@@ -153,7 +154,7 @@ export function readSteps(svg) {
   const T = [...svg.matchAll(/<text class="([^"]+)"[^>]*>(.*?)<\/text>/g)].map(m => [m[1], +plain(m[2])]), of = c => T.filter(t => t[0] === c).map(t => t[1]), v = of('fn-n');
   return { rows: v.filter((_, i) => i % 2 === 0).map((x, i) => [x, v[2 * i + 1]]), dx: of('pl-wtag'), dy: of('pl-wtag alt') };
 }
-// הציורים בפתרון ובהסבר: המספרים שליד החצים, והשיעורים שליד הנקודות, נכונים
+// הציורים בפתרון ובהסבר: המספרים שליד החצים, והקואורדינטות שליד הנקודות, נכונות
 // תוויות שמסתירות זו את זו בציור של מערכת צירים. m: בכמה פיקסלים מותר להן לגעת
 export function hiddenTags(svg, m = 3) {
   const all = [...svg.matchAll(/<text class="(pl-[a-z]+)([^"]*)" x="([-\d.]+)" y="([-\d.]+)" text-anchor="(\w+)">(.*?)<\/text>/g)].map(([, cls, more, x, y, a, s]) => {
@@ -171,6 +172,17 @@ export function picSlips(svg) {
   const R = readPlane(svg), W = R.walk, on = ([x, y]) => R.lines.some(l => (l.at != null ? close(l.at, x) : Math.abs(l.m * x + l.b - y) < 0.12));
   if (W && W.tags.length) { const d = [W.to[0] - W.from[0], W.to[1] - W.from[1]].filter((v, i) => !i || v); if (d.length !== W.tags.length || d.some((v, i) => !close(v, W.tags[i]))) out.push(`arrows ${W.tags} for a walk of ${d}`); if (R.lines.length && !(on(W.from) && on(W.to))) out.push('the arrows do not start and end on the line'); }
   for (const p of R.points) if (p.tag && /^\(-?[\d.]+, -?[\d.]+\)$/.test(p.tag) && !num2(readPts(p.tag)[0], [p.x, p.y])) out.push(`${p.tag} is drawn at ${p.x}, ${p.y}`);
+  return out;
+}
+// כל נקודה נמצאת בתוך הציור שלה: גם הנקודות שמצוירות, וגם הנקודות שכתובות ממש לפני הציור
+export function outSlips(blocks) {
+  const out = [];
+  blocks.forEach((b, i) => {
+    const box = b.svg && /class="pl-g"/.test(b.svg) && b.svg.match(/class="pl-bg" x="([-\d.]+)" y="([-\d.]+)" width="([\d.]+)" height="([\d.]+)"/); if (!box) return;
+    const [l, t, w, h] = box.slice(1).map(Number), R = readPlane(b.svg), [x0, x1, y0, y1] = [R.X.f(l), R.X.f(l + w), R.Y.f(t + h), R.Y.f(t)], away = ([x, y]) => x < x0 - 0.05 || x > x1 + 0.05 || y < y0 - 0.05 || y > y1 + 0.05, say = (i && (blocks[i - 1].t || blocks[i - 1].m)) || '';
+    for (const p of R.points) if (away([p.x, p.y])) out.push(`the point ${p.x}, ${p.y} is drawn outside the grid`);
+    for (const p of readPts(say)) if (away(p)) out.push(`(${p.join(', ')}) is written before a picture that does not reach it`);
+  });
   return out;
 }
 // שורות של פתרון משוואה: לשתי שורות שבאות זו אחרי זו, עם אותה אות אחת, יש אותו פתרון
@@ -230,15 +242,15 @@ export function checkBoxesQ(g, lv, ex, want, { max = 200 } = {}) {
   if (ex.boxes.layout === 'table' && (ex.boxes.rows.flat().filter(c => c == null).length !== V.length || ex.boxes.rows.some(r => r.length !== ex.boxes.head.length))) fail(g, lv, 'the table does not fit the answer', ex);
 }
 
-/* ---------- תשובה שהיא ביטוי אחרי "y =" ---------- */
-export function checkLineExpr(g, lv, ex, f) { // f(x): הערך הנכון
-  const own = ex.answerText || ex.answer.toText(), st = s => checkAnswer(ex, s);
-  if ([-3, -1, 0, 1, 2, 5].some(x => !close(ev(own, { x }), f(x)))) fail(g, lv, `answer ${own} is not the right line`, ex);
-  if (st(own).status !== 'correct' || st('y = ' + own).status !== 'correct') fail(g, lv, `own answer rejected ${own}: ${st(own).msg || ''} / ${st('y = ' + own).msg || ''}`, ex);
+/* ---------- תשובה שהיא ביטוי אחרי "y =" (או אחרי "x =") ---------- */
+export function checkLineExpr(g, lv, ex, f, { v = 'y', u = 'x' } = {}) { // f(x): הערך הנכון. v: האות שלבד, u: האות שבביטוי
+  const own = ex.answerText || ex.answer.toText(), st = s => checkAnswer(ex, s), full = `${v} = ${own}`;
+  if ([-3, -1, 0, 1, 2, 5].some(x => !close(ev(own, { [u]: x }), f(x)))) fail(g, lv, `answer ${own} is not the right line`, ex);
+  if (st(own).status !== 'correct' || st(full).status !== 'correct') fail(g, lv, `own answer rejected ${own}: ${st(own).msg || ''} / ${st(full).msg || ''}`, ex);
   if (st(own + ' + 1').status === 'correct' || st('').status !== 'format') fail(g, lv, 'wrong expression accepted', ex);
   wrongKnown(g, lv, ex, k => k.toText());
   const end = lastLine(ex), [l, r] = String(end).split('=');
-  if (l.trim() !== 'y' || [-2, 0, 3].some(x => !close(ev(r, { x }), f(x)))) fail(g, lv, `solution ends with ${end}, answer ${own}`, ex);
+  if (l.trim() !== v || [-2, 0, 3].some(x => !close(ev(r, { [u]: x }), f(x)))) fail(g, lv, `solution ends with ${end}, answer ${own}`, ex);
 }
 
 /* ---------- תשובות לבחירה ---------- */
@@ -291,7 +303,7 @@ export function checkLessons({ GEN, TEST_PLAN, UNIT }, line = () => true) {
     for (const b of s.lesson) {
       if ('svg' in b && badPic(b.svg)) fail('unit', 0, 'bad lesson picture in ' + s.title);
       if (b.table && b.table.rows.some(r => r.length !== b.table.head.length)) fail('unit', 0, 'table with uneven rows in ' + s.title);
-      if (!b.h && !b.t && !b.m && !b.svg && !b.ok && !b.table) fail('unit', 0, 'empty block in ' + s.title);
+      if (!b.h && !b.t && !b.m && !b.svg && !b.ok && !b.table && b.frac?.length !== 3) fail('unit', 0, 'empty block in ' + s.title);
     }
     for (const str of [s.about, ...s.lesson.flatMap(b => [b.h, b.t, b.ok, ...cells(b)])].filter(Boolean)) {
       if ((str.split('$').length - 1) % 2 || /undefined|  |־־|־ /.test(str)) fail('unit', 0, 'bad lesson text: ' + str);

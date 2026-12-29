@@ -2,7 +2,7 @@
 const { runUnitUI } = require('./lib_ui.cjs');
 runUnitUI({
   id: 'linear-1', title: 'הפונקציה הקווית', steps: 9, tips: ['#graphs-1', '#equations-1'],
-  video: { 1: ['JSuw0pTIzt4', '4:01'], 2: ['_WHNWVQIkHE', '2:21'], 3: ['GHOUVigW1lY', '3:21'], 4: ['MfvDDCZu6w4', '1:31'], 5: ['MfvDDCZu6w4', '1:29'], 6: ['_MzlWbvfcgk', '3:38'], 7: ['WLfIIS0NliE', '1:03'], 8: ['_G0e-Vjj01w', '3:48'], 9: ['CqcWpc45ggY', '5:30'] },
+  video: { 1: ['JSuw0pTIzt4', '4:01'], 2: ['_WHNWVQIkHE', '2:21'], 3: ['GHOUVigW1lY', '3:21'], 4: ['MfvDDCZu6w4', '1:31'], 5: ['MfvDDCZu6w4', '1:29'], 6: ['_MzlWbvfcgk', '3:38'], 7: ['WLfIIS0NliE', '1:03'], 8: ['_G0e-Vjj01w', '3:48'], 9: ['CqcWpc45ggY', '2:29'] },
   extra: async ({ page, mark, fillBoxes, fb, good, findQ, err, OUT }) => {
     const shot = async n => (await page.$('.qcard')).screenshot({ path: `${OUT}/${n}.png` }), check = () => page.click('[data-a="check"]');
     const says = async (re, why) => { if (!re.test(await fb())) err(`${why}: ${await fb()}`); };

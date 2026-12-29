@@ -114,7 +114,7 @@ function tiles(groups, { labels = false } = {}) {
   return svgw(x + 4, 8 + B + (labels ? 34 : 10), o.join(''), aria, 1.25);
 }
 // כרטיסים: האות מתחלפת במספר. tokens: ['3', '*', 'x', '+', '5'], sub: { x: 4 }
-function swapCards(tokens, sub) {
+export function swapCards(tokens, sub) {
   const o = [], isOp = t => ['+', '-', '*', '(', ')'].includes(t);
   let x = 10;
   for (const t of tokens) {

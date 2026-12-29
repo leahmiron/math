@@ -1,4 +1,4 @@
-// widgets.js · דרכים מיוחדות לענות: סימון נקודות במערכת צירים, וכמה תיבות ביחד (שיעורים של נקודה, או תאים בטבלה).
+// widgets.js · דרכים מיוחדות לענות: סימון נקודות במערכת צירים, וכמה תיבות ביחד (קואורדינטות של נקודה, או תאים בטבלה).
 // לכל אחת: html, bind(card, { enter, focus }), value() לבדיקה, fill() לפתרון, wrong(תוצאה) ו־lock().
 import { plane, geom } from './plane.js';
 
@@ -62,7 +62,7 @@ function gridWidget(ex) {
 }
 
 /* ---------- כמה תיבות ביחד ----------
-   ex.boxes: { layout: 'point' } שיעורים של נקודה, { layout: 'eqs', names: ['x', 'y'] } לכל אות תיבה,
+   ex.boxes: { layout: 'point' } קואורדינטות של נקודה, { layout: 'eqs', names: ['x', 'y'] } לכל אות תיבה,
    { layout: 'table', head, rows } טבלה. תא שהוא null הוא תיבה.  dot, slash: מקשים נוספים.  noMinus: בלי מקש מינוס */
 function boxesWidget(ex, rich) {
   const B = ex.boxes, KEY = { '-': ['−', 'מינוס'], '/': ['/', 'קו שבר'], '.': ['.', 'נקודה עשרונית'] };
@@ -72,9 +72,9 @@ function boxesWidget(ex, rich) {
   const lab = s => `<span class="lab">${rich(`$${s}$`)}</span>`;
   const ks = [B.noMinus ? '' : '-', B.slash ? '/' : '', B.dot ? '.' : ''].filter(Boolean), keys = ks.length ? `<span class="keys" dir="ltr">${ks.map(k => `<button type="button" class="key" data-k="${k}" aria-label="${KEY[k][1]}">${KEY[k][0]}</button>`).join('')}</span>` : '';
   const html = B.layout === 'point'
-    ? `<div class="ans-row" dir="rtl"><span class="nbox" dir="ltr">${lab('(')}${cell('שיעור ה־x')}${lab(',')}${cell('שיעור ה־y')}${lab(')')}</span>${keys}</div>`
+    ? `<div class="ans-row side" dir="ltr"><span class="nbox" dir="ltr">${lab('(')}${cell('קואורדינטת ה־x')}${lab(',')}${cell('קואורדינטת ה־y')}${lab(')')}</span>${keys}</div>`
     : B.layout === 'eqs'
-      ? `<div class="ans-row" dir="rtl"><span class="nbox" dir="ltr">${names.map(n => `${lab(`${n} =`)}${cell(`הערך של ${n}`)}`).join('<span class="gap"></span>')}</span>${keys}</div>`
+      ? `<div class="ans-row side" dir="ltr"><span class="nbox" dir="ltr">${names.map(n => `${lab(`${n} =`)}${cell(`הערך של ${n}`)}`).join('<span class="gap"></span>')}</span>${keys}</div>`
       : `<div class="scroll"><table class="tbl xy fill" dir="ltr"><thead><tr>${B.head.map(h => `<th scope="col">${rich(h)}</th>`).join('')}</tr></thead><tbody>${B.rows.map(r => `<tr>${r.map((c, j) => (c == null ? `<td>${cell(`${B.head[j].replace(/\$/g, '')}, בשורה ${r.find(x => x != null)?.replace(/\$/g, '') ?? ''}`)}</td>` : `<td>${rich(c)}</td>`)).join('')}</tr>`).join('')}</tbody></table></div>${keys ? `<div class="ans-row" dir="rtl">${keys}</div>` : ''}`;
   let list = [], last = null;
   return {

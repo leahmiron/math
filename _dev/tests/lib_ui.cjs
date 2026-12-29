@@ -46,7 +46,13 @@ exports.runUnitUI = async ({ id, title, steps, video, tips, extra = async () => 
   }
   // הנקודות שמסומנות עכשיו, לפי הציור
   const marked = p => p.evaluate(async () => { const { geom } = await import('/plane.js'), G = geom(window.__ex.grid.view); return [...document.querySelectorAll('.grid-box .pl-pt.me, .grid-box .pl-pt.bad')].map(c => { const [x, y] = [+c.getAttribute('cx'), +c.getAttribute('cy')]; return G.at(x, y).join(); }).sort(); });
-  const fillBoxes = async (p, vals) => { const l = await p.$$('input.cell'); if (l.length !== vals.length) err(`${l.length} boxes, ${vals.length} answers`); for (let k = 0; k < l.length; k++) await l[k].fill(vals[k]); };
+  const fillBoxes = async (p, vals) => {
+    const l = await p.$$('input.cell'); if (l.length !== vals.length) err(`${l.length} boxes, ${vals.length} answers`);
+    for (let t = 0; t < 3; t++) { // רגע אחרי שהשאלה מופיעה האתר מעביר את הסמן לתיבה הראשונה, ולכן מוודאים שכל מספר נכתב בתיבה שלו
+      for (let k = 0; k < l.length; k++) await l[k].fill(vals[k]);
+      if ((await p.$$eval('input.cell', c => c.map(x => x.value))).join() === vals.join()) return;
+    }
+  };
   // תשובה נכונה או שגויה, לפי סוג השאלה. סוגים חדשים: answerers[סוג](p, i, correct)
   const answerers = {
     choice: (p, i, ok) => p.click(`.choice[data-k="${ok ? i.correct : (i.correct + 1) % i.n}"]`),

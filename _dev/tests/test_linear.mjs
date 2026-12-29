@@ -1,13 +1,12 @@
 // בדיקה אוטומטית של היחידה "הפונקציה הקווית". התשובות מחושבות כאן מחדש, רק לפי מה שכתוב בשאלה ומה שרואים בציור ובטבלה.
 import { GEN, TEST_PLAN, UNIT } from '../../linear.js';
 import { plane } from '../../plane.js';
-import { N, only, run, finish, fail, ev, close, letters, mathParts, checkNumbers, checkNumber, checkChoiceList, checkGridQ, checkBoxesQ, checkLineExpr, readPlane, readRows, readPts, eqAt, picSlips, chainSlips } from './lib_check.mjs';
+import { N, only, run, finish, fail, ev, close, letters, mathParts, checkNumbers, checkNumber, checkChoiceList, checkGridQ, checkBoxesQ, checkLineExpr, readPlane, readRows, readPts, eqAt, picSlips, outSlips, chainSlips } from './lib_check.mjs';
 
 const seen = {}; // כמה פעמים נבדק כל סוג של שאלה
 const hit = k => { seen[k] = (seen[k] || 0) + 1; };
 const nums = s => mathParts(s).filter(m => /^-?[\d.]+$/.test(m)).map(Number);
 const eqs = s => mathParts(s).filter(m => /^y = /.test(m));
-const eqP = (p, q) => close(p[0], q[0]) && close(p[1], q[1]);
 const ask = ex => ex.prompt.split('\n').pop(); // השורה של השאלה
 const HE = ['א', 'ב', 'ג'];
 const frac = v => { for (const d of [1, 2, 3, 4]) { const n = Math.round(v * d); if (Math.abs(v - n / d) < 0.012) return n / d; } return v; }; // המספרים מהציור מעוגלים
@@ -69,7 +68,8 @@ function number(g, lv, ex) {
     const [a, b] = timed(p), m = two(a, b), f = through(m, a), down = /מתקצר|מתרוקנת/.test(p);
     if (!Number.isInteger(m) || down !== m < 0 || b[0] <= a[0]) bad('the story and the numbers do not fit');
     if (/בכל (דקה|שעה|יום|שבוע)\?$/.test(q)) { hit('rate story'); return Math.abs(m); }
-    if (/בהתחלה\?$|כשהדליקו אותו\?$/.test(q)) { hit('rate first'); return f(0); }
+    if (/עמוד/.test(p) || !/כבר היו |כבר היה |^שתלו |^הדליקו |^ניתקו /.test(p)) bad('the story does not say how it starts'); // ספר, למשל, מתחילים בעמוד הראשון
+    if (/כשפתחו את הברז\?$|כששתלו אותו\?$|כשהדליקו אותו\?$|כשניתקו את הטלפון\?$|לפני שהתחילה? (לחסוך|להוסיף)\?$/.test(q)) { hit('rate first'); return f(0); }
     hit('rate later');
     const t = count(q.match(/אחרי (.*)\?$/)[1]);
     if (t <= b[0] || f(t) <= 0) bad('a later time that does not make sense');
@@ -87,7 +87,6 @@ function number(g, lv, ex) {
   if (/^מה השיפוע של הישר הזה/.test(p)) { hit('coef slope'); return coefs(e)[0]; }
   if (/מה הערך של \$b\$\?$/.test(p)) { hit('write b'); const [a] = readPts(p), m = ev(e.match(/^y = (.*) \+ b$/)[1], { x: 1 }); return a[1] - m * a[0]; }
   if (/^שני הישרים האלה מקבילים/.test(p)) { hit('parallel m'); const [m, b] = coefs(e), s = eqs(p)[1].match(/^y = mx ([+-]) (\d+)$/); if (!s || +(s[1] + s[2]) === b) bad('the second line'); return m; }
-  if (/יוצר משולש/.test(p)) { hit('cross area'); const [m, b] = coefs(e); return Math.abs((b * b) / m) / 2; }
   if (/^\$y = .*\nכאן \$y\$ הוא/.test(p)) { hit('cross story'); const [m, b] = coefs(e); if (m >= 0 || b <= 0) bad('the story does not run out'); return -b / m; }
   if (/^הגרף מראה את המחיר בשתי הצעות\. באיזה/.test(p)) { hit('offers meet'); const [A, B] = offersIn(ex.visual); return Math.round(((B[1] - A[1]) / (A[0] - B[0])) * 100) / 100; }
   const D = deals(p), of = s => D[/(הצעה|תחנה) ב/.test(s) ? 1 : 0];
@@ -103,8 +102,8 @@ function number(g, lv, ex) {
 // מה אומר כל משפט: 'per' הוא המספר שכופלים ב־x, ו־'first' הוא המספר שבלי x. נכתב כאן בנפרד, לפי קריאה של המשפטים
 const SAYS = [
   [/^כל (קילומטר|מתקן|כניסה) (עולה|עולות)/, 'per'], [/^הצמח גדל .* בכל שבוע$/, 'per'], [/ (חוסך|חוסכת) .* בכל שבוע$/, 'per'], [/^הנר מתקצר ב.* בכל שעה$/, 'per'],
-  [/^לפני שמתחילים לנסוע/, 'first'], [/בהתחלה היה/, 'first'], [/^בהתחלה היו/, 'first'], [/^הכניסה עולה/, 'first'], [/כשהדליקו אותו היה/, 'first'],
-  [/^הנסיעה היא של|כבר \$\d+\$ (שבועות|שעות)$|^אפשר לעלות על|^כבר השתמשו/, 'x'], [/^כל הנסיעה עולה|היום הוא|^היום יש|עולים ביחד|עכשיו הוא|^עכשיו נשארו/, 'y'],
+  [/^לפני שמתחילים לנסוע/, 'first'], [/^כששתלו את הצמח/, 'first'], [/^לפני שהתחילה? לחסוך/, 'first'], [/^בהתחלה היו/, 'first'], [/^הכניסה עולה/, 'first'], [/כשהדליקו אותו היה/, 'first'],
+  [/^הנסיעה היא של|^שתלו את הצמח לפני|כבר \$\d+\$ (שבועות|שעות)$|^אפשר לעלות על|^כבר השתמשו/, 'x'], [/^כל הנסיעה עולה|היום הוא|^היום יש|עולים ביחד|עכשיו הוא|^עכשיו נשארו/, 'y'],
 ];
 const meaning = s => { const l = SAYS.filter(([r]) => r.test(s)); if (l.length !== 1) throw new Error(`${l.length} meanings for the sentence: ${s}`); return l[0][1]; };
 function choice(g, lv, ex) {
@@ -124,14 +123,14 @@ function choice(g, lv, ex) {
     return pickOne('steepest', m.map(v => v === (/הגדול/.test(p) ? Math.max(...m) : Math.min(...m))));
   }
   if (/^איזה תרגיל נותן את השיפוע/.test(p)) { const m = two(...readPts(p)); return pickOne('expression', C.map(s => close(ev(s), m))); }
-  if (/^ישר עובר דרך הנקודות .* מה נכון\?$/.test(p)) { const [a, b] = readPts(p), i = a[0] === b[0] ? 3 : dir(two(a, b)); return pickOne(['up', 'down', 'flat', 'vertical'][i], C.map(s => (i === 3 ? /אין לישר הזה שיפוע/.test(s) : sign[i].test(s)))); }
+  if (/^ישר עובר דרך הנקודות .* מה אפשר לומר על השיפוע שלו\?$/.test(p)) { const [a, b] = readPts(p), i = a[0] === b[0] ? 3 : dir(two(a, b)); return pickOne(['up', 'down', 'flat', 'vertical'][i], C.map(s => (i === 3 ? /אין לישר הזה שיפוע/.test(s) : sign[i].test(s)))); }
   if (/איזו עוד נקודה נמצאת עליו/.test(p)) { const [a, b] = readPts(p), f = through(two(a, b), a); return pickOne('on the line', C.map(s => { const [t] = readPts(s); return close(f(t[0]), t[1]); })); }
-  if (/מה נכון לגבי החישוב/.test(p)) {
+  if (/האם יש בחישוב (שלו|שלה) טעות\? אם כן, מה הטעות\?$/.test(p)) {
     const [[x1, y1], [x2, y2]] = readPts(p), line = mathParts(p).find(m => /=/.test(m)), [l, r] = line.split(' = '), n = l.match(/^\{(-?\d+) ([+-]) \(?(-?\d+)\)?\/(-?\d+) ([+-]) \(?(-?\d+)\)?\}$/);
     if (!n || !close(ev(l), ev(r))) return bad('the shown calculation');
     const [u, v, s, t] = [n[1], n[3], n[4], n[6]].map(Number), is = (a, b, c, d) => u === a && v === b && s === c && t === d;
-    const say = [[/^החישוב נכון$/, is(y2, y1, x2, x1) && n[2] + n[5] === '--'], [/שיעורי ה־\$y\$ צריכים להיות למעלה/, is(x2, x1, y2, y1) && n[2] + n[5] === '--'], [/מאותה נקודה/, is(y2, y1, x1, x2) && n[2] + n[5] === '--'], [/לחסר, ולא לחבר/, n[2] + n[5] === '++']];
-    if (/^החישוב נכון$/.test(C[k]) !== close(ev(l), two([x1, y1], [x2, y2]))) bad('the result and the answer do not agree');
+    const say = [[/^אין טעות\. החישוב נכון$/, is(y2, y1, x2, x1) && n[2] + n[5] === '--'], [/את הערכים של \$x\$ למעלה, ואת הערכים של \$y\$ למטה$/, is(x2, x1, y2, y1) && n[2] + n[5] === '--'], [/מנקודה אחת למעלה, ומהנקודה השנייה למטה$/, is(y2, y1, x1, x2) && n[2] + n[5] === '--'], [/במקום לחסר$/, n[2] + n[5] === '++']];
+    if (/^אין טעות/.test(C[k]) !== close(ev(l), two([x1, y1], [x2, y2]))) bad('the result and the answer do not agree');
     return pickOne('check', C.map(c => say.find(([w]) => w.test(c))[1]));
   }
   if (/^איזה ישר מתאים למשוואה/.test(p)) { const [m, b] = coefs(E[0]); return pickOne('picture', C.map(s => { const l = lineOfPic(s); return close(slopeOf(l), m) && close(l.b, b); })); }
@@ -147,8 +146,8 @@ function choice(g, lv, ex) {
   if (/^איזה ישר חותך את ציר ה־\$x\$ בנקודה/.test(p)) { const [[x, y]] = readPts(p); if (y) bad('not on the x axis'); return pickOne('which', C.map(e => close(eqAt(e, x), 0))); }
   if (/^איזה ישר מקביל לישר הזה/.test(p)) { const [m, b] = coefs(E[0]); return pickOne('which', C.map(e => { const [n, c] = coefs(e); if (close(n, m) && close(c, b)) bad('the same line'); return close(n, m); })); }
   if (/איזה ישר מקביל לו\?$/.test(p)) { const [a, b] = readPts(p), m = two(a, b); return pickOne('by points', C.map(e => { const [n] = coefs(e); if (close(n, m) && close(eqAt(e, a[0]), a[1])) bad('the same line'); return close(n, m); })); }
-  if (/^מה נכון לגבי הישרים שבציור/.test(p)) { const R = readPlane(ex.visual), [a, b, c] = HE.map(h => slopeOf(R.lines.find(l => l.tag === h))), w = [close(a, b), close(a, c)]; hit(`parallel picture ${w[0] || w[1] ? 'yes' : 'none'}`); return pickOne('picture', C.map(s => (/לישר ב$/.test(s) ? w[0] : /לישר ג$/.test(s) ? w[1] : !w[0] && !w[1]))); }
-  if (/^מה נכון לגבי שני הישרים האלה/.test(p)) { const [[m, b], [n, c]] = E.map(coefs), i = !close(m, n) ? 1 : close(b, c) ? 2 : 0; hit(`parallel relation ${['parallel', 'meet', 'same'][i]}`); return pickOne('relation', C.map(s => [/מקבילים$/, /נפגשים בנקודה אחת$/, /של אותו ישר$/][i].test(s))); }
+  if (/^איזה ישר בציור מקביל לישר א\?$/.test(p)) { const R = readPlane(ex.visual), [a, b, c] = HE.map(h => slopeOf(R.lines.find(l => l.tag === h))), w = [close(a, b), close(a, c)]; hit(`parallel picture ${w[0] || w[1] ? 'yes' : 'none'}`); return pickOne('picture', C.map(s => (s === 'ישר ב' ? w[0] : s === 'ישר ג' ? w[1] : s === 'אף אחד מהם' && !w[0] && !w[1]))); }
+  if (/^האם שני הישרים האלה מקבילים\?/.test(p)) { const [[m, b], [n, c]] = E.map(coefs), i = !close(m, n) ? 1 : close(b, c) ? 2 : 0; hit(`parallel relation ${['parallel', 'meet', 'same'][i]}`); return pickOne('relation', C.map(s => [/^כן, הישרים מקבילים$/, /^לא, הישרים נפגשים בנקודה אחת$/, /^לא, שתי המשוואות הן של אותו ישר$/][i].test(s))); }
   // הצעות
   const cheap = (A, B, x) => (close(price(A, x), price(B, x)) ? 2 : price(A, x) < price(B, x) ? 0 : 1), names = [/^הצעה א$/, /^הצעה ב$/, /עולות אותו הדבר$/];
   if (/^הגרף מראה את המחיר בשתי הצעות\. איזו/.test(p)) { const [A, B] = offersIn(ex.visual), i = cheap(A, B, count(p)); return pickOne(`graph ${['a', 'b', 'same'][i]}`, C.map(s => names[i].test(s))); }
@@ -165,6 +164,7 @@ function choice(g, lv, ex) {
 function expression(g, lv, ex) {
   const p = ex.prompt, go = (name, f) => { hit(name); checkLineExpr(g, lv, ex, f); };
   if (/^כתבו את המשוואה של הישר שבציור/.test(p)) { const l = lineOfPic(ex.visual); return go('write picture', x => slopeOf(l) * x + l.b); }
+  if (/^ישר חותך את ציר ה־\$x\$ בנקודה .*, ואת ציר ה־\$y\$ בנקודה/.test(p)) { const [a, b] = readPts(p); if (a[1] || b[0] || !a[0] || !b[1]) fail(g, lv, 'a point that is not on its axis', ex); return go('cross both', through(two(a, b), a)); }
   if (/^השיפוע של ישר הוא/.test(p)) { const [a] = readPts(p); return go(/חותך את ציר ה־\$y\$/.test(p) ? 'write m and b' : 'write point', through(ev(mathParts(p)[0]), a)); }
   if (/^הנקודות שבטבלה/.test(p)) { const r = readRows(ex.visual), f = through(two(r[0], r[1]), r[0]); if (!onLine(r, f) || r.some(c => c[0] === 0)) fail(g, lv, 'the table is not a line, or shows b', ex); return go('write table', f); }
   if (/^כתבו את המשוואה של הישר שעובר דרך הנקודות/.test(p)) { const [a, b] = readPts(p); return go(a[1] === b[1] ? 'write flat, two points' : 'write two points', through(two(a, b), a)); }
@@ -176,10 +176,13 @@ function expression(g, lv, ex) {
   throw new Error('a question that the test does not know: ' + p);
 }
 
+// שיפוע וקצב כותבים בקו שבר, כמו בסרטונים
+const colon = b => b.m && / : /.test(b.m);
 run({ GEN, TEST_PLAN, UNIT }, (g, lv, ex) => {
   checkNumbers(g, lv, ex);
+  if (ex.solution.some(colon)) fail(g, lv, 'a division without a fraction bar', ex);
   for (const s of [ex.visual, ...(ex.choiceSvg ? ex.choices : []), ...ex.solution.map(b => b.svg)].filter(Boolean)) for (const w of picSlips(s)) fail(g, lv, w, ex);
-  for (const w of chainSlips(ex.solution)) fail(g, lv, w, ex);
+  for (const w of [...outSlips(ex.solution), ...chainSlips(ex.solution)]) fail(g, lv, w, ex);
   if (ex.kind === 'choice') return choice(g, lv, ex);
   if (ex.grid) return checkGridQ(g, lv, ex, gridAnswer(g, lv, ex), plane);
   if (ex.boxes) return checkBoxesQ(g, lv, ex, boxAnswer(g, lv, ex));
@@ -197,8 +200,9 @@ run({ GEN, TEST_PLAN, UNIT }, (g, lv, ex) => {
 let bad = 0;
 const no = m => { bad++; console.log('FAIL lesson: ' + m); };
 for (const s of UNIT.steps) {
-  for (const w of [...s.lesson.filter(b => b.svg).flatMap(b => picSlips(b.svg)), ...chainSlips(s.lesson)]) no(`${s.title}: ${w}`);
+  for (const w of [...s.lesson.filter(b => b.svg).flatMap(b => picSlips(b.svg)), ...outSlips(s.lesson), ...chainSlips(s.lesson)]) no(`${s.title}: ${w}`);
   s.lesson.forEach((b, i) => {
+    if (colon(b)) no(`${s.title}: a division without a fraction bar, ${b.m}`);
     if (b.m && /^y = /.test(b.m) && !letters(b.m.slice(3)).every(l => 'xmb'.includes(l))) no(`${s.title}: ${b.m}`);
     if (!b.svg || !/class="pl-g"/.test(b.svg)) return;
     // המשוואות של אותו חלק: אלה שלפני הציור, ואם אין כאלה, הראשונה שאחריו
@@ -216,7 +220,7 @@ const WANT = Object.entries({
   coef: ['meets y', 'picture', 'direction', 'slope', 'equation', 'meaning', 'signs'],
   draw: ['line', 'next', 'start', 'mistake', 'flat'],
   write: ['picture', 'm and b', 'point', 'b', 'table', 'two points', 'story', 'flat, two points', 'flat, one point'],
-  cross: ['rule', 'read', 'meets y', 'story', 'meets x', 'table', 'mark', 'area', 'which'],
+  cross: ['rule', 'read', 'meets y', 'story', 'meets x', 'table', 'mark', 'both', 'which'],
   parallel: ['which', 'm', 'picture none', 'picture', 'picture yes', 'relation meet', 'relation', 'write, on the axis', 'draw', 'relation parallel', 'write, any point', 'by points', 'relation same'],
   offers: ['meet', 'cost', 'graph same', 'cheaper a', 'graph a', 'cheaper b', 'cheaper same', 'graph b', 'equation', 'budget', 'even', 'save', 'taxis', 'when'],
 }).flatMap(([g, l]) => l.map(t => `${g} ${t}`));

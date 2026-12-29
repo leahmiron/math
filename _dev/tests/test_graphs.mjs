@@ -1,7 +1,7 @@
 // בדיקה אוטומטית של היחידה "מערכת צירים וגרפים". התשובות מחושבות כאן מחדש, רק לפי מה שכתוב בשאלה ומה שרואים בציור ובטבלה.
 import { GEN, TEST_PLAN, UNIT } from '../../graphs.js';
 import { plane } from '../../plane.js';
-import { N, only, run, finish, fail, ev, close, letters, mathParts, checkNumbers, checkNumber, checkChoiceList, checkGridQ, checkBoxesQ, checkLineExpr, readPlane, readRows, readPts, polyAt, eqAt } from './lib_check.mjs';
+import { N, only, run, finish, fail, ev, close, letters, mathParts, checkNumbers, checkNumber, checkChoiceList, checkGridQ, checkBoxesQ, checkLineExpr, readPlane, readRows, readPts, polyAt, eqAt, outSlips } from './lib_check.mjs';
 
 const seen = {}; // כמה פעמים נבדק כל סוג של שאלה
 const hit = k => { seen[k] = (seen[k] || 0) + 1; };
@@ -11,8 +11,8 @@ const eqP = (p, q) => close(p[0], q[0]) && close(p[1], q[1]);
 const ask = ex => ex.prompt.split('\n').pop(); // השורה של השאלה
 // "$3$ ימינה ו־$5$ למטה" -> [3, -5]
 const move = s => { const d = [0, 0]; for (const [, n, w] of s.matchAll(/\$(\d+)\$ (ימינה|שמאלה|למעלה|למטה)/g)) d[/ימינה|שמאלה/.test(w) ? 0 : 1] += /ימינה|למעלה/.test(w) ? +n : -n; return d; };
-// הזמן שכתוב במשפט: "בהתחלה", "אחרי שבועיים", "בשעה $8$"
-const time = s => (/בהתחלה/.test(s) ? 0 : /(שבוע|חודש) אחד|דקה אחת/.test(s) ? 1 : /שבועיים|חודשיים/.test(s) ? 2 : nums(s)[0]);
+// הזמן שכתוב במשפט: "בהתחלה", "כשהתחילו למדוד", "אחרי שבועיים", "בשעה $8$"
+const time = s => (/בהתחלה|כשהתחילו למדוד/.test(s) ? 0 : /(שבוע|חודש) אחד|דקה אחת/.test(s) ? 1 : /שבועיים|חודשיים/.test(s) ? 2 : nums(s)[0]);
 const line = (pts, x) => polyAt(pts, x);
 // כל המקומות שבהם הקו השבור בגובה y
 const meets = (pts, y) => { const out = []; for (let i = 1; i < pts.length; i++) { const [[a, b], [c, d]] = [pts[i - 1], pts[i]]; if (b === d) { if (b === y) out.push(NaN); continue; } const x = a + ((y - b) * (c - a)) / (d - b); if (x >= a - 1e-9 && x <= c + 1e-9 && !out.some(o => close(o, x))) out.push(x); } return out; };
@@ -38,7 +38,7 @@ function gridAnswer(g, lv, ex) {
 /* ---------- כמה תיבות ---------- */
 function boxAnswer(g, lv, ex) {
   const p = ex.prompt, B = ex.boxes, xs = B.layout === 'table' ? B.rows.filter(r => r[1] == null).map(r => +mathParts(r[0])[0]) : [];
-  if (/^מה השיעורים/.test(p)) { hit(g + ' read'); const q = readPlane(ex.visual).by(mathParts(p)[0]); return [q.x, q.y]; }
+  if (/^מהן הקואורדינטות/.test(p)) { hit(g + ' read'); const q = readPlane(ex.visual).by(mathParts(p)[0]); return [q.x, q.y]; }
   if (/^יוצאים/.test(p)) { hit(g + ' move'); const [[x, y]] = readPts(p), [dx, dy] = move(p), [q] = readPlane(ex.visual).points; if (!eqP([q.x, q.y], [x, y])) fail(g, lv, 'the start is not in the picture', ex); return [x + dx, y + dy]; }
   if (/^יצאנו/.test(p)) { hit(g + ' back'); const [[x, y]] = readPts(p), [dx, dy] = move(p); return [x - dx, y - dy]; }
   if (/לפי המשוואה/.test(p)) { hit(g + ' fill'); for (const [a, b] of B.rows) if (b != null && !close(+mathParts(b)[0], eqAt(eqs(p)[0], +mathParts(a)[0]))) fail(g, lv, 'a given row is wrong', ex); return xs.map(x => eqAt(eqs(p)[0], x)); }
@@ -83,12 +83,12 @@ function number(g, lv, ex) {
   if (/^מה המרחק/.test(p)) { hit(g + ' dist'); const [a, b] = readPts(p), d = [a[0] - b[0], a[1] - b[1]]; if (d[0] && d[1]) fail(g, lv, 'not in one line', ex); if (ex.visual) { const R = readPlane(ex.visual); if (!eqP([R.by('A').x, R.by('A').y], a) || !eqP([R.by('B').x, R.by('B').y], b)) fail(g, lv, 'the points are not in the picture', ex); } return Math.abs(d[0] + d[1]); }
   if (/^פונקציה לוקחת/.test(p)) {
     const a = +p.match(/כופלת אותו ב־\$(\d+)\$/)[1], b = +(p.match(/מוסיפה \$(\d+)\$/) || [0, 0])[1] - +(p.match(/מחסרת \$(\d+)\$/) || [0, 0])[1], last = n[n.length - 1];
-    if (/לאיזה מספר היא מתאימה את/.test(p)) { hit('func machine back'); return (last - b) / a; }
+    if (/איזה מספר הכניסו\?$/.test(p)) { hit('func machine back'); return (last - b) / a; }
+    if (!/מכניסים \$\d+\$\. איזה מספר יוצא\?$/.test(p)) throw new Error('what is asked about the machine? ' + p);
     hit('func machine');
     return a * last + b;
   }
   if (/לא מתארת פונקציה/.test(p)) { hit('func dup'); const r = readRows(ex.visual), l = [...new Set(r.map(c => c[0]))].filter(x => new Set(r.filter(c => c[0] === x).map(c => c[1])).size > 1); if (l.length !== 1) fail(g, lv, 'not exactly one such x', ex); return l[0]; }
-  if (/מתארת פונקציה. איזה מספר חסר/.test(p)) { hit('func rep'); const r = readRows(ex.visual), miss = r.filter(c => c[1] === '?'), same = r.filter(c => c[0] === miss[0][0] && c[1] !== '?'); if (miss.length !== 1 || same.length !== 1) fail(g, lv, 'not one row to copy from', ex); return same[0][1]; }
   const e = eqs(p)[0], solve = y => { const b = eqAt(e, 0), a = eqAt(e, 1) - b; return (y - b) / a; };
   if (/\(\?, /.test(p)) { hit(g + ' missing x'); return solve(+p.match(/\(\?, (-?\d+)\)/)[1]); }
   if (/, \?\)/.test(p)) { hit(g + ' missing y'); return eqAt(e, +p.match(/\((-?\d+), \?\)/)[1]); }
@@ -121,12 +121,12 @@ function choice(g, lv, ex) {
   if (/מהנקודות נמצאת על ציר/.test(p)) { const ax = p.match(/ציר ה־\$([xy])\$/)[1]; return pickOne('axis', C.map(s => (ax === 'x' ? pt(s)[1] === 0 : pt(s)[0] === 0))); }
   if (/על קו ישר אחד/.test(p)) { const [a, b, c] = readPts(p), on = t => close((b[0] - a[0]) * (t[1] - a[1]), (b[1] - a[1]) * (t[0] - a[0])); if (!on(c)) bad('the three points are not on one line'); return pickOne('line', C.map(s => on(pt(s)))); }
   const quad = ([x, y]) => (x > 0 ? (y > 0 ? 'הראשון' : 'הרביעי') : y > 0 ? 'השני' : 'השלישי'), signs = { 'הראשון': [1, 1], 'השני': [-1, 1], 'השלישי': [-1, -1], 'הרביעי': [1, -1] };
-  const said = s => (/שני השיעורים חיוביים/.test(s) ? [1, 1] : /שני השיעורים שליליים/.test(s) ? [-1, -1] : [/ה־\$x\$ חיובי/.test(s) ? 1 : -1, /ה־\$y\$ חיובי/.test(s) ? 1 : -1]);
+  const said = s => (/שתי הקואורדינטות חיוביות/.test(s) ? [1, 1] : /שתי הקואורדינטות שליליות/.test(s) ? [-1, -1] : ['x', 'y'].map(v => { const m = s.match(new RegExp(`\\$${v}\\$ (חיובי|שלילי)`)); if (!m) throw new Error('no sign: ' + s); return m[1] === 'חיובי' ? 1 : -1; }));
   if (/^באיזה רביע נמצאת הנקודה/.test(p)) { const [t] = readPts(p); if (!t[0] || !t[1]) bad('a point on an axis'); return pickOne('quad', C.map(s => s.endsWith(quad(t)))); }
   if (/^איזו נקודה נמצאת ברביע/.test(p)) return pickOne('inQuad', C.map(s => p.includes(`ברביע ${quad(pt(s))}?`)));
   if (/^איפה נמצאת הנקודה/.test(p)) { const [[x, y]] = readPts(p); return pickOne('where', C.map(s => (x ? s.includes('ציר ה־$x$') && s.includes(x > 0 ? 'מימין' : 'משמאל') : s.includes('ציר ה־$y$') && s.includes(y > 0 ? 'מעל' : 'מתחת')))); }
   if (/^בנקודה \$A\$/.test(p)) { const [x, y] = said(p); return pickOne('signs', C.map(s => s.endsWith(quad([x, y])))); }
-  if (/מה נכון תמיד/.test(p)) { const w = signs[p.match(/ברביע (\S+?)\./)[1]]; return pickOne('signs', C.map(s => said(s).join() === w.join())); }
+  if (/מה אפשר לומר על הקואורדינטות שלה\?$/.test(p)) { const w = signs[p.match(/ברביע (\S+?)\./)[1]]; return pickOne('signs', C.map(s => said(s).join() === w.join())); }
   if (/מה אומרת הנקודה/.test(p)) { const [[x, y]] = readPts(q), R = readPlane(ex.visual), P = R.polys[0].pts; if (!close(line(P, x), y)) bad('the point is not on the graph'); return pickOne('say', C.map(s => time(s) === x && nums(s).pop() === y)); }
   if (/^מה קורה/.test(q)) {
     const P = readPlane(ex.visual).polys[0].pts, [a, b] = nums(q), i = P.findIndex(r => r[0] === a);
@@ -182,6 +182,7 @@ function expression(g, lv, ex) {
 
 run({ GEN, TEST_PLAN, UNIT }, (g, lv, ex) => {
   checkNumbers(g, lv, ex, m => /^y = |x/.test(m));
+  for (const w of outSlips(ex.solution)) fail(g, lv, w, ex);
   if (ex.kind === 'choice') return choice(g, lv, ex);
   if (ex.grid) return checkGridQ(g, lv, ex, gridAnswer(g, lv, ex), plane);
   if (ex.boxes) return checkBoxesQ(g, lv, ex, boxAnswer(g, lv, ex));
@@ -192,7 +193,7 @@ run({ GEN, TEST_PLAN, UNIT }, (g, lv, ex) => {
 }, {
   types: ex => (ex.kind === 'choice' ? (ex.choiceSvg ? 'pictures' : 'choice') : ex.grid ? 'grid' : ex.boxes ? 'boxes' : ex.expr ? 'expression' : 'number'), variety: 30,
   // שורות עם אותיות בהסברים: משוואות של ישרים. בודקים שהשורות שאחריהן מתאימות להן
-  line: m => /^(y|f\(x\)) = /.test(m) || /^f\(\d+\) = /.test(m) || letters(m.replace(/=/g, '+')).join() === 'x',
+  line: m => /^(y|f\(x\)) = /.test(m) || letters(m.replace(/=/g, '+')).join() === 'x',
 });
 
 /* ---------- ההסברים: הטבלאות והציורים מתאימים למשוואות שלידם ---------- */
@@ -200,10 +201,22 @@ let bad = 0;
 const no = m => { bad++; console.log('FAIL lesson: ' + m); };
 for (const s of UNIT.steps) {
   let e = null;
+  for (const w of outSlips(s.lesson)) no(`${s.title}: ${w}`);
   for (const b of s.lesson) {
     if (b.m && /^y = .*x/.test(b.m)) e = b.m;
     if (b.h) e = /ממשוואה|מביטוי|טבלה/.test(b.h) ? e : null;
-    if (b.svg && /<table/.test(b.svg) && e) for (const [x, y] of readRows(b.svg)) if (!close(eqAt(e, x), y)) no(`${s.title}: the row ${x}, ${y} does not fit ${e}`);
+    if (b.svg && /<table/.test(b.svg) && e) {
+      // x ו־y, ולפעמים גם החישוב ביניהם: "2 · (−1) + 3"
+      const cells = [...b.svg.matchAll(/<tr[^>]*>(.*?)<\/tr>/gs)].map(r => [...r[1].matchAll(/<td>(.*?)<\/td>/gs)].map(c => c[1].replace(/<[^>]+>/g, '').replace(/\u2212/g, '-').replace(/·/g, '*'))).filter(r => r.length);
+      if (!cells.length) no(`${s.title}: an empty table`);
+      for (const r of cells) {
+        const x = +r[0], y = +r[r.length - 1];
+        if (!close(eqAt(e, x), y)) no(`${s.title}: the row ${x}, ${y} does not fit ${e}`);
+        if (r.length > 2 && !(close(ev(r[1]), y) && r[1].includes(x < 0 ? `(${x})` : `${x}`))) no(`${s.title}: the calculation ${r[1]} does not fit x = ${x}, y = ${y}`);
+      }
+    }
+    // טבלה של סיפור: מספר, החישוב והמחיר
+    if (b.table && b.table.rows[0].length === 3 && b.table.rows.every(r => r.every(c => /^\$[^$א-ת]*\$$/.test(c)))) for (const r of b.table.rows.map(q => q.map(c => c.replace(/\$/g, '')))) if (!close(ev(r[1]), +r[2]) || !r[1].endsWith(`* ${r[0]}`)) no(`${s.title}: the row ${r.join(' | ')} is wrong`);
     if (b.svg && /class="pl-g"/.test(b.svg)) {
       const R = readPlane(b.svg);
       for (const p of R.points) if (p.tag && /\(/.test(p.tag) && !eqP(readPts(p.tag)[0], [p.x, p.y])) no(`${s.title}: ${p.tag} is drawn at ${p.x}, ${p.y}`);
@@ -212,7 +225,7 @@ for (const s of UNIT.steps) {
     }
   }
 }
-const WANT = ['points mark', 'points rect', 'quads mirror', 'plot plot', 'plot compute', 'points read', 'points move', 'points back', 'quads back', 'table fill', 'plot readTable', 'reading at', 'reading top', 'reading topAt', 'reading when', 'reading diff', 'reading long', 'reading twice', 'reading meet', 'reading gap', 'reading say', 'story trend', 'story part', 'story fast', 'story rate', 'story back', 'story total', 'story still', 'story tell', 'story shape', 'points dist', 'quads dist', 'func machine', 'func machine back', 'func dup', 'func rep', 'func add', 'func words', 'func graph', 'func not a graph', 'func write', 'func yes', 'func no', 'func yes (y repeats)', 'table back', 'table value', 'table fit', 'table wrong', 'table write', 'table story', 'plot missing x', 'plot missing y', 'plot match', 'plot on', 'plot odd', 'points which', 'points axis', 'points line', 'quads which', 'quads quad', 'quads inQuad', 'quads where', 'quads signs'];
+const WANT = ['points mark', 'points rect', 'quads mirror', 'plot plot', 'plot compute', 'points read', 'points move', 'points back', 'quads back', 'table fill', 'plot readTable', 'reading at', 'reading top', 'reading topAt', 'reading when', 'reading diff', 'reading long', 'reading twice', 'reading meet', 'reading gap', 'reading say', 'story trend', 'story part', 'story fast', 'story rate', 'story back', 'story total', 'story still', 'story tell', 'story shape', 'points dist', 'quads dist', 'func machine', 'func machine back', 'func dup', 'func add', 'func words', 'func graph', 'func not a graph', 'func write', 'func yes', 'func no', 'func yes (y repeats)', 'table back', 'table value', 'table fit', 'table wrong', 'table write', 'table story', 'plot missing x', 'plot missing y', 'plot match', 'plot on', 'plot odd', 'points which', 'points axis', 'points line', 'quads which', 'quads quad', 'quads inQuad', 'quads where', 'quads signs'];
 if (N >= 200 && !only) for (const w of WANT) if (!seen[w]) no('no such question was checked: ' + w);
 if (process.argv.includes('stats')) console.table(seen);
 finish(bad);

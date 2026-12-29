@@ -1,11 +1,16 @@
-// סורק את כל היחידות: שורות עם תרגיל באמצע משפט, או עם כמה תרגילים בשורה אחת
+// סורק את כל היחידות: שורות עם תרגיל באמצע משפט, או עם כמה תרגילים בשורה אחת. בודק גם שלמספרים של נקודה קוראים "קואורדינטות" ולא "שיעורים",
+// ושאותו קטע של סרטון לא מופיע פעמיים
+import { readFileSync } from 'node:fs';
 import { UNITS } from '../../units.js';
 const only = process.argv[2] || '';
 const isEq = m => /[=<>≤≥]/.test(m) && !/^\s*[=<>≤≥]\s*$/.test(m); // סימן שעומד לבד הוא לא שורת חשבון
 const hits = new Map();
+const OLD = /שיעורי? ה־|השיעורים (של|שונים|חיוביים|שליליים)|(אותו|כל|איזה) שיעור \$|שיעורי ה?נקוד/, NOTE = 'רק בשם אחר'; // NOTE: המשפט היחיד שמספר שיש גם שם אחר
+const word = (where, line) => { if (OLD.test(line) && !line.includes(NOTE)) hits.set(where + ' | שיעור', line.trim().slice(0, 150)); };
 function scan(where, s) {
   if (typeof s !== 'string') return;
   for (const line of s.split('\n')) {
+    word(where, line);
     const parts = line.split('$');
     const eqIdx = parts.map((p, i) => (i % 2 && isEq(p) ? i : -1)).filter(i => i >= 0);
     if (!eqIdx.length) continue;
@@ -16,6 +21,7 @@ function scan(where, s) {
     }
   }
 }
+for (const f of ['exercises.js', 'widgets.js', 'app.js']) readFileSync(new URL('../../' + f, import.meta.url), 'utf8').split('\n').forEach((l, i) => word(`${f}/${i + 1}`, l));
 for (const u of UNITS) {
   if (only && u.id !== only) continue;
   for (const s of u.steps) { scan(u.id + ' about', s.about); for (const b of s.lesson || []) scan(u.id + ' lesson', b.t); }
@@ -25,11 +31,21 @@ for (const u of UNITS) {
       const ex = fn(lv, { i: i % 10, bag });
       scan(`${u.id}/${g} prompt`, ex.prompt);
       for (const h of ex.hints) scan(`${u.id}/${g} hint`, h);
+      for (const k of ex.known || []) word(`${u.id}/${g} known`, k.msg || '');
       for (const st of ex.solution) { scan(`${u.id}/${g} sol`, st.t); scan(`${u.id}/${g} ok`, st.ok); }
       for (const c of ex.kind === 'choice' && !ex.choiceMath ? ex.choices : []) scan(`${u.id}/${g} choice`, c);
     }
   }
 }
+// סרטונים: מאיזו שנייה ועד איזו שנייה רואים בכל שלב. חפיפה של יותר מכמה שניות היא חזרה
+const KNOWN = ['iHc1UOdBTwE']; // 0:22 עד 2:30 מופיע גם ב"ביטויים אלגבריים" וגם ב"משוואות עם שברים", עוד מלפני הבדיקה הזו
+const shown = [], secs = d => { const [m, s] = d.split(':').map(Number); return m * 60 + s; };
+for (const u of UNITS) u.steps.forEach(({ video: v }, i) => {
+  if (!v) return;
+  const a = v.start || 0, b = a + secs(v.dur), old = shown.find(o => o.id === v.id && Math.min(o.b, b) - Math.max(o.a, a) > 5);
+  if (old && !KNOWN.includes(v.id)) hits.set(`${u.id} video ${i + 1}`, `אותו קטע של ${v.id} מופיע גם ב־${old.where}`);
+  shown.push({ id: v.id, a, b, where: `${u.id}, שלב ${i + 1}` });
+});
 const byUnit = {};
 for (const k of hits.keys()) { const u = k.split(/[ /]/)[0]; byUnit[u] = (byUnit[u] || 0) + 1; }
 if (process.argv[3] === 'list') for (const [k, v] of hits) console.log(k.split(' | ')[0] + ' | ' + v);

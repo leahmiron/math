@@ -79,7 +79,7 @@ function checkNum(g, lv, ex) {
 }
 
 /* ---------- תשובות לבחירה ---------- */
-const PHRASE = [['לא יותר מ־', '≤'], ['לא פחות מ־', '≥'], ['יותר מ־', '>'], ['פחות מ־', '<'], ['אל מתחת ל־', '<'], ['לכל היותר', '≤'], ['לפחות', '≥'], ['ומעלה', '≥'], ['כולל', '≤']];
+const PHRASE = [['לא יותר מ־', '≤'], ['לא פחות מ־', '≥'], ['יותר מ־', '>'], ['פחות מ־', '<'], ['נמוכה מ־', '<'], ['לכל היותר', '≤'], ['לפחות', '≥'], ['ומעלה', '≥'], ['כולל', '≤']];
 function checkChoice(g, lv, ex) {
   if (!checkChoiceList(g, lv, ex)) return;
   const C = ex.choices, k = ex.correct, c = ex.check || {}, bad = why => fail(g, lv, `${why}: ${ex.choiceSvg ? '' : C.join(' / ')} (${k})`, ex);
@@ -116,7 +116,7 @@ function checkChoice(g, lv, ex) {
     if (!only(C.map(s => { const l = splitRel(s)[0]; return ev(l, { x: 1 }) < ev(l, { x: 0 }); }))) bad('flips');
   } else if (c.mistake) {
     const [q, shown] = relIn(ex.prompt), right = same(solve(q), solve(shown));
-    if (right !== /הפתרון נכון/.test(C[k]) || (!right && !/לא הפכ|לא הפך/.test(C[k]))) bad('mistake');
+    if (right !== /^אין טעות/.test(C[k]) || (!right && !/לא הפכ|לא הפך/.test(C[k])) || C.filter(s => /^אין טעות/.test(s)).length !== 1) bad('mistake');
     if (!right && solve(q).key === solve(shown).key) bad('the shown mistake is not about the sign');
   } else if (c.sameAs) {
     const [a, b, op, d] = c.sameAs, want = solve(`${b} + ${a < 0 ? `(${a})` : a}x ${op} ${d}`);

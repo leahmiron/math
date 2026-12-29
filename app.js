@@ -33,8 +33,12 @@ function renderMath(s) {
   }
   return html + inl(s.slice(last));
 }
-const M = s => `<span class="m" dir="ltr">${renderMath(s)}</span>`;
-const rich = t => String(t).split('$').map((part, i) => (i % 2 ? M(part) : esc(part).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>'))).join('');
+// ביטוי ארוך: במסך צר הוא יורד שורה לפני הסימן = (ואם גם זה לא מספיק, לפני + או −), ולא נחתך. במסך רחב הוא נשאר שורה אחת
+const NB = '\u00a0';
+const pieces = s => s.replace(/ (?=[=<>≤≥≠] )/g, '\n').replace(/, (?![^()]*\))/g, ',\n').split('\n')
+  .map(p => `<span class="mp">${renderMath(p.replace(/^([=<>≤≥≠]) /, '$1' + NB).replace(/ ([-+]) /g, ' $1' + NB).replace(/ ([*:]) /g, NB + '$1' + NB))}</span>`).join(' ');
+const M = s => (String(s).length > 8 ? `<span class="m long" dir="ltr">${pieces(s)}</span>` : `<span class="m" dir="ltr">${renderMath(s)}</span>`);
+const rich = t => String(t).replace(/ (?=₪)/g, NB).split('$').map((part, i) => (i % 2 ? M(part) : esc(part).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>'))).join('');
 
 /* ---------- התקדמות: בדפדפן, ואחרי כניסה גם בגיליון של המורה ---------- */
 const DEFAULT_LEVELS = [1, 1, 2, 2, 3, 2, 3, 2, 3, 3];
@@ -343,15 +347,37 @@ function testCard(u) {
 }
 
 /* ---------- מסך שלב ---------- */
-const EMBED = !/claude/i.test(location.hostname);
+const EMBED = !/claude/i.test(location.hostname), YT = 'https://www.youtube-nocookie.com';
+const mmss = t => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
 function videoHTML(v) {
   const url = `https://www.youtube.com/watch?v=${v.id}${v.start ? `&t=${v.start}s` : ''}`;
-  const range = `${v.start ? `&start=${v.start}` : ''}${v.end ? `&end=${v.end}` : ''}`;
+  const range = `${v.start ? `&start=${v.start}` : ''}${v.end ? `&end=${v.end}` : ''}${v.start ? `&enablejsapi=1&origin=${encodeURIComponent(location.origin)}` : ''}`; // enablejsapi: בשביל replayPart
   const name = `${v.title}${v.part ? ` (${v.part})` : ''}`;
   const player = EMBED
-    ? `<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/${v.id}?rel=0&modestbranding=1&hl=iw${range}" title="${esc(name)}" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>`
-    : `<a class="video ph" href="${url}" target="_blank" rel="noopener"><span class="play" aria-hidden="true">▶</span><span>בטיוטה הזו הסרטון נפתח ביוטיוב. באתר עצמו הוא יתנגן כאן, בתוך הדף.</span></a>`;
+    ? `<div class="video"><iframe src="${YT}/embed/${v.id}?rel=0&modestbranding=1&hl=iw${range}" title="${esc(name)}" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>`
+    : `<a class="video ph" href="${url}" target="_blank" rel="noopener"><span class="play" aria-hidden="true">▶</span><span>בטיוטה הזו הסרטון נפתח ביוטיוב. באתר עצמו הוא יתנגן כאן, בתוך הדף${v.end ? `, וייעצר ב־${mmss(v.end)}` : ''}.</span></a>`;
   return `${player}<p class="vmeta">הסרטון: ${esc(name)} · ${v.dur} דק׳ · <a href="${url}" target="_blank" rel="noopener">פתיחה ביוטיוב</a></p>`;
+}
+
+// חלק שמתחיל באמצע סרטון: כשהוא נגמר, מחזירים את הנגן לתחילת החלק. בלי זה, "הפעלה מחדש" ביוטיוב מתחילה את כל הסרטון מ־0:00
+function replayPart(v) {
+  const f = app.querySelector('.video iframe');
+  if (!f || !v.start) return;
+  const say = o => f.contentWindow && f.contentWindow.postMessage(JSON.stringify(o), '*'), act = (func, ...args) => say({ event: 'command', func, args });
+  let heard = false;
+  const hear = e => {
+    if (!f.isConnected) return removeEventListener('message', hear); // עברו למסך אחר
+    if (e.source !== f.contentWindow || e.origin !== YT) return;
+    if (!heard) { heard = true; act('addEventListener', 'onStateChange'); }
+    let d = {};
+    try { d = JSON.parse(e.data) || {}; } catch { /* הודעה אחרת של הנגן */ }
+    if (d.event === 'onStateChange' && d.info === 0) act('cueVideoById', { videoId: v.id, startSeconds: v.start, endSeconds: v.end });
+  };
+  addEventListener('message', hear);
+  f.addEventListener('load', () => { // מבקשים מהנגן להודיע מה קורה בו, עד שהוא עונה
+    let n = 0;
+    const t = setInterval(() => (heard || ++n > 40 || !f.isConnected ? clearInterval(t) : say({ event: 'listening', id: 1, channel: 'widget' })), 250);
+  });
 }
 
 // משפט הפתיחה במסך היחידה: כמה מהשלבים יש להם סרטון
@@ -370,6 +396,7 @@ function lessonHTML(blocks, afterVideo) {
     if (b.svg) return `<div class="visual">${b.svg}</div>`;
     if (b.ok) return `<p class="sok">${rich(b.ok)}</p>`;
     if (b.table) return tableHTML(b.table);
+    if (b.frac) return `<div class="sm" dir="rtl">${rich(b.frac[0])} = <span class="fr"><span class="nu">${rich(b.frac[1])}</span><span class="de">${rich(b.frac[2])}</span></span></div>`; // נוסחה במילים: [מה מחשבים, המונה, המכנה]
     return `<p>${rich(b.t)}</p>`;
   }).join('');
 }
@@ -397,6 +424,7 @@ function showStep(u, i) {
     ${i > 0 ? `<a href="${stepHref(u, i - 1)}">→ לשלב הקודם</a>` : '<span></span>'}
     ${i < n - 1 ? `<a href="${stepHref(u, i + 1)}">לשלב הבא ←</a>` : `<a href="${testHref(u)}">למבחן הסיכום ←</a>`}
   </nav>`;
+  if (s.video) replayPart(s.video);
   document.getElementById('start').onclick = () => startPractice(u, i);
 }
 
@@ -484,7 +512,7 @@ function choicesHTML(ex) {
 function tableHTML(tb) {
   const head = tb.head.map(h => `<th scope="col">${rich(h)}</th>`).join('');
   const rows = tb.rows.map(r => `<tr>${r.map((c, j) => (j ? `<td>${rich(c)}</td>` : `<th scope="row">${rich(c)}</th>`)).join('')}</tr>`).join('');
-  return `<div class="scroll"><table class="tbl"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>`;
+  return `<div class="scroll"><table class="tbl${tb.keep ? ' keep' : ''}"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>`; // keep: כל חישוב נשאר בשורה אחת
 }
 function solHTML(steps) {
   return '<h3>הפתרון, צעד אחר צעד</h3>' + steps.map(s => {

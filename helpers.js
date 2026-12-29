@@ -66,7 +66,7 @@ export function ineqQ(o) { // תשובה שהיא אי־שוויון
   return make({ ...o, label: '', ineq: { v: o.v || 'x' }, known: knownOf(o.known, o.answer) });
 }
 export const exprQ = o => make({ ...o, known: knownOf(o.known, o.answer) }); // תשובה שהיא ביטוי (Poly)
-export function pairQ({ boxes, ...o }) { // שתי תיבות: שיעורים של נקודה, או { layout: 'eqs' } בשביל "x = , y = ". answer: [3, 2]
+export function pairQ({ boxes, ...o }) { // שתי תיבות: קואורדינטות של נקודה, או { layout: 'eqs' } בשביל "x = , y = ". answer: [3, 2]
   const a = new Vals(o.answer);
   return make({ ...o, label: '', boxes: { layout: 'point', ...boxes }, answer: a, known: knownOf(o.known, a) });
 }
@@ -94,7 +94,18 @@ export function choose(correct, wrongs, max = 4) {
 export const mt = s => minus(s).replace(/[a-z]/g, c => `<tspan class="ex-i">${c}</tspan>`); // חשבון בתוך ציור
 export const pt = (x, y) => `(${x}, ${y})`; // נקודה, בתוך $...$ או tx()
 export const mh = s => `<span class="m" dir="ltr">${minus(s).replace(/[a-z]/g, c => `<i>${c}</i>`)}</span>`; // חשבון בתוך טבלה
-// טבלה של x ו־y, משמאל לימין כמו בחשבון. on: השורה המודגשת
-export const xyTable = (rows, { head = ['x', 'y'], on = -1, aria = 'טבלה של הערכים של x ושל y' } = {}) => `<div class="scroll" role="group" aria-label="${aria}"><table class="tbl xy" dir="ltr"><thead><tr>${head.map(h => `<th scope="col">${mh(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((r, i) => `<tr${i === on ? ' class="on"' : ''}>${r.map(c => `<td>${mh(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+// טבלה של x ו־y, משמאל לימין כמו בחשבון. on: השורה המודגשת, או רשימה של שורות
+export const xyTable = (rows, { head = ['x', 'y'], on = -1, aria = 'טבלה של הערכים של x ושל y' } = {}) => `<div class="scroll" role="group" aria-label="${aria}"><table class="tbl xy" dir="ltr"><thead><tr>${head.map(h => `<th scope="col">${mh(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((r, i) => `<tr${[].concat(on).includes(i) ? ' class="on"' : ''}>${r.map(c => `<td>${mh(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+// טבלה עם חצים: בכמה כל עמודה משתנה משורה לשורה
+export function stepTable(rs) {
+  const W = 84, H = 34, L = 78, T = 4, o = [], cx = [L + W / 2, L + W * 1.5], y = i => T + H * (i + 1.5);
+  ['x', 'y'].forEach((h, j) => o.push(`<rect class="pv-head" x="${L + W * j}" y="${T}" width="${W}" height="${H}"/>`, txt(cx[j], T + 23, h, 'pl-name')));
+  rs.forEach((r, i) => r.forEach((v, j) => o.push(`<rect class="pv-col" x="${L + W * j}" y="${y(i) - H / 2}" width="${W}" height="${H}"/>`, txt(cx[j], y(i) + 6, minus(v), 'fn-n'))));
+  rs.slice(1).forEach((r, i) => [0, 1].forEach(j => {
+    const s = j ? 1 : -1, x = j ? L + 2 * W + 4 : L - 4, a = y(i) + 5, b = y(i + 1) - 5, d = r[j] - rs[i][j], k = j ? ' alt' : '';
+    o.push(`<path class="ex-arr${k}" d="M${x},${a} C${x + 24 * s},${a} ${x + 24 * s},${b} ${x + 9 * s},${b}"/><path class="nl-arrh${k}" d="M${x},${b} l${11 * s},-6 v12 z"/>`, txt(x + 42 * s, (a + b) / 2 + 6, `${d > 0 ? '+' : ''}${minus(d)}`, `pl-wtag${k}`));
+  }));
+  return svgw(2 * L + 2 * W, T * 2 + H * (rs.length + 1), o.join(''), 'טבלה של x ו־y, עם חצים שמראים בכמה כל אחד מהם משתנה משורה לשורה', 1.1);
+}
 export const txt = (x, y, s, cls = 'fp-lab', o = '') => `<text class="${cls}" x="${r1(x)}" y="${r1(y)}" text-anchor="middle"${o}>${s}</text>`;
 export const svgw = (w, h, body, aria, scale) => `<svg class="fp${scale ? ' nat' : ''}" viewBox="0 0 ${r1(w)} ${r1(h)}"${scale ? ` style="max-width:${Math.round(w * scale)}px"` : ''} role="img" aria-label="${aria}">${body}</svg>`;

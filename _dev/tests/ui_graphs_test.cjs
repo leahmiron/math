@@ -2,12 +2,12 @@
 const { runUnitUI } = require('./lib_ui.cjs');
 runUnitUI({
   id: 'graphs-1', title: 'מערכת צירים וגרפים', steps: 7, tips: ['#negatives-1', '#expressions-1'],
-  video: { 2: ['jBpz33orhIU', '2:08'], 6: ['CqcWpc45ggY', '3:01'], 7: ['nVqJwFj-H_Q', '4:40'] },
+  video: { 2: ['jBpz33orhIU', '2:08'], 5: ['OBAyK8e2GgY', '7:08'], 6: ['CqcWpc45ggY', '3:01'], 7: ['nVqJwFj-H_Q', '4:40'] },
   extra: async ({ page, info, mark, marked, fillBoxes, fb, good, findQ, err, OUT }) => {
     const shot = async n => (await page.$('.qcard')).screenshot({ path: `${OUT}/${n}.png` }), check = () => page.click('[data-a="check"]');
     const only = async (want, why) => { const m = (await marked(page)).join(' '); if (m !== want.map(p => p.join()).sort().join(' ')) err(`${why}: marked ${m}`); };
     // נקודה אחת: בלי סימון יש רק בקשה, לחיצה חדשה מזיזה את הנקודה, וטעות נפוצה מקבלת הסבר
-    let i = await findQ(1, x => x.grid && /^סמנו/.test(x.prompt));
+    let i = await findQ(1, x => x.grid && /^סמנו/.test(x.prompt) && Math.max(...x.grid.pts[0]) < 8); // גם הנקודה ההפוכה בתוך הציור
     const [[x, y]] = i.grid.pts;
     await check();
     if (!(await page.$('.fb.info')) || !/לחצו על מערכת הצירים/.test(await fb())) err('nothing marked: ' + await fb());
@@ -48,7 +48,7 @@ runUnitUI({
     if (await page.isVisible('.grid-bar')) err('the clear button stays after the answer');
     await shot('06-points-done');
     // שתי תיבות: Enter עובר לתיבה הבאה, מקש המינוס, תיבה ריקה, סדר הפוך ותיבה שגויה אחת
-    i = await findQ(2, q => q.layout === 'point' && q.boxes[0].startsWith('-') && !q.boxes[1].startsWith('-') && q.boxes[1] !== '0' && /^מה השיעורים/.test(q.prompt));
+    i = await findQ(2, q => q.layout === 'point' && q.boxes[0].startsWith('-') && !q.boxes[1].startsWith('-') && q.boxes[1] !== '0' && /^מהן הקואורדינטות/.test(q.prompt));
     const cells = await page.$$('input.cell');
     await cells[0].click(); await page.click('.key[data-k="-"]'); await page.keyboard.type(i.boxes[0].slice(1));
     if ((await cells[0].inputValue()) !== i.boxes[0]) err('minus key: ' + await cells[0].inputValue());
@@ -59,7 +59,7 @@ runUnitUI({
     await fillBoxes(page, [i.boxes[1], i.boxes[0]]); await check();
     if (!(await page.$('.fb.bad')) || !/הסדר התהפך/.test(await fb())) err('swapped boxes: ' + await fb());
     await fillBoxes(page, [i.boxes[0], '9']); await check();
-    if ((await page.$$('input.cell.bad')).length !== 1 || !/שיעור ה־x נכון/.test(await fb())) err('one wrong box: ' + await fb());
+    if ((await page.$$('input.cell.bad')).length !== 1 || !/קואורדינטת ה־x נכונה/.test(await fb())) err('one wrong box: ' + await fb());
     await shot('07-one-box-wrong');
     await fillBoxes(page, i.boxes); await page.keyboard.press('Enter');
     if (!(await good())) err('boxes rejected: ' + await fb());

@@ -1048,7 +1048,8 @@ export function parseExpr(raw, vars = ['x']) {
 const LTR = s => `\u2066${s}\u2069`; // ביטוי בתוך משפט בעברית, בלי שהסדר יתהפך
 // ex.expr: { vars: האותיות שבביטוי, short: חובה לפתוח סוגריים ולכנס עד הסוף, tip: מה לעשות כשהביטוי לא קצר, parens: מקשים של סוגריים, slash: מקש של קו שבר }
 function checkExpr(ex, raw) {
-  if (ex.label === 'y =') raw = String(raw ?? '').replace(/^\s*[yYט]\s*=/, ''); // כתבו את כל המשוואה, גם את ה־y שליד התיבה
+  const own = { 'y =': /^\s*[yYט]\s*=/, 'x =': /^\s*[xXס]\s*=/ }[ex.label];
+  if (own) raw = String(raw ?? '').replace(own, ''); // כתבו את כל המשוואה, גם את האות שליד התיבה
   const { vars, short } = ex.expr, p = parseExpr(raw, vars), v = vars[0], sample = LTR(`3${v} + 2`);
   if (!p.ok) {
     return { status: 'format', msg: {
@@ -1072,7 +1073,7 @@ function checkExpr(ex, raw) {
     const abs = (x, k) => Math.abs(x.coef(k).valueOf()), all = [...new Set([...a.keys(), ...p.poly.keys()])];
     if (all.every(k => abs(a, k) === abs(p.poly, k))) return { status: 'wrong', msg: 'המספרים נכונים, אבל אחד הסימנים לא. בדקו איפה צריך פלוס ואיפה מינוס.' };
     if (d.isConst()) return { status: 'wrong', msg: `${vars.length > 1 ? 'האיברים עם האותיות נכונים' : `החלק עם ${v} נכון`}. בדקו שוב את המספר שבלי אות.` };
-    if (vars.length === 1 && d.coef().n === 0) return { status: 'wrong', msg: `המספר שבלי אות נכון. בדקו שוב ${ex.label === 'y =' ? `את המספר שכופלים ב־${v}` : `כמה ${v} יש ביחד`}.` };
+    if (vars.length === 1 && d.coef().n === 0) return { status: 'wrong', msg: `המספר שבלי אות נכון. בדקו שוב ${own ? `את המספר שכופלים ב־${v}` : `כמה ${v} יש ביחד`}.` };
   }
   return { status: 'wrong' };
 }
@@ -1128,7 +1129,7 @@ function checkIneq(ex, raw) {
   return { status: 'wrong' };
 }
 
-/* ---------- תשובה של כמה מספרים ביחד: שיעורים של נקודה, ערכים של שתי אותיות, או תאים של טבלה ---------- */
+/* ---------- תשובה של כמה מספרים ביחד: קואורדינטות של נקודה, ערכים של שתי אותיות, או תאים של טבלה ---------- */
 export class Vals {
   constructor(vals) { this.vals = vals.map(v => Q.of(v)); }
   eq(o) { return o.vals.length === this.vals.length && this.vals.every((v, i) => v.eq(o.vals[i])); }
@@ -1149,9 +1150,9 @@ function checkBoxes(ex, raws) {
   if (layout === 'table') return A.length === 1 ? wrong() : wrong(one ? 'מספר אחד לא נכון. הוא מסומן באדום.' : `${bad.length} מספרים לא נכונים. הם מסומנים באדום.`);
   const swapped = u[0].eq(A[1]) && u[1].eq(A[0]), signs = bad.every(i => u[i].eq(A[i].mul(-1)));
   if (layout === 'point') {
-    if (swapped) return wrong('הסדר התהפך: קודם כותבים את שיעור ה־x (ימינה או שמאלה), ואחריו את שיעור ה־y (למעלה או למטה).');
-    if (signs) return wrong(one ? `המספר נכון, אבל בדקו את הסימן של שיעור ה־${names[bad[0]]}.` : 'המספרים נכונים, אבל בדקו שוב את הסימנים.');
-    if (one) return wrong(bad[0] ? 'שיעור ה־x נכון, אבל שיעור ה־y לא. בדקו שוב כמה למעלה או למטה.' : 'שיעור ה־y נכון, אבל שיעור ה־x לא. בדקו שוב כמה ימינה או שמאלה.');
+    if (swapped) return wrong('הסדר התהפך: קודם כותבים את קואורדינטת ה־x (ימינה או שמאלה), ואחריה את קואורדינטת ה־y (למעלה או למטה).');
+    if (signs) return wrong(one ? `המספר נכון, אבל בדקו את הסימן של קואורדינטת ה־${names[bad[0]]}.` : 'המספרים נכונים, אבל בדקו שוב את הסימנים.');
+    if (one) return wrong(bad[0] ? 'קואורדינטת ה־x נכונה, אבל קואורדינטת ה־y לא. בדקו שוב כמה למעלה או למטה.' : 'קואורדינטת ה־y נכונה, אבל קואורדינטת ה־x לא. בדקו שוב כמה ימינה או שמאלה.');
     return wrong();
   }
   if (swapped) return wrong(`הערכים נכונים, אבל החלפתם בין ${names[0]} ל־${names[1]}.`);
@@ -1179,12 +1180,12 @@ function checkGrid(ex, pts) {
   const why = ex.explain && ex.explain(pts);
   if (why) return wrong(why);
   if (!single) {
-    if (bad.length === pts.length && A.mode === 'points' && bad.every(([p, q]) => A.has([q, p]))) return wrong('הסדר התהפך: שיעור ה־x אומר כמה לזוז ימינה או שמאלה, ושיעור ה־y כמה למעלה או למטה.');
+    if (bad.length === pts.length && A.mode === 'points' && bad.every(([p, q]) => A.has([q, p]))) return wrong('הסדר התהפך: קואורדינטת ה־x אומרת כמה לזוז ימינה או שמאלה, וקואורדינטת ה־y כמה למעלה או למטה.');
     return wrong(bad.length === 1 ? 'נקודה אחת לא במקום. היא מסומנת באדום.' : `${bad.length === 2 ? 'שתי' : bad.length} נקודות לא במקום. הן מסומנות באדום.`);
   }
-  if (x === b && y === a) return wrong('הסדר התהפך: שיעור ה־x אומר כמה לזוז ימינה או שמאלה, ושיעור ה־y כמה למעלה או למטה.');
-  if (x === a) return wrong('שיעור ה־x של הנקודה שסימנתם נכון, אבל שיעור ה־y לא. בדקו שוב כמה למעלה או למטה.');
-  if (y === b) return wrong('שיעור ה־y של הנקודה שסימנתם נכון, אבל שיעור ה־x לא. בדקו שוב כמה ימינה או שמאלה.');
+  if (x === b && y === a) return wrong('הסדר התהפך: קואורדינטת ה־x אומרת כמה לזוז ימינה או שמאלה, וקואורדינטת ה־y כמה למעלה או למטה.');
+  if (x === a) return wrong('קואורדינטת ה־x של הנקודה שסימנתם נכונה, אבל קואורדינטת ה־y לא. בדקו שוב כמה למעלה או למטה.');
+  if (y === b) return wrong('קואורדינטת ה־y של הנקודה שסימנתם נכונה, אבל קואורדינטת ה־x לא. בדקו שוב כמה ימינה או שמאלה.');
   return wrong();
 }
 
