@@ -15,7 +15,8 @@ runUnitUI({
     const labels = await page.$$eval('.qcard input.cell', l => l.map(b => [b.getBoundingClientRect().left, b.getBoundingClientRect().top])), text = (await page.textContent('.qcard')).replace(/\s+/g, ' ');
     if (labels.length !== 2 || !/x\s*=/.test(text) || !/y\s*=/.test(text) || labels[0][0] > labels[1][0]) err('the two boxes: ' + JSON.stringify(labels));
     for (const k of [0, 1]) {
-      await fillBoxes(page, [x + E[k][1], y - E[k][0]].map(String)); await check();
+      const [p, q] = E[k], t = x + q === y && y - p === x ? 2 : 1; // אם יצא במקרה הזוג ההפוך (y, x), לוקחים זוג אחר. על זוג הפוך יש הסבר משלו
+      await fillBoxes(page, [x + t * q, y - t * p].map(String)); await check();
       await says(k ? /מתאים למשוואה השנייה, אבל לא לראשונה/ : /מתאים למשוואה הראשונה, אבל לא לשנייה/, `a pair that fits only equation ${k + 1}`);
       if (!k) await shot('05-one-equation');
     }
