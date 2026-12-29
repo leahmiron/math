@@ -1,5 +1,6 @@
 // חלק מסרטון: הנגן מקבל את ההתחלה והסוף, וכשחלק מאמצע סרטון נגמר, הוא חוזר לתחילת החלק ולא ל־0:00.
 // יוטיוב חסום בבדיקות, ולכן יש כאן נגן מדומה שעונה לאותן הודעות. בנגן האמיתי זה נבדק ב־29.12.2026.
+// קרדיט: ליד סרטון שהוא לא של אקדמיית קהאן (השדה by) כתוב שם הערוץ, ושני המקורות כתובים בתחתית האתר.
 const { chromium } = require('/opt/npm-tools/node_modules/playwright');
 const BASE = 'http://127.0.0.1:8765/index.html';
 const PLAYER = `<!doctype html><script>
@@ -32,6 +33,8 @@ window.ready = () => on;
     if (Number(q.get('start') || 0) !== (v.start || 0) || Number(q.get('end') || 0) !== (v.end || 0)) errors.push(`${where}: the player got start ${q.get('start')}, end ${q.get('end')}`);
     if (v.end && v.end <= (v.start || 0)) errors.push(`${where}: the part ends before it starts`);
     if (!!v.start !== (q.get('enablejsapi') === '1')) errors.push(`${where}: enablejsapi`);
+    const meta = await page.textContent('.vmeta'), by = (meta.match(/מהערוץ "([^"]+)"/) || [])[1];
+    if (by !== v.by) errors.push(`${where}: the credit says ${by}, and the video is from ${v.by || 'Khan Academy'}`);
     if (!v.start) continue;
     parts++;
     await f.scrollIntoViewIfNeeded();
@@ -47,6 +50,14 @@ window.ready = () => on;
     const last = await fr.evaluate(() => JSON.stringify(got[got.length - 1]));
     const want = JSON.stringify({ event: 'command', func: 'cueVideoById', args: [{ videoId: v.id, startSeconds: v.start, endSeconds: v.end }] });
     if (last !== want) errors.push(`${where}: ${last}`);
+  }
+  // הקרדיט בתחתית האתר, והפתיחה של כל יחידה: "של אקדמיית קהאן" רק כשכל הסרטונים שלה משם
+  const foot = await page.$$eval('#foot a', l => l.map(a => a.href));
+  for (const s of ['khanacademy.org', ...(list.some(x => x.v.by) ? ['youtube.com/@matematikal-t8i'] : [])]) if (!foot.some(h => h.includes(s))) errors.push(`no link to ${s} at the bottom`);
+  for (const id of new Set(list.map(x => x.at.split('/')[0]))) {
+    await page.goto(`${BASE}#${id}`); await page.waitForSelector('.steps .step');
+    const mixed = list.some(x => x.at.startsWith(`${id}/`) && x.v.by), khan = /אקדמיית קהאן/.test(await page.textContent('.hero'));
+    if (mixed === khan) errors.push(`${id}: the opening ${khan ? 'says' : 'does not say'} that the videos are from Khan Academy`);
   }
   // בטיוטה שבתוך Claude אין נגן, ולכן כתוב שם איפה הסרטון ייעצר באתר
   const { at, v } = list.find(s => s.v.end && !s.v.start);

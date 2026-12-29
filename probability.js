@@ -417,7 +417,7 @@ function mostQ() { // מה הכי סביר שיקרה
   const least = Math.random() < 0.4, used = new Set(), E = DIE_EV().filter(e => (used.has(e[1]) ? false : used.add(e[1]))).slice(0, 4), best = E.reduce((a, b) => ((b[1] > a[1]) !== least ? b : a));
   return choT({
     prompt: `מטילים קובייה. מה הכי ${least ? 'פחות ' : ''}סביר שיקרה?`, ...choose(`${best[0]}.`, E.filter(e => e !== best).map(e => `${e[0]}.`)), check: { mostDie: least ? 'least' : 'most' }, hints: ['כמה מהמספרים $1$ עד $6$ מתאימים לכל משפט?', `ככל ש${least ? 'פחות' : 'יותר'} מספרים מתאימים, ההסתברות ${least ? 'קטנה' : 'גדולה'} יותר.`],
-    solution: [{ t: 'סופרים כמה מספרים מתאימים לכל משפט:' }, { table: { head: ['מה יקרה', 'מספרים שמתאימים', 'ההסתברות'], rows: [...E].sort((a, b) => a[1] - b[1]).map(e => [e[0], `$${e[1]}$`, `$${frac(e[1], 6)}$`]) } }, { t: `ההסתברות ${least ? 'הקטנה' : 'הגדולה'} ביותר היא $${frac(best[1], 6)}$.` }],
+    solution: [{ t: 'סופרים כמה מ־$6$ המספרים מתאימים לכל משפט, וכותבים את ההסתברות:' }, { table: { head: ['מה יקרה', 'ההסתברות'], rows: [...E].sort((a, b) => a[1] - b[1]).map(e => [e[0], `$${frac(e[1], 6)}$`]) } }, { t: `ההסתברות ${least ? 'הקטנה' : 'הגדולה'} ביותר היא $${frac(best[1], 6)}$.` }],
   });
 }
 // מה אומרת הסתברות שכתובה באחוזים. [הסיפור, כנראה כן, כנראה לא, בטוח כן, בטוח לא]
@@ -585,7 +585,7 @@ function words(level, ctx = {}) {
 // פס שמחולק לחלקים. parts: [[מה כתוב, כמה, צבע], …], n: כמה חלקים שווים יש בפס
 export function strip(parts, { aria } = {}) {
   const W = 320, all = sum(parts.map(q => q[1])), o = []; let x = 10;
-  parts.forEach(([name, k, c], i) => { const w = (k / all) * W; o.push(`<rect class="pr-s ${c}" x="${r1(x)}" y="8" width="${r1(w)}" height="38"/>`); if (all <= 12) for (let j = 1; j < k; j++) o.push(`<line class="pr-sl" x1="${r1(x + (j / all) * W)}" y1="8" x2="${r1(x + (j / all) * W)}" y2="46"/>`); const half = wide(name) / 2 + 2; o.push(T(i === 0 ? 10 + Math.max(half, w / 2) : i === parts.length - 1 ? 330 - Math.max(half, w / 2) : x + w / 2, 66, name)); x += w; });
+  parts.forEach(([name, k, c], i) => { const w = (k / all) * W; o.push(`<rect class="pr-s ${c}" x="${r1(x)}" y="8" width="${r1(w)}" height="38"/>`); if (all <= 12) for (let j = 1; j < k; j++) o.push(`<line class="pr-sl" x1="${r1(x + (j / all) * W)}" y1="8" x2="${r1(x + (j / all) * W)}" y2="46"/>`); const half = wide(name) * 0.54 + 2; o.push(T(i === 0 ? 10 + Math.max(half, w / 2) : i === parts.length - 1 ? 330 - Math.max(half, w / 2) : x + w / 2, 67, name, 'l')); x += w; });
   return svgw(340, 76, o.join(''), aria || `פס שמחולק ל־${all} חלקים שווים: ${parts.map(([n, k]) => `${n} ${k}`).join(', ')}`, 1.05);
 }
 // דברים שיכולים לקרות. [ההסתברות ש..., מה ההסתברות ש... לא, קצר: כן, קצר: לא]
