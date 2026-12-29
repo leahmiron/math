@@ -896,7 +896,7 @@ function mul(level, ctx = {}) {
   // area: שטח של מלבן
   const a = rdec(2, 8, 1), b = rdec(1, 5, 1), r = a.mul(b);
   return num({
-    prompt: `חדר מלבני באורך $${D(a)}$ מטר וברוחב $${D(b)}$ מטר. מה השטח שלו? (שטח של מלבן: אורך כפול רוחב)`,
+    prompt: `גינה מלבנית באורך $${D(a)}$ מטר וברוחב $${D(b)}$ מטר. מה השטח שלה? (שטח של מלבן: אורך כפול רוחב)`,
     label: 'השטח:', suffix: 'מ״ר', answer: r, check: { val: `${J(a)} * ${J(b)}` },
     known: mulKnown(a, b),
     hints: [`השטח הוא:\n$${D(a)} * ${D(b)}$`, `מתעלמים מהנקודות וכופלים:\n$${intOf(a)} * ${intOf(b)}$\nבשני המספרים יחד יש שתי ספרות אחרי הנקודה.`],
@@ -918,6 +918,7 @@ function divWholeSol(A, d, q, end) {
   ];
 }
 const divKnown = q => [{ v: Q.of(q).mul(10), msg: 'בדקו איפה הנקודה: בתשובה היא צריכה להיות בדיוק מעל הנקודה של המספר שמחלקים.' }, { v: Q.of(q).div(10), msg: 'בדקו איפה הנקודה: בתשובה היא צריכה להיות בדיוק מעל הנקודה של המספר שמחלקים.' }];
+const SHARED = [['פיצה גדולה', 45, 95, 7], ['מתנה לחברה', 40, 150, 7], ['כרטיסים לסרט', 75, 150, 25], ['עוגה', 45, 140, 7]]; // מה קונים ביחד, מאיזה מחיר ועד איזה מחיר, וכמה לפחות משלם כל אחד
 function divWhole(level, ctx = {}) {
   const t = kind(ctx, 'dw', level === 1 ? ['plain', 'plain'] : level === 2 ? ['small', 'zero', 'pad'] : ['two', 'share', 'cut', 'pad', 'frac']);
   if (t === 'frac') { // שבר הוא תרגיל חילוק: 7/8 = 7 : 8 = 0.875
@@ -932,7 +933,7 @@ function divWhole(level, ctx = {}) {
     });
   }
   if (t === 'share') {
-    const n = rnd(3, 6), q = price(4, 25), total = q.mul(n), it = pick(['פיצה גדולה', 'מתנה לחברה', 'כרטיסים לסרט', 'עוגה']);
+    const [it, lo, hi, each] = pick(SHARED); let n, q, total; do { n = rnd(3, 6); q = price(each, 45); total = q.mul(n); } while (total.valueOf() < lo || total.valueOf() > hi);
     return num({
       prompt: `$${n}$ חברים קנו ${it} ב־$${fix(total, 2)}$ ₪, ושילמו שווה בשווה. כמה שילם כל אחד?`,
       label: 'כל אחד שילם:', suffix: '₪', answer: q, check: { val: `${J(total)} / ${n}` }, known: divKnown(q),
@@ -1007,7 +1008,7 @@ function divDec(level, ctx = {}) {
     else if (tpl === 'rope') { B = rdec(0, 1, 1); q = F(rnd(3, 9)); }
     else { B = price(2, 7); q = F(rnd(3, 8)); }
     const A = B.mul(q);
-    const prompt = tpl === 'cups' ? `בבקבוק יש $${D(A)}$ ליטר מיץ. כמה כוסות של $${D(B)}$ ליטר אפשר למלא?`
+    const prompt = tpl === 'cups' ? `${A.valueOf() > 2 ? 'במכל' : 'בבקבוק'} יש $${D(A)}$ ליטר מיץ. כמה כוסות של $${D(B)}$ ליטר אפשר למלא?`
       : tpl === 'rope' ? `חבל באורך $${D(A)}$ מטר חותכים לחתיכות של $${D(B)}$ מטר כל אחת. כמה חתיכות יוצאות?`
         : `שקית ממתקים עולה $${fix(B, 2)}$ ₪. כמה שקיות אפשר לקנות ב־$${fix(A, 2)}$ ₪?`;
     return num({

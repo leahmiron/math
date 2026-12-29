@@ -51,6 +51,8 @@ function recipSteps(k, r, lhs) {
   ];
 }
 const adult = () => { const [n, f] = pick([['אמא', 1], ['אבא', 0], ['הדודה', 1], ['הדוד', 0]]); return { n, f: !!f }; };
+const okGap = d => d >= 20 && d <= 45; // הפרש גילים הגיוני בין הורה לילד
+const both = (A, B, m, f) => g({ f: A.f && B.f }, m, f); // 'שתיהן' רק כששתיהן בנות
 const old = p => g(p, 'בן', 'בת'), was = p => g(p, 'היה בן', 'הייתה בת'), will = p => g(p, 'יהיה בן', 'תהיה בת');
 const yrs = t => (t === 1 ? 'שנה' : t === 2 ? 'שנתיים' : `$${t}$ שנים`);
 const byYrs = t => (t === 1 ? 'בשנה אחת' : t === 2 ? 'בשנתיים' : `ב־$${t}$ שנים`);
@@ -581,7 +583,7 @@ function agesMore(level, ctx = {}) {
   const t = kind(ctx, 'ages', level === 1 ? ['future'] : level === 2 ? ['future', 'past'] : ['past', 'future']);
   if (t === 'future') { // A בן a, B בן b. בעוד כמה שנים A יהיה בדיוק פי k מ־B?
     const A = adult(), B = kid(), k = rnd(2, level === 1 ? 3 : 4);
-    let b, y, a; do { b = rnd(2, 12); y = rnd(1, 12); a = k * (b + y) - y; } while (a < 22 || a > 60);
+    let b, y, a; do { b = rnd(2, 12); y = rnd(1, 12); a = k * (b + y) - y; } while (a > 60 || !okGap(a - b));
     const eq = `${a} + x = ${k}(${b} + x)`;
     return wordQ({
       label: 'שנים:', answer: y, check: { lhs: `${a} + x`, rhs: `${k}*(${b} + x)` },
@@ -592,12 +594,12 @@ function agesMore(level, ctx = {}) {
         { v: F(a - b * k, k), msg: `גם ${A.n} ${g(A, 'מתבגר', 'מתבגרת')}. מוסיפים x לשני הגילים.` },
       ],
       hints: [
-        'כתבו $x$ במקום מספר השנים שיעברו. בכמה שנים יתבגר כל אחד מהם?',
-        `שניהם יתבגרו ב־$x$ שנים. ${A.n} ${will(A)} $${a} + x$, ו${B.n} ${will(B)} $${b} + x$.`,
+        `כתבו $x$ במקום מספר השנים שיעברו. בכמה שנים ${both(A, B, 'יתבגר כל אחד מהם', 'תתבגר כל אחת מהן')}?`,
+        `${both(A, B, 'שניהם', 'שתיהן')} יתבגרו ב־$x$ שנים. ${A.n} ${will(A)} $${a} + x$, ו${B.n} ${will(B)} $${b} + x$.`,
         `הגיל של ${A.n} יהיה פי $${k}$ מהגיל של ${B.n}, ולכן זו המשוואה:\n$${eq}$`,
       ],
       solution: [
-        { t: 'נסמן ב־$x$ את מספר השנים שיעברו. שניהם יתבגרו ב־$x$ שנים:' },
+        { t: `נסמן ב־$x$ את מספר השנים שיעברו. ${both(A, B, 'שניהם', 'שתיהן')} יתבגרו ב־$x$ שנים:` },
         { table: { head: ['', 'היום', 'בעוד $x$ שנים'], rows: [[A.n, `$${a}$`, `$${a} + x$`], [B.n, `$${b}$`, `$${b} + x$`]] } },
         { t: `הגיל של ${A.n} יהיה פי $${k}$ מהגיל של ${B.n}:` },
         { m: eq },
@@ -612,7 +614,7 @@ function agesMore(level, ctx = {}) {
   for (;;) {
     const A = adult(), B = kid(), k = rnd(2, 4), m = k + rnd(1, 4), tt = rnd(1, 12);
     const x = (tt * (m - 1)) / (m - k);
-    if (!Number.isInteger(x) || x <= tt || x > 20 || k * x > 70 || k * x < 22) continue;
+    if (!Number.isInteger(x) || x <= tt || x > 24 || k * x > 70 || !okGap(k * x - x)) continue;
     const eq = `${k}x - ${tt} = ${m}(x - ${tt})`, ago = `לפני ${yrs(tt)}`;
     return wordQ({
       label: 'גיל:', answer: x, check: { lhs: `${k}*x - ${tt}`, rhs: `${m}*(x - ${tt})` },
@@ -624,11 +626,11 @@ function agesMore(level, ctx = {}) {
       ],
       hints: [
         `כתבו $x$ במקום הגיל של ${B.n} היום. אז ${A.n} ${old(A)} $${k}x$.`,
-        `${ago} שניהם היו צעירים יותר ${byYrs(tt)}. ${B.n} ${was(B)} $x - ${tt}$, ו${A.n} ${was(A)} $${k}x - ${tt}$.`,
+        `${ago} ${both(A, B, 'שניהם היו צעירים', 'שתיהן היו צעירות')} יותר ${byYrs(tt)}. ${B.n} ${was(B)} $x - ${tt}$, ו${A.n} ${was(A)} $${k}x - ${tt}$.`,
         `הגיל של ${A.n} היה אז פי $${m}$ מהגיל של ${B.n}, ולכן זו המשוואה:\n$${eq}$`,
       ],
       solution: [
-        { t: `נסמן ב־$x$ את הגיל של ${B.n} היום. ${ago} שניהם היו צעירים יותר ${byYrs(tt)}:` },
+        { t: `נסמן ב־$x$ את הגיל של ${B.n} היום. ${ago} ${both(A, B, 'שניהם היו צעירים', 'שתיהן היו צעירות')} יותר ${byYrs(tt)}:` },
         { table: { head: ['', 'היום', ago], rows: [[B.n, '$x$', `$x - ${tt}$`], [A.n, `$${k}x$`, `$${k}x - ${tt}$`]] } },
         { t: `${ago} הגיל של ${A.n} היה פי $${m}$ מהגיל של ${B.n}:` },
         { m: eq },
@@ -665,8 +667,9 @@ function fracWords(level, ctx = {}) {
   const t = kind(ctx, 'fw', level === 1 ? ['half', 'zak'] : level === 2 ? ['zak', 'spent', 'half'] : ['sum', 'spent', 'zak']);
   const like = { t: 'נכנס את האיברים הדומים:' };
   if (t === 'zak') {
-    const k = rnd(2, 5), b = rnd(2, 12), a = k * b, d = a - b, B = kid();
-    let A; do A = a >= 20 ? adult() : kid(); while (A.n === B.n);
+    let k, b; do { k = rnd(2, 5); b = rnd(2, 12); } while ((k - 1) * b > 45);
+    const a = k * b, d = a - b, B = kid();
+    let A; do A = okGap(d) ? adult() : kid(); while (A.n === B.n);
     const eq = `{x/${k}} = x - ${d}`;
     return wordQ({
       label: 'גיל:', answer: a, check: { lhs: `x/${k}`, rhs: `x - ${d}` },
@@ -810,7 +813,8 @@ function ratioWords(level, ctx = {}) {
     });
   }
   if (t === 'total') { // N ילדים ביחס a:b
-    const s = rnd(2, 8), n = a + b, N = n * s, askGirls = Math.random() < 0.6, one = askGirls ? b : a, x = one * s, ask = askGirls ? 'בנות' : 'בנים', where = N <= 40 ? 'בכיתה' : 'בשכבה';
+    const n = a + b; let s; do s = rnd(2, 8); while (n * s < 15); // כיתה של 15 תלמידים לפחות
+    const N = n * s, askGirls = Math.random() < 0.6, one = askGirls ? b : a, x = one * s, ask = askGirls ? 'בנות' : 'בנים', where = N <= 40 ? 'בכיתה' : 'בשכבה';
     return wordQ({
       label: `${ask}:`, answer: x, check: { lhs: `${x}`, rhs: `${x}` },
       prompt: `${where} יש $${N}$ תלמידים. ${RATIO_IS} הוא $${a} : ${b}$. כמה ${ask} יש ${where}?`,
@@ -833,7 +837,7 @@ function ratioWords(level, ctx = {}) {
   for (;;) {
     do { a = rnd(1, 7); b = rnd(2, 9); } while (gcd(a, b) !== 1 || a === b);
     const s = rnd(2, 6), n = a + b, boys = a * s, girls = b * s, d = rnd(2, 4), need = boys * d, x = need - girls, N = n * s;
-    if (x <= 0 || x > 30) continue;
+    if (x <= 0 || x > 30 || N < 15) continue;
     const eq = `{${boys}/${girls} + x} = {1/${d}}`;
     return wordQ({
       label: 'בנות:', answer: x, check: { lhs: `${boys}/(${girls} + x)`, rhs: `1/${d}` },
