@@ -1,6 +1,7 @@
 // בדיקות לקוד של הגיליון (Code.gs) ולחישובים המשותפים באתר (sync.js).
 import { createRequire } from 'module';
 import * as client from '../../sync.js';
+import { UNITS } from '../../units.js';
 const require = createRequire(import.meta.url);
 const { makeEnv } = require('./gas_mock.cjs');
 
@@ -280,6 +281,29 @@ const UNIT = { id: 'equations-1', title: 'משוואות עם נעלם אחד', 
   env.post({ action: 'save', name: 'ליאור שחר', unit: NEG, progress: { steps: { 1: { seen: true, best: 6, done: true, rounds: 1 } } } });
   eq(tab.getRange(2, 1, 1, 6).getValues()[0][5], '✓ 6/7', 'a legacy 6/7 counts as better than 7/9');
   eq(env.get().v, 3, 'doGet reports version 3');
+}
+
+/* ---------- כל היחידות שבאתר: לכל אחת לשונית משלה, ואף אחת לא נוגעת בהתקדמות של האחרות ----------
+   השם של היחידה הוא גם השם של הלשונית שלה. יחידה בשם "נתונים" הייתה מוחקת את הלשונית המוסתרת, ובה ההתקדמות של כל הילדים. */
+{
+  const env = makeEnv();
+  env.get(); // הלשוניות "ילדים" ו"נתונים" כבר קיימות, כמו בגיליון האמיתי
+  env.ss.getSheetByName('ילדים').getRange(2, 1, 2, 1).setValues([['ליאור שחר'], ['נועה לוי']]);
+  const metaOf = u => ({ id: u.id, title: u.title, steps: u.steps.map(s => s.title), n: u.practice.n, testN: u.test.n }); // כמו ב־app.js
+  const mark = i => ({ steps: { 0: { seen: true, best: 7, of: 7 + (i % 4), done: true, rounds: i + 1 } } });
+  const before = env.ss.getSheets().map(x => x.getName());
+  for (const [i, u] of UNITS.entries()) {
+    ok(!env.ss.getSheetByName(u.title), `the name "${u.title}" is already taken by another tab`);
+    for (const name of ['ליאור שחר', 'נועה לוי']) ok(env.post({ action: 'save', name, unit: metaOf(u), progress: mark(i) }).ok, `${u.id}: save`);
+    const tab = env.ss.getSheetByName(u.title), head = tab && tab.getRange(1, 1, 1, 5).getValues()[0];
+    ok(tab && !tab.isSheetHidden() && head[4] === `1. ${u.steps[0].title.slice(0, 60).trim()}`, `${u.id}: a tab of its own, "${u.title}"`);
+    for (const name of ['ליאור שחר', 'נועה לוי']) {
+      const all = env.post({ action: 'login', name, unit: u.id }).all || {};
+      eq(Object.fromEntries(Object.entries(all).map(([k, p]) => [k, (p.steps['0'] || {}).rounds])), Object.fromEntries(UNITS.slice(0, i + 1).map((x, j) => [x.id, j + 1])), `${name}: everything that was saved is still there after ${u.id}`);
+    }
+  }
+  eq(env.ss.getSheets().length, before.length + UNITS.length, 'one tab for every unit');
+  eq(env.ss.getSheetByName('נתונים').getRange(1, 1, 1, 5).getValues()[0], ['מפתח', 'יחידה', 'שם', 'התקדמות', 'תרגול אחרון'], 'the hidden tab is as it was');
 }
 
 console.log(fails ? `\n${fails} of ${checks} checks failed` : `server + sync: all ${checks} checks passed`);

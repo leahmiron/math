@@ -1,11 +1,11 @@
-// בדיקת מסכים ליחידה "נתונים": כל מה שב־lib_ui.cjs, ועוד: הציורים של כל סוגי השאלות עם הגודל האמיתי של האותיות (lib_draw.cjs),
+// בדיקת מסכים ליחידה "נתונים וממוצע": כל מה שב־lib_ui.cjs, ועוד: הציורים של כל סוגי השאלות עם הגודל האמיתי של האותיות (lib_draw.cjs),
 // הטבלאות מימין לשמאל, השלמת טבלה (גם באצבע ובמסך צר), רשימה ארוכה, דיאגרמות לבחירה, הסימן % שנשאר ליד התיבה,
 // שבר שלא צומצם, ואחוזים במקום שבר ולהפך (רק בקשה, לא טעות).
 const { runUnitUI } = require('./lib_ui.cjs');
 const { drawings } = require('./lib_draw.cjs');
 const id = 'data-1';
 runUnitUI({
-  id, title: 'נתונים', steps: 11, final: 11, tips: ['#percent-1'],
+  id, title: 'נתונים וממוצע', steps: 11, final: 11, tips: ['#percent-1'],
   video: { 1: ['bHy7TPdIfv0', '3:45'], 2: ['P_wU1uogkyM', '2:55'], 3: ['bHy7TPdIfv0', '2:35'], 4: ['REqWjIHiqZU', '1:57'], 5: ['c9WPbLTSNjU', '2:24'], 6: ['Rk_ZsfWYbc8', '1:03'], 7: ['yuJG1UwtrI4', '2:18'], 8: ['U1V-iejt5wU', '1:05'], 9: ['-IZZ1RubBy0', '1:27'] },
   extra: async ({ page, open, fb, good, start, findQ, fillBoxes, shown, cut, overflow, err, OUT }) => {
     const narrow = await open({ viewport: { width: 320, height: 700 } }), name = p => (p === page ? '' : '-phone'), both = async f => { for (const p of [page, narrow]) await f(p); };

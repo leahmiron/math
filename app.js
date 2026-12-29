@@ -722,7 +722,7 @@ function runPractice(host, { n, pass, quick = 0, stopEarly = false, make, onFini
 function renderFoot() {
   foot.innerHTML = `
     <p>רוב הסרטונים הם של <a href="https://www.khanacademy.org" target="_blank" rel="noopener">אקדמיית קהאן (Khan Academy)</a>, בדיבוב לעברית מהערוץ KhanAcademyHebrew ביוטיוב. כל החומרים של אקדמיית קהאן זמינים בחינם באתר khanacademy.org. הסרטונים שלה מוצגים כאן לשימוש לא מסחרי, לפי <a href="https://support.khanacademy.org/hc/en-us/articles/202262954-Can-I-use-Khan-Academy-s-videos-name-materials-links-" target="_blank" rel="noopener">רישיון CC BY-NC-SA</a>. האתר הזה אינו קשור לאקדמיית קהאן ואינו מטעמה.</p>
-    <p>ביחידות "נתונים" ו"הסתברות" יש גם סרטונים של הערוץ <a href="https://www.youtube.com/@matematikal-t8i" target="_blank" rel="noopener">מתמטיקל (matematikal)</a> ביוטיוב, והשם שלו כתוב ליד כל אחד מהם. הזכויות על הסרטונים האלה שייכות לערוץ. האתר הזה אינו קשור אליו ואינו מטעמו.</p>
+    <p>ביחידות "נתונים וממוצע" ו"הסתברות" יש גם סרטונים של הערוץ <a href="https://www.youtube.com/@matematikal-t8i" target="_blank" rel="noopener">מתמטיקל (matematikal)</a> ביוטיוב, והשם שלו כתוב ליד כל אחד מהם. הזכויות על הסרטונים האלה שייכות לערוץ. האתר הזה אינו קשור אליו ואינו מטעמו.</p>
     <p>התרגילים, הרמזים והפתרונות נכתבו במיוחד לאתר הזה. ${user
       ? `ההתקדמות של ${esc(user.name)} נשמרת, ואפשר להמשיך מכל מכשיר.`
       : `${sync.enabled ? 'בלי כניסה, ' : ''}ההתקדמות נשמרת רק בדפדפן שבמכשיר הזה.`}</p>

@@ -1,4 +1,4 @@
-// בדיקת היחידה "נתונים" (data.js): התשובה של כל שאלה מחושבת כאן בנפרד, רק לפי מה שהילד רואה: השאלה, הטבלה והציור.
+// בדיקת היחידה "נתונים וממוצע" (data.js): התשובה של כל שאלה מחושבת כאן בנפרד, רק לפי מה שהילד רואה: השאלה, הטבלה והציור.
 import { GEN, TEST_PLAN, UNIT } from '../../data.js';
 import { fail, close, ev, holds, mathParts, checkNumbers, checkNumber, checkBoxesQ, checkChoiceList, readLines, run, finish } from './lib_check.mjs';
 
