@@ -478,7 +478,9 @@ main.wrap { padding-top: 26px; padding-bottom: 40px; outline: none; }
 .wk-eq { flex: none; width: 1.1em; color: var(--muted); }
 .wk-now { background: var(--hint); box-shadow: 0 0 0 2px var(--hint-line); border-radius: 6px; padding: 2px 3px; margin: 0 2px; }
 .wk-new { color: var(--arrow); font-weight: 700; }
-.wk-m .fr .wk-now, .wk-now:has(> .fr) { display: inline-block; } /* ההדגשה לא מכסה את קו השבר */
+.wk-m .fr .wk-now, .wk-now:has(> .fr), .wk-m .rt .wk-now, .wk-now:has(> .rt) { display: inline-block; } /* ההדגשה לא מכסה את קו השבר ואת הקו של השורש */
+.wk-m .rt .wk-now { margin-top: 5px; }
+.wk-now:has(> .rt) { line-height: 1.4; margin-block: 3px; }
 .wk-m .nu > .wk-now { margin-bottom: 5px; }
 .wk-m .de > .wk-now { margin-top: 6px; }
 .wk-r:last-child > * { font-weight: 700; }

@@ -1,7 +1,7 @@
 // בדיקת היחידה "חזקות ושורשים" (powers.js): התשובה של כל שאלה מחושבת כאן בנפרד, רק לפי מה שהילד רואה: השאלה, הציור והשורות של החישוב.
 import { GEN, TEST_PLAN, UNIT } from '../../powers.js';
 import { checkAnswer } from '../../exercises.js';
-import { fail, close, ev, plainNum, mathParts, checkNumbers, checkNumber, checkBoxesQ, checkChoiceList, readLines, run, finish } from './lib_check.mjs';
+import { fail, close, ev, plainNum, mathParts, checkNumbers, checkNumber, checkBoxesQ, checkChoiceList, readLines, lastLine, run, finish } from './lib_check.mjs';
 
 const isSq = n => n >= 0 && Number.isInteger(Math.sqrt(n));
 const nums = s => (plainNum(s).replace(/\u2212/g, '-').match(/-?\d+(?:\.\d+)?/g) || []).map(Number);
@@ -38,6 +38,50 @@ export function picSlips(svg) {
 }
 const ladderOf = svg => { const T = texts(svg), P = T.filter(t => /\^/.test(t.s)), V = T.filter(t => t.cls === 'po-n' && !/[\^=]/.test(t.s)); return { rows: P.map(p => { const [b, e] = p.s.split('^').map(Number), v = V.find(q => Math.abs(q.y - p.y) < 3).s; return { b, e, v: v === '?' ? v : +plainNum(v) }; }), down: T.filter(t => t.cls === 'pl-wtag').map(t => t.s), div: T.filter(t => t.cls === 'pl-wtag alt').map(t => t.s) }; };
 
+/* ---------- טבלת הצעדים: מה מודגש, מה יצא, ומה כתוב ליד ---------- */
+// שורה של הטבלה כטקסט. [ ] הוא מה שמחשבים עכשיו, ו־# # הוא המספר שיצא בשורה הקודמת
+const TAG = { rt: ['√(', ')'], fr: ['{', '}'], nu: ['', '/'], de: ['', ''], 'wk-now': ['[', ']'], 'wk-new': ['#', '#'], m: ['', ''], '': ['', ''] };
+function untag(html) {
+  let out = ''; const st = [];
+  for (const t of html.replace(/<svg.*?<\/svg>/g, '').match(/<[^>]+>|[^<]+/g) || []) {
+    if (t[0] !== '<') out += t; else if (t[1] === '/') out += st.pop();
+    else { const q = /^<sup/.test(t) ? ['^', ''] : TAG[(t.match(/class="([^"]*)"/) || ['', ''])[1]]; if (!q) throw new Error('unknown tag ' + t); out += q[0]; st.push(q[1]); }
+  }
+  return out.replace(/\u00a0/g, ' ').replace(/\u2212/g, '-').replace(/·/g, '*');
+}
+const isTable = s => /^<div class="wk"/.test(s || '');
+const readTable = html => html.split('<div class="wk-r">').slice(1).map(r => { const m = r.match(/^<span class="wk-n">(.*?)<\/span><span class="wk-m" dir="ltr"><span class="wk-eq">(=?)<\/span>(.*)<\/span><\/div>(?:<\/div>)?$/), s = untag(m[3]); return { note: m[1], eq: m[2], s, bare: s.replace(/[[\]#]/g, '') }; });
+const PART = { // מה כתוב ליד השורה, ומה צריך להיות מודגש בה
+  'שתי החזקות': X => X.length === 2 && X.every(isPow), 'שני השורשים': X => X.length === 2 && X.every(isRoot), 'החזקה והשורש': X => X.length === 2 && isPow(X[0]) !== isPow(X[1]) && isRoot(X[0]) !== isRoot(X[1]), 'השורש והחזקה': X => X.length === 2 && isRoot(X[0]) && isPow(X[1]),
+  'החזקה': X => X.length === 1 && isPow(X[0]), 'השורש': X => X.length === 1 && isRoot(X[0]), 'הסוגריים': X => X.length === 1 && /^\([^()]* [-+] [^()]*\)$/.test(X[0]), 'החיבור': X => oneOp(X, '+'), 'החיסור': X => oneOp(X, '-'), 'הכפל': X => oneOp(X, '*'), 'החילוק': X => oneOp(X, ':'), 'מחלקים': X => X.length === 1 && /^\{\d+\/\d+\}$/.test(X[0]),
+};
+const isPow = x => /^(\d+|\(-?\d+\))\^\d+$/.test(x), isRoot = x => /^√\(\d+\)$/.test(x), oneOp = (X, o) => X.length === 1 && (X[0].replace(/^\((.*)\)$/, '$1').match(/ [-+*:] /g) || []).join() === ` ${o} `;
+export function tableSlips(html, e) {
+  const R = readTable(html), out = [], no = w => out.push(`${w} (${R.map(r => r.s).join(' | ')})`), norm = s => s.replace(/√\(([\d,]+)\)/g, '√$1').replace(/ /g, '');
+  if (norm(R[0].bare) !== norm(e)) no(`the table starts with ${R[0].bare} and not with ${e}`);
+  R.forEach((r, k) => {
+    if (r.eq !== (k ? '=' : '')) no('= in the wrong row');
+    if (!close(ev(r.bare), ev(e))) no(`row ${k + 1} has another value`);
+    const X = [...r.s.replace(/#/g, '').matchAll(/\[([^\]]*)\]/g)].map(m => m[1]), Y = R[k + 1] && [...R[k + 1].s.replace(/[[\]]/g, '').matchAll(/#([^#]*)#/g)].map(m => m[1]);
+    if (k === R.length - 1) { if (X.length || r.note !== 'התוצאה' || !/^#-?[\d,.]+#$/.test(r.s)) no('the last row is not a result'); return; }
+    if (!k && /#/.test(r.s)) no('a new number in the first row');
+    if (!X.length || X.length !== Y.length) return no(`row ${k + 1}: ${X.length} parts, ${Y.length} results`);
+    X.forEach((x, i) => { if (!/^(-?[\d,.]+|\(-[\d,.]+\))$/.test(Y[i]) || !close(ev(x), ev(Y[i]))) no(`row ${k + 1}: ${x} is not ${Y[i]}`); });
+    const A = r.s.replace(/#/g, '').replace(/\[[^\]]*\]/g, '@'), B = R[k + 1].s.replace(/[[\]]/g, '').replace(/#[^#]*#/g, '@'); if (A !== B) no(`row ${k + 1}: the rest of the exercise changed, ${A} -> ${B}`);
+    // הסדר נכון: מחוץ למה שמודגש אין פעולה שבאה קודם. בתוך סוגריים, שורש או קו שבר מותר תמיד
+    const into = /√\([^)]*@|\{[^/]*@|\([^)]*@/.test(A) || /^\(|^\{/.test(X[0]), rest = A.replace(/\(-\d+\)/g, '7');
+    if (!into && X.every(x => / [-+] /.test(x)) && /[*:^√({]/.test(rest)) no(`row ${k + 1}: too early`);
+    if (!into && X.every(x => / [*:] /.test(x)) && /[\^√({]/.test(rest)) no(`row ${k + 1}: too early`);
+    if (!into && X.every(x => /[\^√]/.test(x)) && /[\^√]|\([^)]* [-+*:] /.test(rest)) no(`row ${k + 1}: too early`);
+    // מה שכתוב ליד
+    const name = Object.keys(PART).find(n => r.note.includes(n)); if (!name || !PART[name](X)) no(`row ${k + 1}: "${r.note}" near ${X.join(' and ')}`);
+    const under = /√\([^)]*@/.test(A), up = /\{[^/]*@/.test(A), inside = /(^|[^√])\([^)]*@/.test(A) || (/^\(.*\)$/.test(X[0]) && name !== 'הסוגריים');
+    if (/מתחת לשורש/.test(r.note) !== under || /מעל הקו/.test(r.note) !== up || /בסוגריים|בתוך הסוגריים/.test(r.note) !== inside) no(`row ${k + 1}: "${r.note}" is in another place`);
+    const n = R.length - 1, lead = !k ? /^(קודם|(מעל הקו|מתחת לשורש|בתוך הסוגריים): קודם) / : n === 2 ? /^ואז / : k === n - 1 ? /^ובסוף / : /^(אחר כך|ואז) /; if (!lead.test(r.note)) no(`row ${k + 1}: "${r.note}" starts with another word`);
+  });
+  return out;
+}
+
 /* ---------- סיפורים: קוראים אותם מהטקסט ---------- */
 function readStory(p) {
   const n = nums(p.replace(/\$/g, ''));
@@ -65,6 +109,9 @@ function each(g, lv, ex) {
   const C = ex.check, p = ex.prompt, M = mathParts(p), shown = [...M, ex.label || ''].join(' ; ');
   checkNumbers(g, lv, ex, m => /\?/.test(m) || (C.slip && M.includes(m)));
   for (const s of [ex.visual, ...ex.solution.map(q => q.svg)]) if (s && /^<svg/.test(s)) for (const w of picSlips(s)) fail(g, lv, w, ex);
+  const table = (ex.solution.find(q => isTable(q.svg)) || {}).svg;
+  if (table) for (const w of tableSlips(table, C.lines ? readLines(ex.visual)[0] : C.calc || lastLine(ex).split(' = ')[0])) fail(g, lv, w, ex);
+  if ((g === 'order' || g === 'mix') && !table && !('first' in C || 'cmp' in C || ('tale' in C && ex.kind === 'choice') || /^\(?√(\d+)(\)\^2| \* √\1)$/.test(C.calc))) fail(g, lv, 'no table of steps', ex);
   const val = v => { if (!close(ex.answer.valueOf(), v)) fail(g, lv, `answer ${ex.answer.toText()}, expected ${v}`, ex); checkNumber(g, lv, ex, { max: 1e6 }); };
   const only = f => { const ok = ex.choices.map(f); if (checkChoiceList(g, lv, ex, { min: 2 }) && (ok.filter(Boolean).length !== 1 || !ok[ex.correct])) fail(g, lv, `choices that fit: ${ex.choices.filter((_, i) => ok[i]).join(' / ')}, marked ${right(ex)}`, ex); };
   if ('calc' in C) {
@@ -110,8 +157,8 @@ function each(g, lv, ex) {
   if ('tale' in C) { const v = readTale(p); if (ex.kind === 'choice') return only(c => close(ev(c), v)); return val(v); }
   if ('lines' in C) {
     const L = readLines(ex.visual); if (L.length !== C.lines.length) fail(g, lv, 'lines are missing', ex);
-    const V = L.map(l => ev(l.replace(/^=\s*/, ''))), at = V.findIndex((v, i) => i && !close(v, V[i - 1])), good = ex.solution.filter(s => s.m).map(s => ev(s.m.replace(/^=\s*/, '')));
-    if (good.some(v => !close(v, V[0]))) fail(g, lv, 'the right calculation is not right', ex);
+    const V = L.map(l => ev(l.replace(/^=\s*/, ''))), at = V.findIndex((v, i) => i && !close(v, V[i - 1])), end = readTable(table).pop().bare;
+    if (!close(ev(end), V[0]) || !ex.solution[ex.solution.length - 1].t.includes(`$${end}$`)) fail(g, lv, 'the right calculation is not right', ex);
     if (at >= 0 && V.slice(at + 1).some((v, i) => !close(v, V[at + i]))) fail(g, lv, 'more than one mistake', ex);
     if (at < 0) return checkSlip(g, lv, ex, 'none');
     // מה השתנה בין שתי השורות, לפי הצורה שלהן
@@ -178,7 +225,9 @@ function each(g, lv, ex) {
   fail(g, lv, 'no check for ' + Object.keys(C), ex);
 }
 
-for (const s of UNIT.steps) for (const b of s.lesson) if (b.svg) for (const w of picSlips(b.svg)) fail('lesson', 0, `${s.title}: ${w}`);
+let tables = 0;
+for (const s of UNIT.steps) for (const b of s.lesson) if (b.svg) { const T = isTable(b.svg); tables += T; for (const w of T ? tableSlips(b.svg, readTable(b.svg)[0].bare) : picSlips(b.svg)) fail('lesson', 0, `${s.title}: ${w}`); }
+if (tables !== 4) fail('lesson', 0, `${tables} tables of steps in the lessons`);
 for (const w of picSlips((await import('../../powers.js')).artW())) fail('art', 0, w);
 run({ GEN, TEST_PLAN, UNIT }, each, { types: ex => Object.keys(ex.check).filter(k => k !== 'given').join('+') + (ex.kind === 'choice' ? '*' : '') });
 finish();
