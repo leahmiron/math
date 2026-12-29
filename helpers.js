@@ -115,8 +115,12 @@ export function mathHTML(s, leaf) {
 // חשבון בתוך HTML (טבלה, שורות של חישוב), גם עם קו שבר, חזקה ושורש
 const mhp = s => minus(s).replace(/[a-z<>]/g, c => (c === '<' ? '&lt;' : c === '>' ? '&gt;' : `<i>${c}</i>`));
 export const mh = s => `<span class="m" dir="ltr">${mathHTML(String(s), mhp)}</span>`;
+// ביטוי ארוך: במסך צר הוא יורד שורה לפני הסימן = (ואם גם זה לא מספיק, לפני + או −), ולא נחתך. במסך רחב הוא נשאר שורה אחת
+export const NB = '\u00a0';
+export const pieces = (s, leaf) => s.replace(/ (?=[=<>≤≥≠] )/g, '\n').replace(/, (?![^()]*\))/g, ',\n').split('\n')
+  .map(p => `<span class="mp">${mathHTML(p.replace(/^([=<>≤≥≠]) /, '$1' + NB).replace(/ ([-+]) /g, ' $1' + NB).replace(/ ([*:]) /g, NB + '$1' + NB), leaf)}</span>`).join(' ');
 // חישוב של כמה שורות, כששואלים עליו: מספר השורה בצד והחישוב במרכז, כדי שמספר השורה לא יתערבב עם החישוב (לבקשת ליה)
-export const numbered = (lines, aria = 'חישוב, שורה אחרי שורה') => `<div class="lines" role="group" aria-label="${aria}">${lines.map((l, i) => `<div class="ln"><span class="ln-n">שורה ${i + 1}</span><span class="ln-m">${mh(l)}</span></div>`).join('')}</div>`;
+export const numbered = (lines, aria = 'חישוב, שורה אחרי שורה') => `<div class="lines" role="group" aria-label="${aria}">${lines.map((l, i) => `<div class="ln"><span class="ln-n">שורה ${i + 1}</span><span class="ln-m">${l.length > 24 ? `<span class="m long" dir="ltr">${pieces(l, mhp)}</span>` : mh(l)}</span></div>`).join('')}</div>`;
 // טבלה של x ו־y, משמאל לימין כמו בחשבון. on: השורה המודגשת, או רשימה של שורות
 export const xyTable = (rows, { head = ['x', 'y'], on = -1, aria = 'טבלה של הערכים של x ושל y' } = {}) => `<div class="scroll" role="group" aria-label="${aria}"><table class="tbl xy" dir="ltr"><thead><tr>${head.map(h => `<th scope="col">${mh(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((r, i) => `<tr${[].concat(on).includes(i) ? ' class="on"' : ''}>${r.map(c => `<td>${mh(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 // טבלה עם חצים: בכמה כל עמודה משתנה משורה לשורה

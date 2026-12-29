@@ -25,7 +25,7 @@ function powers(s) {
 // שורש נכתב R(...) ופאי נכתב P, באותיות גדולות, כדי שלא ייספרו בתור נעלמים
 export const js = s => powers(plainNum(s).replace(/[$°]/g, '').replace(/[\u2066\u2069\u200e]/g, '').replace(/\u2212/g, '-').replace(/·/g, '*')
   .replace(/(\d)\{([^{}]*)\/([^{}]*)\}/g, '($1+($2)/($3))').replace(/\{([^{}]*)\/([^{}]*)\}/g, '(($1)/($2))').replace(/:/g, '/').replace(/\s+/g, '')
-  .replace(/√(\d+(?:\.\d+)?)/g, 'R($1)').replace(/√(?=\()/g, 'R').replace(/π/g, 'P'))
+  .replace(/(\d+(?:\.\d+)?)%/g, '($1/100)').replace(/√(\d+(?:\.\d+)?)/g, 'R($1)').replace(/√(?=\()/g, 'R').replace(/π/g, 'P'))
   .replace(/(\d)(?=[a-zP(])/g, '$1*').replace(/([a-zP)])(?=[\d(])/g, '$1*').replace(/\)(?=[a-zP])/g, ')*').replace(/([a-z])(?=[a-z])/g, '$1*');
 const cache = new Map();
 // ערך של ביטוי. vars: { x: 3, y: 1 }. אות שאין לה ערך היא שגיאה
@@ -144,13 +144,13 @@ export function checkNumber(g, lv, ex, { whole = false, max = 2000 } = {}) {
   if (checkAnswer(ex, `${s}π`).status !== (ex.pi ? 'correct' : 'format')) fail(g, lv, `"${s}π" gives ${checkAnswer(ex, `${s}π`).status}`, ex);
   // הפתרון מסתיים בתשובה
   const end = ex.solution[ex.solution.length - 1], tail = end.m ? end.m.split(/[=<>≤≥]/).pop() : mathParts(end.t || end.ok || '').pop();
-  try { if (tail == null || !close(ev(tail.split('=').pop()), ex.pi ? v * Math.PI : v)) throw 0; } catch (e) { fail(g, lv, `solution ends with "${end.m || end.t || end.ok}" but the answer is ${s}`, ex); }
+  try { if (tail == null || !close(ev(tail.split('=').pop()) * (ex.pct ? 100 : 1), ex.pi ? v * Math.PI : v)) throw 0; } catch (e) { fail(g, lv, `solution ends with "${end.m || end.t || end.ok}" but the answer is ${s}`, ex); }
 }
 export { wrongKnown };
 
 /* ---------- קריאה של ציורים וטבלאות, רק לפי מה שרואים ---------- */
 const attr = (s, k) => { const m = s.match(new RegExp(`(?:^|\\s)${k}="(-?[\\d.]+)"`)); return m ? +m[1] : NaN; };
-const plain = s => s.replace(/<[^>]*>/g, '').replace(/\u2212/g, '-').trim();
+const plain = s => s.replace(/<[^>]*>/g, '').replace(/\u2212/g, '-').replace(/\u00a0/g, ' ').trim();
 // מערכת צירים: הקנה מידה נלקח מהמספרים שעל הצירים. כל מספר צריך להיות ליד קו של הרשת, במרחקים שווים
 const CHAR = { '(': 5.4, ')': 5.4, ',': 4.4, ' ': 4.4, '.': 4.4 }, wide = s => [...String(s)].reduce((q, c) => q + (CHAR[c] || 8.7), 0); // הרוחב של תווית, בערך
 export function readPlane(svg) {
@@ -233,7 +233,7 @@ export function chainSlips(blocks) {
   return out;
 }
 // חישוב עם שורות ממוספרות (numbered ב־helpers.js): מה שכתוב בכל שורה. המספרים בצד צריכים להיות לפי הסדר
-export const readLines = html => [...html.matchAll(/<span class="ln-n">(.*?)<\/span><span class="ln-m"><span class="m" dir="ltr">(.*?)<\/span><\/span>(?=<\/div>)/g)].map((m, i) => { if (m[1] !== `שורה ${i + 1}`) throw new Error('the line numbers are not in order'); return plain(m[2].replace(/<sup[^>]*>(.*?)<\/sup>/g, '^$1').replace(/<span class="rt"><svg.*?<\/svg><span>([^<]*)<\/span><\/span>/g, '√($1)').replace(/<span class="nu">(.*?)<\/span><span class="de">(.*?)<\/span>/g, '{$1/$2}')).replace(/·/g, '*').replace(/&lt;/g, '<').replace(/&gt;/g, '>'); });
+export const readLines = html => [...html.matchAll(/<span class="ln-n">(.*?)<\/span><span class="ln-m"><span class="m(?: long)?" dir="ltr">(.*?)<\/span><\/span>(?=<\/div>)/g)].map((m, i) => { if (m[1] !== `שורה ${i + 1}`) throw new Error('the line numbers are not in order'); return plain(m[2].replace(/<sup[^>]*>(.*?)<\/sup>/g, '^$1').replace(/<span class="rt"><svg.*?<\/svg><span>([^<]*)<\/span><\/span>/g, '√($1)').replace(/<span class="nu">(.*?)<\/span><span class="de">(.*?)<\/span>/g, '{$1/$2}')).replace(/·/g, '*').replace(/&lt;/g, '<').replace(/&gt;/g, '>'); });
 // שורות של טבלה שמצוירת ב־HTML, כמספרים ("?" נשאר כמו שהוא)
 export const readRows = html => [...html.matchAll(/<tr[^>]*>(.*?)<\/tr>/g)].map(r => [...r[1].matchAll(/<td>(.*?)<\/td>/g)].map(c => plain(c[1])).map(v => (v === '?' ? v : +v))).filter(r => r.length);
 export const readPts = s => [...String(s).replace(/\u2212/g, '-').matchAll(/\((-?[\d.]+), (-?[\d.]+)\)/g)].map(m => [+m[1], +m[2]]);

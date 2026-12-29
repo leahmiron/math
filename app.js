@@ -2,7 +2,7 @@
 import { UNITS, unitById } from './units.js';
 import { checkAnswer, exprLetters, pick } from './exercises.js';
 import { widgetFor } from './widgets.js';
-import { mathHTML } from './helpers.js';
+import { mathHTML, pieces, NB } from './helpers.js';
 import * as sync from './sync.js';
 
 const app = document.getElementById('app');
@@ -28,12 +28,13 @@ function inl(s) {
   return o;
 }
 const renderMath = s => mathHTML(String(s), inl); // גם שברים, חזקות ושורשים
-// ביטוי ארוך: במסך צר הוא יורד שורה לפני הסימן = (ואם גם זה לא מספיק, לפני + או −), ולא נחתך. במסך רחב הוא נשאר שורה אחת
-const NB = '\u00a0';
-const pieces = s => s.replace(/ (?=[=<>≤≥≠] )/g, '\n').replace(/, (?![^()]*\))/g, ',\n').split('\n')
-  .map(p => `<span class="mp">${renderMath(p.replace(/^([=<>≤≥≠]) /, '$1' + NB).replace(/ ([-+]) /g, ' $1' + NB).replace(/ ([*:]) /g, NB + '$1' + NB))}</span>`).join(' ');
-const M = s => (String(s).length > 8 ? `<span class="m long" dir="ltr">${pieces(s)}</span>` : `<span class="m" dir="ltr">${renderMath(s)}</span>`);
-const rich = t => String(t).replace(/ (?=₪)/g, NB).split('$').map((part, i) => (i % 2 ? M(part) : esc(part).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>'))).join('');
+const M = s => (String(s).length > 8 ? `<span class="m long" dir="ltr">${pieces(String(s), inl)}</span>` : `<span class="m" dir="ltr">${renderMath(s)}</span>`);
+const rich = t => String(t).replace(/ (?=₪)/g, NB).split('$').map((part, i, P) => {
+  if (i % 2 === 0) return esc(part).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>');
+  const end = part.length > 8 && P[i + 1] && P[i + 1].match(/^[.,:;?!)"]+/); // סימן פיסוק נשאר ליד הביטוי הארוך, ולא יורד לבדו לשורה הבאה
+  if (end) P[i + 1] = P[i + 1].slice(end[0].length);
+  return end ? `<span class="nw">${M(part)}${esc(end[0])}</span>` : M(part);
+}).join('');
 
 /* ---------- התקדמות: בדפדפן, ואחרי כניסה גם בגיליון של המורה ---------- */
 const DEFAULT_LEVELS = [1, 1, 2, 2, 3, 2, 3, 2, 3, 3];
@@ -261,7 +262,7 @@ function showHome() {
   ${g.html}
   <section class="intro-band">
     <h1>כאן חשבון</h1>
-    <p class="lead">בכל שלב צופים בסרטון קצר של אקדמיית קהאן בעברית, או קוראים הסבר קצר, ואחריו מתרגלים עם רמזים ופתרון מלא, עד שזה יושב טוב. לומדים לבד, בקצב שלכם.</p>
+    <p class="lead">בכל שלב צופים בסרטון קצר בעברית, בדרך כלל של אקדמיית קהאן, או קוראים הסבר קצר, ואחריו מתרגלים עם רמזים ופתרון מלא, עד שזה יושב טוב. לומדים לבד, בקצב שלכם.</p>
   </section>
   <h2 class="sec">היחידות</h2>
   <p class="sec-note">מומלץ ללמוד לפי הסדר: כל יחידה נשענת על היחידות שלפניה.</p>
@@ -351,7 +352,7 @@ function videoHTML(v) {
   const player = EMBED
     ? `<div class="video"><iframe src="${YT}/embed/${v.id}?rel=0&modestbranding=1&hl=iw${range}" title="${esc(name)}" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>`
     : `<a class="video ph" href="${url}" target="_blank" rel="noopener"><span class="play" aria-hidden="true">▶</span><span>בטיוטה הזו הסרטון נפתח ביוטיוב. באתר עצמו הוא יתנגן כאן, בתוך הדף${v.end ? `, וייעצר ב־${mmss(v.end)}` : ''}.</span></a>`;
-  return `${player}<p class="vmeta">הסרטון: ${esc(name)} · ${v.dur} דק׳ · <a href="${url}" target="_blank" rel="noopener">פתיחה ביוטיוב</a></p>`;
+  return `${player}<p class="vmeta">הסרטון: ${esc(name)} · ${v.by ? `מהערוץ "${esc(v.by)}" · ` : ''}${v.dur} דק׳ · <a href="${url}" target="_blank" rel="noopener">פתיחה ביוטיוב</a></p>`;
 }
 
 // חלק שמתחיל באמצע סרטון: כשהוא נגמר, מחזירים את הנגן לתחילת החלק. בלי זה, "הפעלה מחדש" ביוטיוב מתחילה את כל הסרטון מ־0:00
@@ -377,7 +378,7 @@ function replayPart(v) {
 
 // משפט הפתיחה במסך היחידה: כמה מהשלבים יש להם סרטון
 function videoLead(u) {
-  const n = u.steps.length, v = u.steps.filter(s => s.video).length, KHAN = 'צופים בסרטון קצר של אקדמיית קהאן בעברית';
+  const n = u.steps.length, v = u.steps.filter(s => s.video).length, KHAN = `צופים בסרטון קצר ${u.steps.some(s => s.video && s.video.by) ? '' : 'של אקדמיית קהאן '}בעברית`; // by: סרטון של ערוץ אחר
   if (v === n) return `בכל שלב ${KHAN}`;
   if (v === 0) return 'בכל שלב קוראים הסבר קצר עם ציורים';
   if (v * 2 > n) return `ברוב השלבים ${KHAN}, ו${n - v > 1 ? 'בשלבים שאין להם' : 'בשלב שאין לו'} סרטון קוראים הסבר קצר עם ציורים`;
@@ -492,7 +493,8 @@ function inputHTML(ex) {
   const keys = keysHTML(e ? [...e.vars, '+', '-', ...(e.slash ? ['/'] : []), ...(e.parens ? ['(', ')'] : [])] : [minus && '-', slash && '/', dot && '.'].filter(Boolean));
   // סימן האחוז תמיד מימין לתיבה, כמו ב"30%", וכך גם π, כמו ב"6π". בשורה מימין לשמאל זה אומר לפני התיבה
   const pct = ex.pct || ex.pi ? `<span class="suffix pct" aria-hidden="true">${ex.pi ? 'π' : '%'}</span>` : '';
-  return `<div class="ans-row" dir="${rtl ? 'rtl' : 'ltr'}">${label}${rtl ? pct : ''}<input id="ans" class="ans${e ? ' expr' : ''}" type="text" inputmode="${ex.dot || e ? 'decimal' : 'text'}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" dir="ltr" aria-label="${e ? 'הביטוי' : ex.pct ? 'התשובה, באחוזים' : ex.pi ? 'המספר שלפני פאי' : 'התשובה'}">${rtl ? '' : pct}${ex.suffix ? `<span class="suffix">${esc(ex.suffix)}</span>` : ''}${keys}</div>`;
+  const box = `<input id="ans" class="ans${e ? ' expr' : ''}" type="text" inputmode="${ex.dot || e ? 'decimal' : 'text'}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" dir="ltr" aria-label="${e ? 'הביטוי' : ex.pct ? 'התשובה, באחוזים' : ex.pi ? 'המספר שלפני פאי' : 'התשובה'}">`;
+  return `<div class="ans-row" dir="${rtl ? 'rtl' : 'ltr'}">${label}${pct ? `<span class="pbox">${rtl ? pct + box : box + pct}</span>` : box}${ex.suffix ? `<span class="suffix">${esc(ex.suffix)}</span>` : ''}${keys}</div>`;
 }
 // תשובה שהיא אי־שוויון: כפתור לכל סימן, ותיבה למספר
 const SIGNS = [['<', 'קטן מ'], ['≤', 'קטן או שווה ל'], ['>', 'גדול מ'], ['≥', 'גדול או שווה ל']];
@@ -719,7 +721,8 @@ function runPractice(host, { n, pass, quick = 0, stopEarly = false, make, onFini
 /* ---------- כותרת תחתונה ---------- */
 function renderFoot() {
   foot.innerHTML = `
-    <p>הסרטונים הם של <a href="https://www.khanacademy.org" target="_blank" rel="noopener">אקדמיית קהאן (Khan Academy)</a>, בדיבוב לעברית מהערוץ KhanAcademyHebrew ביוטיוב. כל החומרים של אקדמיית קהאן זמינים בחינם באתר khanacademy.org. הסרטונים מוצגים כאן לשימוש לא מסחרי, לפי <a href="https://support.khanacademy.org/hc/en-us/articles/202262954-Can-I-use-Khan-Academy-s-videos-name-materials-links-" target="_blank" rel="noopener">רישיון CC BY-NC-SA</a>. האתר הזה אינו קשור לאקדמיית קהאן ואינו מטעמה.</p>
+    <p>רוב הסרטונים הם של <a href="https://www.khanacademy.org" target="_blank" rel="noopener">אקדמיית קהאן (Khan Academy)</a>, בדיבוב לעברית מהערוץ KhanAcademyHebrew ביוטיוב. כל החומרים של אקדמיית קהאן זמינים בחינם באתר khanacademy.org. הסרטונים שלה מוצגים כאן לשימוש לא מסחרי, לפי <a href="https://support.khanacademy.org/hc/en-us/articles/202262954-Can-I-use-Khan-Academy-s-videos-name-materials-links-" target="_blank" rel="noopener">רישיון CC BY-NC-SA</a>. האתר הזה אינו קשור לאקדמיית קהאן ואינו מטעמה.</p>
+    <p>ביחידות "נתונים" ו"הסתברות" יש גם סרטונים של הערוץ <a href="https://www.youtube.com/@matematikal-t8i" target="_blank" rel="noopener">מתמטיקל (matematikal)</a> ביוטיוב, והשם שלו כתוב ליד כל אחד מהם. הזכויות על הסרטונים האלה שייכות לערוץ. האתר הזה אינו קשור אליו ואינו מטעמו.</p>
     <p>התרגילים, הרמזים והפתרונות נכתבו במיוחד לאתר הזה. ${user
       ? `ההתקדמות של ${esc(user.name)} נשמרת, ואפשר להמשיך מכל מכשיר.`
       : `${sync.enabled ? 'בלי כניסה, ' : ''}ההתקדמות נשמרת רק בדפדפן שבמכשיר הזה.`}</p>
