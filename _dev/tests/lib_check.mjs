@@ -22,19 +22,19 @@ function powers(s) {
   }
   return s;
 }
-// שורש נכתב R(...), אות גדולה, כדי שלא ייספר בתור נעלם
+// שורש נכתב R(...) ופאי נכתב P, באותיות גדולות, כדי שלא ייספרו בתור נעלמים
 export const js = s => powers(plainNum(s).replace(/[$°]/g, '').replace(/[\u2066\u2069\u200e]/g, '').replace(/\u2212/g, '-').replace(/·/g, '*')
   .replace(/(\d)\{([^{}]*)\/([^{}]*)\}/g, '($1+($2)/($3))').replace(/\{([^{}]*)\/([^{}]*)\}/g, '(($1)/($2))').replace(/:/g, '/').replace(/\s+/g, '')
-  .replace(/√(\d+(?:\.\d+)?)/g, 'R($1)').replace(/√(?=\()/g, 'R'))
-  .replace(/(\d)(?=[a-z(])/g, '$1*').replace(/([a-z)])(?=[\d(])/g, '$1*').replace(/\)(?=[a-z])/g, ')*').replace(/([a-z])(?=[a-z])/g, '$1*');
+  .replace(/√(\d+(?:\.\d+)?)/g, 'R($1)').replace(/√(?=\()/g, 'R').replace(/π/g, 'P'))
+  .replace(/(\d)(?=[a-zP(])/g, '$1*').replace(/([a-zP)])(?=[\d(])/g, '$1*').replace(/\)(?=[a-zP])/g, ')*').replace(/([a-z])(?=[a-z])/g, '$1*');
 const cache = new Map();
 // ערך של ביטוי. vars: { x: 3, y: 1 }. אות שאין לה ערך היא שגיאה
 export function ev(s, vars = {}) {
   const code = js(s);
   if (!cache.has(code)) {
-    if (!code || !/^[\d+\-*/().a-zR]+$/.test(code)) throw new Error('cannot read: ' + s);
+    if (!code || !/^[\d+\-*/().a-zRP]+$/.test(code)) throw new Error('cannot read: ' + s);
     const names = [...new Set(code.match(/[a-z]/g) || [])];
-    cache.set(code, { names, fn: Function('R', ...names, `return (${code.replace(/--/g, '- -')});`).bind(null, Math.sqrt) });
+    cache.set(code, { names, fn: Function('R', 'P', ...names, `return (${code.replace(/--/g, '- -')});`).bind(null, Math.sqrt, Math.PI) });
   }
   const { names, fn } = cache.get(code);
   for (const n of names) if (!(n in vars)) throw new Error(`no value for ${n} in ${s}`);
@@ -70,11 +70,11 @@ export function checkText(g, lv, ex) {
   }
   for (const m of maths(ex)) {
     if (!braceOk(m)) { fail(g, lv, 'bad braces: ' + m, ex); break; }
-    if (/(^|[^\d*.])1[a-z(]|(^|[^\d.])0[a-z]|(^|[^\d.])0\d/.test(plainNum(m))) { fail(g, lv, 'odd term: ' + m, ex); break; }
+    if (/(^|[^\d*.])1[a-zπ(]|(^|[^\d.])0[a-zπ]|(^|[^\d.])0\d/.test(plainNum(m))) { fail(g, lv, 'odd term: ' + m, ex); break; }
     if (/[א-ת]/.test(m)) { fail(g, lv, 'Hebrew inside math: ' + m, ex); break; }
   }
   for (const m of [...mathParts(ex.prompt), ...(ex.choiceMath ? ex.choices : [])]) if (/[+-] 0(?![\d.])/.test(m)) { fail(g, lv, 'adding zero: ' + m, ex); break; }
-  for (const k of ex.known || []) {
+  for (const k of [...(ex.known || []), ...(ex.near || [])]) {
     if (/[$*{}]/.test(k.msg)) fail(g, lv, 'math markup in a feedback message: ' + k.msg, ex);
     if (flipped(k.msg)) fail(g, lv, 'expression without isolation in a message: ' + k.msg, ex);
     if (BAD.test(k.msg) || /  /.test(k.msg)) fail(g, lv, 'bad message: ' + k.msg, ex);
@@ -138,11 +138,13 @@ export function checkNumber(g, lv, ex, { whole = false, max = 2000 } = {}) {
   if (Math.abs(v) > max) fail(g, lv, 'huge answer ' + s, ex);
   if (checkAnswer(ex, s).status !== 'correct') fail(g, lv, 'own answer rejected ' + s, ex);
   if (checkAnswer(ex, String(v + 1)).status === 'correct') fail(g, lv, 'wrong answer accepted', ex);
-  if (ex.hints[0].includes(`$${a.toMath()}$`) && `${ex.prompt} ${ex.label}`.indexOf(`${a.toMath()}`) < 0) fail(g, lv, 'the first hint gives the answer', ex);
+  if ((ex.hints[0].includes(`$${a.toMath()}$`) || (ex.pi && ex.hints[0].includes(`$${a.toMath()}π$`))) && `${ex.prompt} ${ex.label}`.indexOf(`${a.toMath()}`) < 0) fail(g, lv, 'the first hint gives the answer', ex);
   wrongKnown(g, lv, ex, q => q.toText());
+  // תשובה עם π: הסימן כבר כתוב ליד התיבה, ולכן מי שכתב גם אותו לא טעה. בשאלה בלי π מבקשים לכתוב רק מספר
+  if (checkAnswer(ex, `${s}π`).status !== (ex.pi ? 'correct' : 'format')) fail(g, lv, `"${s}π" gives ${checkAnswer(ex, `${s}π`).status}`, ex);
   // הפתרון מסתיים בתשובה
   const end = ex.solution[ex.solution.length - 1], tail = end.m ? end.m.split(/[=<>≤≥]/).pop() : mathParts(end.t || end.ok || '').pop();
-  try { if (tail == null || !close(ev(tail.split('=').pop()), v)) throw 0; } catch (e) { fail(g, lv, `solution ends with "${end.m || end.t || end.ok}" but the answer is ${s}`, ex); }
+  try { if (tail == null || !close(ev(tail.split('=').pop()), ex.pi ? v * Math.PI : v)) throw 0; } catch (e) { fail(g, lv, `solution ends with "${end.m || end.t || end.ok}" but the answer is ${s}`, ex); }
 }
 export { wrongKnown };
 
@@ -268,6 +270,7 @@ export function checkBoxesQ(g, lv, ex, want, { max = 200 } = {}) {
   if (ex.boxes.noMinus && V.some(v => v.valueOf() < 0)) fail(g, lv, 'negative answer without the minus key', ex);
   if (V.some(v => !v.isInt()) && !ex.boxes.slash && !ex.boxes.dot) fail(g, lv, 'fraction without a key', ex);
   if (st(own).status !== 'correct' || st(own.map(s => s.replace('-', '\u2212'))).status !== 'correct') fail(g, lv, 'own answer rejected ' + own, ex);
+  if (ex.boxes.pi && st(own.map(s => `${s}π`)).status !== 'correct') fail(g, lv, 'an answer with the π sign is rejected', ex);
   if (st(own.map(() => '')).status !== 'format' || (own.length > 1 && st(['', ...own.slice(1)]).status !== 'format')) fail(g, lv, 'empty boxes not flagged', ex);
   own.forEach((s, i) => { const r = st(own.map((q, k) => (k === i ? '999' : q))); if (r.status !== 'wrong' || !r.bad || r.bad.join() !== String(i)) fail(g, lv, 'wrong box accepted or not marked', ex); });
   for (const k of ex.known || []) { const l = k.v.vals.map(v => v.toText()), r = st(l); if (r.status !== 'wrong' || r.msg !== k.msg) fail(g, lv, `known mistake not explained: ${l} -> ${r.status} ${r.msg}`, ex); }

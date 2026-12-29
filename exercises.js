@@ -1161,7 +1161,7 @@ function checkRatio(ex, u) {
 
 // raws: מה שכתוב בכל תיבה. bad: אילו תיבות לא נכונות (מסמנים אותן באדום)
 function checkBoxes(ex, raws) {
-  const A = ex.answer.vals, { layout, names = ['x', 'y'] } = ex.boxes, ps = raws.map(r => parseAnswer(r));
+  const A = ex.answer.vals, { layout, names = ['x', 'y'] } = ex.boxes, ps = raws.map(r => parseAnswer(ex.boxes.pi ? String(r ?? '').replace(/\s*π\s*/g, '') : r));
   if (ps.some(p => p.reason === 'empty')) return { status: 'format', msg: `${A.length === 1 ? 'כתבו מספר בתיבה' : `כתבו מספר ${A.length === 2 ? 'בשתי התיבות' : 'בכל התיבות'}`}, ואז לחצו על "בדיקה".` };
   if (ps.some(p => !p.ok)) return { status: 'format', msg: 'לא הצלחתי לקרוא את אחת התשובות. כתבו בכל תיבה מספר, למשל 4 או ‎-3.' };
   if (layout === 'ratio') return checkRatio(ex, ps.map(p => p.value));
@@ -1223,6 +1223,10 @@ export function checkAnswer(ex, raw) {
     if (!ex.pct) return { status: 'format', msg: 'בשאלה הזו כותבים רק מספר, בלי הסימן %.' };
     raw = String(raw).replace(/%/g, '');
   }
+  if (/π/.test(String(raw ?? ''))) { // הסימן π: כשהוא כבר כתוב ליד התיבה מתעלמים ממנו, ובשאר התשובות מבקשים מספר
+    if (!ex.pi) return { status: 'format', msg: 'בשאלה הזו כותבים רק מספר, בלי הסימן π.' };
+    raw = String(raw).replace(/\s*π\s*/g, '');
+  }
   let p = parseAnswer(raw);
   if (/,/.test(String(raw ?? ''))) { // "2,500": מפריד אלפים או נקודה עשרונית? מקבלים את הקריאה שמתאימה לתשובה
     for (const c of ['thousands', 'dot']) { const q = parseAnswer(raw, c); if (q.ok && q.value.eq(ex.answer)) { p = q; break; } }
@@ -1231,6 +1235,7 @@ export function checkAnswer(ex, raw) {
   if (!p.ok) return { status: 'format', msg: p.reason === 'empty' ? 'כתבו תשובה בתיבה, ואז לחצו על "בדיקה".' : decUnit ? 'לא הצלחתי לקרוא את התשובה. כתבו מספר, למשל 4 או 2.75.' : (ex.want ? 'לא הצלחתי לקרוא את התשובה. כתבו מספר, למשל 4, שבר כמו 3/4, או מספר מעורב כמו \u20662 1/3\u2069.' : 'לא הצלחתי לקרוא את התשובה. כתבו מספר, למשל 4, ‎-3 או 5/3.') };
   if (p.value.eq(ex.answer)) return (ex.want && formIssue(ex.want, p, ex.answer)) || { status: 'correct' };
   for (const k of ex.known || []) if (p.value.eq(k.v)) return { status: 'wrong', msg: k.msg }; // טעות נפוצה: מסבירים מה קרה
+  for (const k of ex.near || []) if (Math.abs(p.value - k.v) <= k.d) return { status: 'format', msg: k.msg }; // תשובה נכונה שכתובה אחרת (מעוגלת, או עם 3.14 במקום π): רק מבקשים לכתוב כמו שצריך
   if (p.form === 'dec' && !ex.answer.terminates() && Math.abs(p.value - ex.answer) < 0.011) {
     return { status: 'format', msg: 'כמעט! את התשובה הזו אי אפשר לכתוב בדיוק כמספר עשרוני. כתבו אותה כשבר, למשל 5/3.' };
   }

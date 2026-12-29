@@ -65,7 +65,7 @@ function gridWidget(ex) {
    ex.boxes: { layout: 'point' } קואורדינטות של נקודה, { layout: 'eqs', names: ['x', 'y'] } לכל אות תיבה,
    { layout: 'pow' } בסיס, ומעריך בתיבה קטנה שלמעלה, { layout: 'words', words: ['בין', 'ל־'], names } תיבה אחרי כל מילה,
    { layout: 'ratio' } יחס: שתי תיבות או שלוש, ונקודתיים ביניהן, { layout: 'table', head, rows } טבלה. תא שהוא null הוא תיבה.
-   dot, slash: מקשים נוספים.  noMinus: בלי מקש מינוס.  wide: תיבות רחבות, למספרים גדולים */
+   apart (רק ב־words): שתי שאלות נפרדות, ולכן יש רווח ביניהן, ובטלפון כל אחת בשורה משלה.  pi (רק ב־words): הסימן π ליד כל תיבה.  dot, slash: מקשים נוספים.  noMinus: בלי מקש מינוס.  wide: תיבות רחבות, למספרים גדולים */
 const NTH = ['הראשון', 'השני', 'השלישי'], big = (v, dot) => (dot ? String(v.valueOf()) : v.toText()).replace(/^\d{5,}$/, n => n.replace(/\B(?=(\d{3})+$)/g, ',')); // 50000 ← "50,000", ועם מקש נקודה 7/2 ← "3.5"
 function boxesWidget(ex, rich) {
   const B = ex.boxes, KEY = { '-': ['−', 'מינוס'], '/': ['/', 'קו שבר'], '.': ['.', 'נקודה עשרונית'] };
@@ -81,7 +81,7 @@ function boxesWidget(ex, rich) {
       : B.layout === 'pow'
       ? `<div class="ans-row side" dir="ltr"><span class="nbox pow" dir="ltr">${cell('הבסיס')}${cell('המעריך')}</span>${keys}</div>`
       : B.layout === 'words'
-      ? `<div class="ans-row" dir="rtl"><span class="nbox">${B.words.map((w, k) => `<span class="lab">${w}</span>${cell(names[k])}`).join('')}</span>${keys}</div>`
+      ? `<div class="ans-row${B.apart ? ' apart' : ''}" dir="rtl"><span class="nbox">${B.words.map((w, k) => `<span class="lab">${w}</span>${B.pi ? '<span class="suffix pct" aria-hidden="true">π</span>' : ''}${cell(names[k])}`).join(B.apart ? '</span><span class="nbox">' : '')}</span>${keys}</div>`
       : B.layout === 'ratio'
       ? `<div class="ans-row" dir="rtl"><span class="lab">${B.label || 'היחס:'}</span><span class="nbox ratio" dir="ltr">${ex.answer.vals.map((_, k) => cell(`המספר ${NTH[k]} ביחס`)).join(lab(':'))}</span>${keys}</div>`
       : `<div class="scroll"><table class="tbl xy fill" dir="ltr"><thead><tr>${B.head.map(h => `<th scope="col">${rich(h)}</th>`).join('')}</tr></thead><tbody>${B.rows.map(r => `<tr>${r.map((c, j) => (c == null ? `<td>${cell([B.head[j], r.find(x => x != null)].filter(Boolean).join(', בשורה ').replace(/\$/g, ''))}</td>` : `<td>${rich(c)}</td>`)).join('')}</tr>`).join('')}</tbody></table></div>${keys ? `<div class="ans-row" dir="rtl">${keys}</div>` : ''}`;

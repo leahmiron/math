@@ -490,9 +490,9 @@ function inputHTML(ex) {
   const minus = !ex.noKeys && !ex.noMinus, dot = !ex.noKeys && !!ex.dot, slash = !ex.noKeys && !!ex.note && !ex.dot;
   // תשובה שהיא ביטוי: מקשים לאותיות ולסימנים, כך שבטלפון מספיקה מקלדת המספרים
   const keys = keysHTML(e ? [...e.vars, '+', '-', ...(e.slash ? ['/'] : []), ...(e.parens ? ['(', ')'] : [])] : [minus && '-', slash && '/', dot && '.'].filter(Boolean));
-  // סימן האחוז תמיד מימין לתיבה, כמו ב"30%". בשורה מימין לשמאל זה אומר לפני התיבה
-  const pct = ex.pct ? '<span class="suffix pct" aria-hidden="true">%</span>' : '';
-  return `<div class="ans-row" dir="${rtl ? 'rtl' : 'ltr'}">${label}${rtl ? pct : ''}<input id="ans" class="ans${e ? ' expr' : ''}" type="text" inputmode="${ex.dot || e ? 'decimal' : 'text'}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" dir="ltr" aria-label="${e ? 'הביטוי' : ex.pct ? 'התשובה, באחוזים' : 'התשובה'}">${rtl ? '' : pct}${ex.suffix ? `<span class="suffix">${esc(ex.suffix)}</span>` : ''}${keys}</div>`;
+  // סימן האחוז תמיד מימין לתיבה, כמו ב"30%", וכך גם π, כמו ב"6π". בשורה מימין לשמאל זה אומר לפני התיבה
+  const pct = ex.pct || ex.pi ? `<span class="suffix pct" aria-hidden="true">${ex.pi ? 'π' : '%'}</span>` : '';
+  return `<div class="ans-row" dir="${rtl ? 'rtl' : 'ltr'}">${label}${rtl ? pct : ''}<input id="ans" class="ans${e ? ' expr' : ''}" type="text" inputmode="${ex.dot || e ? 'decimal' : 'text'}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" dir="ltr" aria-label="${e ? 'הביטוי' : ex.pct ? 'התשובה, באחוזים' : ex.pi ? 'המספר שלפני פאי' : 'התשובה'}">${rtl ? '' : pct}${ex.suffix ? `<span class="suffix">${esc(ex.suffix)}</span>` : ''}${keys}</div>`;
 }
 // תשובה שהיא אי־שוויון: כפתור לכל סימן, ותיבה למספר
 const SIGNS = [['<', 'קטן מ'], ['≤', 'קטן או שווה ל'], ['>', 'גדול מ'], ['≥', 'גדול או שווה ל']];
