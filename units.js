@@ -13,6 +13,8 @@ import { UNIT as GRAPHS, GEN as GR_GEN, TEST_PLAN as GR_PLAN, artG } from './gra
 import { UNIT as LINEAR, GEN as LI_GEN, TEST_PLAN as LI_PLAN, artL } from './linear.js';
 import { UNIT as SYSTEMS, GEN as SY_GEN, TEST_PLAN as SY_PLAN, artS } from './systems.js';
 import { UNIT as ANGLES, GEN as AN_GEN, TEST_PLAN as AN_PLAN, artAn } from './angles.js';
+import { UNIT as AREA, GEN as AR_GEN, TEST_PLAN as AR_PLAN, artAr } from './area.js';
+import { UNIT as CIRCLE, GEN as CI_GEN, TEST_PLAN as CI_PLAN, artCi } from './circle.js';
 import { UNIT_A as FRACTIONS1, GEN_A as FR1_GEN, TEST_PLAN_A as FR1_PLAN, UNIT_B as FRACTIONS2, GEN_B as FR2_GEN, TEST_PLAN_B as FR2_PLAN, artA, artB } from './fractions.js';
 import { UNIT as DECIMALS, GEN as DEC_GEN, TEST_PLAN as DEC_PLAN, artD } from './decimals.js';
 import { UNIT_A as PERCENT1, GEN_A as PC1_GEN, TEST_PLAN_A as PC1_PLAN, UNIT_B as PERCENT2, GEN_B as PC2_GEN, TEST_PLAN_B as PC2_PLAN, artP1, artP2 } from './percent.js';
@@ -56,6 +58,8 @@ export const UNITS = [
   { ...LINEAR, gen: LI_GEN, plan: LI_PLAN, art: artL, cap: 'y = 2x - 1' },
   { ...SYSTEMS, gen: SY_GEN, plan: SY_PLAN, art: artS, cap: 'x + y = 5' },
   { ...ANGLES, gen: AN_GEN, plan: AN_PLAN, art: artAn, cap: '50° + 60° + 70° = 180°' },
+  { ...AREA, gen: AR_GEN, plan: AR_PLAN, art: artAr, cap: '6 * 4 = 24' },
+  { ...CIRCLE, gen: CI_GEN, plan: CI_PLAN, art: artCi, cap: '2 * 5 * π = 10π' },
 ];
 
 export const unitById = id => UNITS.find(u => u.id === id) || null;
