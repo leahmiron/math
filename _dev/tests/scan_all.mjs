@@ -1,6 +1,7 @@
 // סורק את כל היחידות: שורות עם תרגיל באמצע משפט, או עם כמה תרגילים בשורה אחת. בודק גם שלמספרים של נקודה קוראים "קואורדינטות" ולא "שיעורים",
 // שאותו קטע של סרטון לא מופיע פעמיים, שהתגובות אחרי טעות נפוצה (known) הן משפטים רגילים, שליד כל תיבת תשובה כתוב משהו,
-// ושמה שמופיע בתיבה אחרי "הצגת הפתרון" מתקבל באתר כתשובה נכונה (כשמבקשים מספר מעורב, 5/2 לא מתקבל)
+// שמה שמופיע בתיבה אחרי "הצגת הפתרון" מתקבל באתר כתשובה נכונה (כשמבקשים מספר מעורב, 5/2 לא מתקבל),
+// ושמשפטים שאומרים משהו על מספרים הם נכונים ("$-4$ הוא מספר שלילי", "כדי להגיע מ־$4$ ל־$12$ כופלים ב־$3$")
 import { readFileSync } from 'node:fs';
 import { UNITS } from '../../units.js';
 import { checkAnswer } from '../../exercises.js';
@@ -16,6 +17,22 @@ function reply(where, msg) {
   const m = String(msg).replace(/[\u2066\u2069\u200e]/g, '');
   const why = /[$*{}]|undefined|NaN|null|\[object/.test(m) ? 'סימון בתגובה' : ONE.test(m) ? '1 עם רבים' : !/[א-ת]/.test(m) || !/[.!?:]$/.test(m) ? 'לא משפט שלם' : /  | [.,]/.test(m) ? 'רווח מיותר' : '';
   if (why) hits.set(`${where} | ${why}`, m.slice(0, 150));
+}
+// טענה במילים על מספרים, ברמז או בפתרון. # הוא מספר בין שני סימני $. כשיש שם אות ולא מספר, אין מה לבדוק
+const val = s => { const m = s.replace(/\u2212/g, '-').replace(/[{}()\s]/g, '').match(/^(-?)(\d+(?:\.\d+)?)(?:\/(\d+))?$/); return m ? (m[1] ? -1 : 1) * m[2] / (m[3] || 1) : NaN; };
+const near = (a, b) => Math.abs(a - b) < 1e-9;
+const CLAIMS = [
+  ['# (?:הוא )?(?:מספר )?(חיובי|שלילי)ת?(?![א-ת])', ([a, w]) => (w === 'חיובי' ? val(a) > 0 : val(a) < 0)],
+  ['(?<!האם )# (?:הוא )?(גדול|קטן)ה?(?: יותר)? מ־#', ([a, w, b]) => (w === 'גדול' ? val(a) > val(b) : val(a) < val(b))],
+  ['# נמצא (ימינה|שמאלה) מ־#', ([a, w, b]) => (w === 'ימינה' ? val(a) > val(b) : val(a) < val(b))],
+  ['# (כפול|חלקי) # (?:זה|הוא) #', ([a, w, b, c]) => near(w === 'כפול' ? val(a) * val(b) : val(a) / val(b), val(c))],
+  ['כדי להגיע מ־# ל־# (כופלים|מחלקים)(?: את [א-ת]+)? ב־#', ([a, b, w, c]) => near(w === 'כופלים' ? val(a) * val(c) : val(a) / val(c), val(b))],
+].map(([re, ok]) => [new RegExp(re.replace(/#/g, '\\$([^$]{1,14})\\$'), 'g'), ok]);
+function claims(where, s, answer) {
+  if (typeof s !== 'string') return;
+  for (const [re, ok] of CLAIMS) for (const m of s.matchAll(re)) if (!m.slice(1).some(x => !/[א-ת]/.test(x) && Number.isNaN(val(x))) && !ok(m.slice(1))) hits.set(`${where} claim | ${m[0].replace(/\d+/g, '#')}`, s.slice(0, 150));
+  const sign = answer && answer.n !== undefined && s.match(/(?:ולכן התשובה|המספר החסר) (חיובי|שלילי)ת?(?![א-ת])/);
+  if (sign && (sign[1] === 'חיובי') !== answer.n > 0) hits.set(`${where} claim | סימן התשובה`, s.slice(0, 150));
 }
 function scan(where, s) {
   if (typeof s !== 'string') return;
@@ -42,9 +59,9 @@ for (const u of UNITS) {
       scan(`${u.id}/${g} prompt`, ex.prompt);
       if (ex.kind !== 'choice' && !ex.label && !ex.boxes && !ex.ineq && !ex.grid) hits.set(`${u.id}/${g} label | בלי תווית`, ex.prompt.slice(0, 150)); // תיבה בלי תווית עומדת לבד בצד שמאל
       if (ex.answer && ex.kind !== 'choice' && !ex.boxes && !ex.ineq && !ex.grid) { const own = ex.answerText || ex.answer.toText(); if (checkAnswer(ex, own).status !== 'correct') hits.set(`${u.id}/${g} box | תשובה שמוצגת ולא מתקבלת`, `${own} :: ${ex.prompt.slice(0, 120)}`); }
-      for (const h of ex.hints) scan(`${u.id}/${g} hint`, h);
+      for (const h of ex.hints) { scan(`${u.id}/${g} hint`, h); claims(`${u.id}/${g} hint`, h); }
       for (const k of ex.known || []) { word(`${u.id}/${g} known`, k.msg || ''); reply(`${u.id}/${g} known`, k.msg); }
-      for (const st of ex.solution) { scan(`${u.id}/${g} sol`, st.t); scan(`${u.id}/${g} ok`, st.ok); }
+      for (const st of ex.solution) { scan(`${u.id}/${g} sol`, st.t); scan(`${u.id}/${g} ok`, st.ok); claims(`${u.id}/${g} sol`, st.t, ex.answer); claims(`${u.id}/${g} ok`, st.ok); }
       for (const c of ex.kind === 'choice' && !ex.choiceMath ? ex.choices : []) scan(`${u.id}/${g} choice`, c);
     }
   }

@@ -649,8 +649,8 @@ function negatives(level) {
    ====================================================================== */
 const MALE = ['איתי', 'עומר', 'יונתן', 'עידו', 'רועי', 'אלון', 'דוד', 'אלעד'];
 const FEMALE = ['נועה', 'מאיה', 'תמר', 'שירה', 'יעל', 'הילה', 'מיכל', 'דנה'];
-const GM = { ben: 'בן', shel: 'שלו', yihye: 'יהיה', haya: 'היה', mevugar: 'מבוגר', tzair: 'צעיר', omer: 'אומר' };
-const GF = { ben: 'בת', shel: 'שלה', yihye: 'תהיה', haya: 'הייתה', mevugar: 'מבוגרת', tzair: 'צעירה', omer: 'אומרת' };
+const GM = { hu: 'הוא', ben: 'בן', shel: 'שלו', yihye: 'יהיה', haya: 'היה', mevugar: 'מבוגר', tzair: 'צעיר', omer: 'אומר' };
+const GF = { hu: 'היא', ben: 'בת', shel: 'שלה', yihye: 'תהיה', haya: 'הייתה', mevugar: 'מבוגרת', tzair: 'צעירה', omer: 'אומרת' };
 function person(not) { for (;;) { const f = Math.random() < 0.5, n = pick(f ? FEMALE : MALE); if (n !== not) return { n, g: f ? GF : GM }; } }
 function twoPeople() { const A = person(); return [A, person(A.n)]; }
 const both = (A, B, m, f) => (A.g === GF && B.g === GF ? f : m); // 'שתיהן' רק כששתיהן בנות
@@ -924,7 +924,7 @@ function ageT3() { // סכום הגילים
       `סכום הגילים הוא $${S}$, ולכן המשוואה היא:\n$x + (x + ${d}) = ${S}$`,
     ],
     solution: [
-      { t: `נסמן ב־$x$ את הגיל של ${B.n}. ${A.n} ${A.g.mevugar} מ${B.n} ${byYears(d)}, ולכן ${A.g.ben} $x + ${d}$. סכום הגילים:` },
+      { t: `נסמן ב־$x$ את הגיל של ${B.n}. ${A.n} ${A.g.mevugar} מ${B.n} ${byYears(d)}, ולכן ${A.g.hu} ${A.g.ben} $x + ${d}$. סכום הגילים:` },
       { m: `x + (x + ${d}) = ${S}` },
       { t: 'נכנס איברים דומים:' },
       { m: `2x + ${d} = ${S}` },
@@ -992,7 +992,7 @@ export function parseAnswer(raw, comma = 'auto') {
   if ((m = s.match(/^(-?)\s*(\d+)\s+(\d+)\s*\/\s*(\d+)$/))) { // מספר מעורב
     const w = +m[2], n = +m[3], d = +m[4];
     if (d === 0) return { ok: false, reason: 'bad' };
-    return { ok: true, value: new Q((m[1] ? -1 : 1) * (w * d + n), d), form: 'mixed', lowest: n > 0 && n < d && gcd(n, d) === 1 };
+    return { ok: true, value: new Q((m[1] ? -1 : 1) * (w * d + n), d), form: 'mixed', lowest: n > 0 && n < d && gcd(n, d) === 1, over: n > d };
   }
   if ((m = s.match(/^\(?\s*(-?)\s*(\d+)\s*\)?\s*\/\s*\(?\s*(-?)\s*(\d+)\s*\)?$/))) { // שבר
     const n = +m[2] * (m[1] ? -1 : 1), d = +m[4] * (m[3] ? -1 : 1);
@@ -1021,6 +1021,7 @@ function formIssue(w, p, a) {
   }
   if (p.form === 'dec' && !a.isInt()) return { status: 'format', msg: 'כתבו את התשובה כשבר, למשל 3/4, ולא כמספר עשרוני.' };
   if (w.form === 'mixed' && !a.isInt() && p.form !== 'mixed') return { status: 'wrong', msg: 'הערך נכון, אבל צריך לכתוב אותו כמספר מעורב: מספר שלם, רווח ושבר, למשל \u20662 1/3\u2069. נסו שוב.' };
+  if ((w.form === 'mixed' || w.mixedNudge) && p.over) return { status: w.form === 'mixed' ? 'wrong' : 'format', msg: 'הערך נכון, אבל השבר שליד המספר השלם גדול מ־1, כלומר יש בו עוד שלם. הוסיפו אותו למספר השלם, ובדקו שוב.' }; // 1 3/2 במקום 2 1/2
   if (w.form === 'improper' && p.form === 'mixed') return { status: 'wrong', msg: 'הערך נכון, אבל צריך לכתוב אותו כשבר מדומה, בלי שלמים, למשל 7/3. נסו שוב.' };
   if (w.simplest && !p.lowest) {
     return w.simplest === 'strict'

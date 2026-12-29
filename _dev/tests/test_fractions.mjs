@@ -40,6 +40,7 @@ function checkInput(g, lv, ex) {
     if (w.form === 'mixed' && imp !== 'wrong') fail(g, lv, 'improper accepted where mixed required', ex);
     if (w.form === 'improper' && mix !== 'wrong') fail(g, lv, 'mixed accepted where improper required', ex);
     if (w.mixedNudge && imp !== 'format') fail(g, lv, 'improper not nudged to mixed', ex);
+    if (w.form === 'mixed' || w.mixedNudge) { const o = checkAnswer(ex, `${Math.floor(a.n / a.d) - 1} ${(a.n % a.d) + a.d}/${a.d}`); if (o.status !== (w.form === 'mixed' ? 'wrong' : 'format') || !/עוד שלם/.test(o.msg)) fail(g, lv, `1 3/2 in place of 2 1/2: ${o.status} ${o.msg || ''}`, ex); }
     if (!w.form && !w.mixedNudge && (imp !== 'correct' || mix !== 'correct')) fail(g, lv, `both forms should pass: ${imp}/${mix}`, ex);
   }
   // שבר לא מצומצם
