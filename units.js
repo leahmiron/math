@@ -15,6 +15,7 @@ import { UNIT as SYSTEMS, GEN as SY_GEN, TEST_PLAN as SY_PLAN, artS } from './sy
 import { UNIT as ANGLES, GEN as AN_GEN, TEST_PLAN as AN_PLAN, artAn } from './angles.js';
 import { UNIT as AREA, GEN as AR_GEN, TEST_PLAN as AR_PLAN, artAr } from './area.js';
 import { UNIT as CIRCLE, GEN as CI_GEN, TEST_PLAN as CI_PLAN, artCi } from './circle.js';
+import { UNIT as PYTHAGORAS, GEN as PY_GEN, TEST_PLAN as PY_PLAN, artY } from './pythagoras.js';
 import { UNIT_A as FRACTIONS1, GEN_A as FR1_GEN, TEST_PLAN_A as FR1_PLAN, UNIT_B as FRACTIONS2, GEN_B as FR2_GEN, TEST_PLAN_B as FR2_PLAN, artA, artB } from './fractions.js';
 import { UNIT as DECIMALS, GEN as DEC_GEN, TEST_PLAN as DEC_PLAN, artD } from './decimals.js';
 import { UNIT_A as PERCENT1, GEN_A as PC1_GEN, TEST_PLAN_A as PC1_PLAN, UNIT_B as PERCENT2, GEN_B as PC2_GEN, TEST_PLAN_B as PC2_PLAN, artP1, artP2 } from './percent.js';
@@ -60,6 +61,7 @@ export const UNITS = [
   { ...ANGLES, gen: AN_GEN, plan: AN_PLAN, art: artAn, cap: '50° + 60° + 70° = 180°' },
   { ...AREA, gen: AR_GEN, plan: AR_PLAN, art: artAr, cap: '6 * 4 = 24' },
   { ...CIRCLE, gen: CI_GEN, plan: CI_PLAN, art: artCi, cap: '2 * 5 * π = 10π' },
+  { ...PYTHAGORAS, gen: PY_GEN, plan: PY_PLAN, art: artY, cap: '3^2 + 4^2 = 5^2' },
 ];
 
 export const unitById = id => UNITS.find(u => u.id === id) || null;

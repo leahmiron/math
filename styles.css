@@ -622,3 +622,43 @@ main.wrap { padding-top: 26px; padding-bottom: 40px; outline: none; }
 .an-l.c3 { stroke: var(--brand); stroke-width: 3.4; }
 .ar-c.c3 { stroke: var(--brand); stroke-width: 4; }
 .ar-d.cut { fill-opacity: .42; stroke: var(--card); stroke-width: 1.4; stroke-linejoin: round; }
+
+/* משפט פיתגורס: משבצות בתוך הריבועים שעל הצלעות, ורשימה של ריבועים שיכולים לעזור */
+.an-f.gray { fill: var(--muted); fill-opacity: .2; }
+.py-w { fill: var(--card); }
+.py-g { fill: none; stroke: var(--ink); stroke-opacity: .38; stroke-width: 1.2; }
+.py-sq { display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: 2px 10px; max-width: 400px; margin: 10px auto 2px; padding-top: 8px; border-top: 1.5px dashed var(--grid); font-size: 16px; text-align: center; }
+.py-sq:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.py-sq b { grid-column: 1 / -1; font-weight: 600; font-size: 15px; }
+.an-l.ask { stroke: var(--arrow-2); stroke-width: 4.4; }
+/* הסיפורים: קרקע, קיר, סולם, עצים ועוד. הצבעים קבועים, ורואים אותם טוב גם במצב כהה */
+.an-l.none { stroke: none; }
+.an-f.grass { fill: #4fa35a; fill-opacity: .3; }
+.sc-soil { fill: #a9794c; fill-opacity: .45; }
+.sc-sea { fill: #3d8fc9; fill-opacity: .24; }
+.sc-wall { fill: var(--metal-2); fill-opacity: .5; }
+.sc-win { fill: var(--card); stroke: var(--metal); stroke-width: 1; }
+.sc-brick { fill: none; stroke: var(--metal); stroke-opacity: .55; stroke-width: 1; }
+.sc-wood { fill: none; stroke: #b0763c; stroke-width: 3.2; stroke-linecap: round; }
+.sc-pole { fill: none; stroke: var(--metal); stroke-width: 7; stroke-linecap: round; }
+.sc-pole.thin { stroke-width: 3.5; }
+.sc-ball { fill: #d9534f; }
+.sc-peg { fill: #8a5a2b; }
+.sc-slide { fill: none; stroke: #d9822b; stroke-width: 12; stroke-linecap: round; }
+.sc-slide.in { stroke: #f6c453; stroke-width: 6; }
+.sc-kite { fill: #d9534f; }
+.sc-thin { fill: none; stroke: var(--ink); stroke-width: 1.6; stroke-linecap: round; }
+.sc-dim { fill: none; stroke: var(--muted); stroke-width: 1.6; }
+.sc-trunk { fill: none; stroke: #8a5a2b; stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; }
+.sc-leaf { fill: #3f9a52; }
+.sc-head { fill: var(--ink); }
+.sc-body { fill: var(--metal); }
+.sc-red { fill: #d0453a; }
+.sc-wheel { fill: var(--ink); stroke: var(--card); stroke-width: 1.5; }
+.sc-bird { fill: none; stroke: var(--ink); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.an-f.screen { fill: #3d8fc9; fill-opacity: .26; }
+.sc-frame { fill: var(--metal); }
+.an-f.roof { fill: #d0453a; fill-opacity: .3; }
+.sc-house { fill: #e8c07a; fill-opacity: .55; }
+.sc-door { fill: #8a5a2b; fill-opacity: .8; }
+@media (max-width: 420px) { .tbl.fill:has(th:nth-child(4)) :is(th, td) { padding-inline: 4px; } .tbl.fill:has(th:nth-child(4)) .ans { width: 3.9ch; padding-inline: 2px; } } /* ארבע תיבות בשורה אחת גם בטלפון צר */
