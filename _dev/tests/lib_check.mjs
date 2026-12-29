@@ -48,7 +48,7 @@ export function checkText(g, lv, ex) {
   for (const str of strings(ex)) {
     if (BAD.test(str)) { fail(g, lv, 'bad text: ' + str.slice(0, 160), ex); break; }
     if ((str.split('$').length - 1) % 2) { fail(g, lv, 'unbalanced $: ' + str.slice(0, 160), ex); break; }
-    if (/--|[+*-] [-+*]( |[a-z])|- -|\+ -|  |(?<![-+=<>≤≥]) [.,?](?! )|־־|־ | ־(?!\$)/.test(str.replace(/ \? /g, ' ').replace(/, \?\)/g, ')'))) { fail(g, lv, 'double sign or space: ' + str.slice(0, 160), ex); break; }
+    if (/--|[+*-] [-+*]( |[a-z])|- -|\+ -|  |(?<![-+*:=<>≤≥]) [.,?](?! )|־־|־ | ־(?!\$)/.test(str.replace(/([-+*:]) \? (?=[-+*:] )/g, '$1 7 ').replace(/ \? /g, ' ').replace(/, \?\)/g, ')'))) { fail(g, lv, 'double sign or space: ' + str.slice(0, 160), ex); break; }
     if (ONE_PLURAL.test(str)) { fail(g, lv, 'one + plural: ' + str.slice(0, 160), ex); break; }
     if (/פי \$1\$/.test(str)) { fail(g, lv, 'times one: ' + str.slice(0, 160), ex); break; }
     if (/[<>≤≥]/.test(str.split('$').filter((_, i) => !(i % 2)).join('')) && !ex.choices?.includes(str) && !(ex.solution || []).some(s => s.m === str)) { fail(g, lv, 'a sign outside $ is mirrored: ' + str.slice(0, 160), ex); break; }

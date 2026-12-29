@@ -54,3 +54,4 @@ if (process.argv[3] === 'tpl') { // דוגמה אחת לכל תבנית: לפי 
   for (const [k, v] of hits) { const t = k.split(' | ')[0] + ' ' + v.replace(/\$[^$]*\$/g, '').trim().split(/\s+/).slice(0, 3).join(' '); if (!seen.has(t)) { seen.add(t); console.log(k.split(' | ')[0] + ' | ' + v); } }
 }
 console.log(JSON.stringify(byUnit), hits.size);
+process.exit(hits.size ? 1 : 0);

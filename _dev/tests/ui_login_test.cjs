@@ -142,13 +142,13 @@ let offline = false, calls = [];
   await page.reload();
   await page.waitForFunction(() => /2 מתוך 10/.test(document.querySelector('.overall')?.textContent || ''), null, { timeout: 8000 });
   await page.goto(BASE);
-  await page.waitForFunction(() => /1 מתוך 11/.test(document.querySelector('.unit-card:nth-child(6) .overall')?.textContent || ''), null, { timeout: 8000 });
+  await page.waitForFunction(() => /1 מתוך 11/.test(document.querySelector('.unit-card:has(a[href="#negatives-1"]) .overall')?.textContent || ''), null, { timeout: 8000 });
   await page.screenshot({ path: `${OUT}/29-home-logged-in.png`, fullPage: true });
 
   // 8. יציאה: חוזר לכרטיס הכניסה, בלי ההתקדמות של הילד
   await page.click('#logout');
   await page.waitForSelector('.login-card');
-  if (!/0 מתוך 10/.test(await text(page, '.unit-card:nth-child(8) .overall'))) fail('guest view after logout: ' + await text(page, '.unit-card:nth-child(8) .overall'));
+  if (!/0 מתוך 10/.test(await text(page, '.unit-card:has(a[href="#equations-1"]) .overall'))) fail('guest view after logout: ' + await text(page, '.unit-card:has(a[href="#equations-1"]) .overall'));
   if (!/כניסה/.test(await text(page, '#who'))) fail('header after logout');
   const leftovers = await page.evaluate(() => Object.keys(sessionStorage).concat(Object.keys(localStorage)).filter(k => /:u:|bekesev:user/.test(k)));
   if (leftovers.length) fail('data left after logout: ' + leftovers);

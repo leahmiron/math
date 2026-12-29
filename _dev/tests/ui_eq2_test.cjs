@@ -65,4 +65,5 @@ require('fs').mkdirSync(OUT, { recursive: true });
   await page.screenshot({ path: `${OUT}/03-home-after.png`, fullPage: true });
   await browser.close();
   console.log(errors.length ? 'ERRORS:\n' + errors.join('\n') : 'EQ2 UI OK');
+  process.exit(errors.length ? 1 : 0);
 })().catch(e => { console.error('FATAL', e); process.exit(1); });
