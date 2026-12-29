@@ -1,9 +1,8 @@
 // בדיקת מסכים ליחידה "חזקות ושורשים": כל מה שב־lib_ui.cjs, ועוד: המעריך קטן וגבוה, הקו של השורש מכסה את כל מה שמתחתיו, תיבות של בסיס ומעריך
 // (הפוכות, או חזקה אחרת ששווה לאותו מספר), "בין __ ל־__", מספר עם פסיק, מקש המינוס, שברים ומספרים עשרוניים, ומה כתוב אחרי טעויות נפוצות.
 const { runUnitUI } = require('./lib_ui.cjs');
-const ORDER = require('./home_titles.cjs').includes('סדר פעולות חשבון');
 runUnitUI({
-  id: 'powers-1', title: 'חזקות ושורשים', steps: 11, final: 11, tips: ['#negatives-1', ...(ORDER ? ['#order-1'] : [])],
+  id: 'powers-1', title: 'חזקות ושורשים', steps: 11, final: 11, tips: ['#negatives-1', '#order-1'],
   video: { 1: ['-8cB2R7cmu4', '1:44'], 2: ['5PjeE_LSzjY', '1:55'], 4: ['-8cB2R7cmu4', '2:01'], 5: ['-8cB2R7cmu4', '2:55'], 7: ['MAdxA3L1YWg', '2:17'], 8: ['pOdn3CHFczs', '1:21'], 11: ['-IenYvOpLd4', '1:37'] },
   extra: async ({ page, fillBoxes, fb, good, findQ, cut, err, OUT }) => {
     const shot = async n => (await page.$('.qcard')).screenshot({ path: `${OUT}/${n}.png` }), check = () => page.click('[data-a="check"]'), write = async v => { await page.fill('input.ans', v); await check(); };
